@@ -3350,28 +3350,43 @@ async function queueFleetDeviceCommand(deviceId, { commandType = 'INFO' } = {}, 
   return cmd;
 }
 
+const UNSAFE_COMMAND_RETRY_PATTERNS = /DELETE|CLEAR|WIPE|RESET|REBOOT|DISABLE|UNLOCK/i;
+
 async function retryFleetCommand(commandId, actor, req = null) {
   if (!mongoose.Types.ObjectId.isValid(commandId)) {
     const err = new Error('Invalid command ID.');
     err.statusCode = 400;
     throw err;
   }
-  const cmd = await BiometricDeviceCommand.findById(commandId);
-  if (!cmd) {
+  const existing = await BiometricDeviceCommand.findById(commandId).lean();
+  if (!existing) {
     const err = new Error('Device command not found.');
     err.statusCode = 404;
     throw err;
   }
-  if (cmd.status !== 'FAILED') {
+  if (existing.status !== 'FAILED') {
     const err = new Error('Only FAILED commands can be retried safely.');
     err.statusCode = 409;
     throw err;
   }
+  const opType = String(existing.commandType || existing.command || '');
+  if (UNSAFE_COMMAND_RETRY_PATTERNS.test(opType)) {
+    const err = new Error(`Command type "${opType}" cannot be blindly retried.`);
+    err.statusCode = 403;
+    throw err;
+  }
 
-  cmd.status = 'PENDING';
-  cmd.errorMessage = '';
-  cmd.retryCount = Number(cmd.retryCount || 0) + 1;
-  await cmd.save();
+  // Atomic retry claim to prevent duplicate concurrent retries
+  const cmd = await BiometricDeviceCommand.findOneAndUpdate(
+    { _id: commandId, status: 'FAILED' },
+    { $set: { status: 'PENDING', errorMessage: '' }, $inc: { retryCount: 1 } },
+    { returnDocument: 'after' }
+  );
+  if (!cmd) {
+    const err = new Error('Command is no longer in FAILED state or is already being retried.');
+    err.statusCode = 409;
+    throw err;
+  }
 
   await recordAuditLog({
     actorUserId: actor._id,
@@ -3379,7 +3394,7 @@ async function retryFleetCommand(commandId, actor, req = null) {
     action: 'PLATFORM_DEVICE_COMMAND_RETRIED',
     targetEntity: 'BiometricDeviceCommand',
     targetId: cmd._id,
-    newState: { commandId: cmd.commandId, status: 'PENDING', retryCount: cmd.retryCount },
+    newState: { commandId: cmd.commandId, commandType: opType, status: 'PENDING', retryCount: cmd.retryCount },
     req,
   });
 

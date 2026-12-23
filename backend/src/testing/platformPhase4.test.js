@@ -114,25 +114,31 @@ async function run() {
     assert.strictEqual(fleet.physicalHardwareAcceptance, 'PHYSICAL_ACCEPTANCE_REQUIRED');
     console.log('   ✓ 4A fleet overview verified.');
 
-    // 2. 4B GymOS Connect governance & secret redaction
+    // 2. 4B GymOS Connect governance & secret redaction (authoritative v2.0.9)
     console.log('2. Testing 4B GymOS Connect governance & association audit...');
     const connect = await p4.getConnectFleetOverview();
+    assert.strictEqual(connect.governance.recommendedVersion, '2.0.9');
     assert.strictEqual(connect.installations.length, 3);
     assert.ok(!JSON.stringify(connect).includes('secret-hash-must-never-leak'), 'credentialHash must never be exposed');
     assert.ok(connect.associationIssues.some((i) => i.type === 'CROSS_TENANT_BRIDGE'));
     assert.ok(connect.associationIssues.some((i) => i.type === 'REVOKED_BRIDGE'));
     const brgAView = connect.installations.find((b) => b.bridgeId === 'BRG-A-01');
+    assert.strictEqual(brgAView.connectivityStatus, 'ONLINE');
     assert.strictEqual(brgAView.compatibilityStatus, 'UPDATE_AVAILABLE');
+    const brgBView = connect.installations.find((b) => b.bridgeId === 'BRG-B-01');
+    assert.strictEqual(brgBView.compatibilityStatus, 'CURRENT');
     const brgRevView = connect.installations.find((b) => b.bridgeId === 'BRG-REV-01');
     assert.strictEqual(brgRevView.compatibilityStatus, 'REVOKED');
     console.log('   ✓ 4B Connect governance verified.');
 
-    // 3. 4C Enrollment reconciliation (duplicate PIN detection, no template exposure)
+    // 3. 4C Enrollment reconciliation (device-assigned PIN conflicts only, no template exposure)
     console.log('3. Testing 4C enrollment reconciliation...');
+    const onlineDev = await BiometricDevice.findOne({ serialNumber: 'SN-A-001' }).lean();
     await BiometricEnrollment.create([
       {
         tenantId: tenantA._id,
         branchId: branchA._id,
+        assignedDeviceId: onlineDev._id,
         subjectType: 'EMPLOYEE',
         biometricUserId: 'EMP001',
         enrollmentOrigin: 'MIGRATED_EXISTING',
@@ -141,16 +147,33 @@ async function run() {
       {
         tenantId: tenantA._id,
         branchId: branchA._id,
+        assignedDeviceId: onlineDev._id,
         subjectType: 'EMPLOYEE',
         biometricUserId: 'EMP001',
         enrollmentOrigin: 'NEW_ENROLLMENT',
         existingEnrollmentVerificationStatus: 'VERIFIED',
       },
+      {
+        tenantId: tenantA._id,
+        branchId: branchA._id,
+        assignedDeviceId: null, // unassigned must NOT trigger device PIN conflict
+        subjectType: 'EMPLOYEE',
+        biometricUserId: 'EMP999',
+        enrollmentOrigin: 'NEW_ENROLLMENT',
+      },
+      {
+        tenantId: tenantA._id,
+        branchId: branchA._id,
+        assignedDeviceId: null,
+        subjectType: 'EMPLOYEE',
+        biometricUserId: 'EMP999',
+        enrollmentOrigin: 'NEW_ENROLLMENT',
+      },
     ]);
     const recon = await p4.getEnrollmentReconciliation({ tenantId: tenantA._id });
     assert.strictEqual(recon.rawTemplatesExposed, false);
     assert.strictEqual(recon.unverifiedExistingCount, 1);
-    assert.strictEqual(recon.pinConflictCount, 1);
+    assert.strictEqual(recon.pinConflictCount, 1, 'Only assigned device-level duplicate PINs should conflict');
     console.log('   ✓ 4C enrollment reconciliation verified.');
 
     // 4. 4D Migration governance & PO-14 tenant storage summary
@@ -169,18 +192,24 @@ async function run() {
     assert.strictEqual(storage.measurementMethod, 'COUNT_BASED_SHARED_CLUSTER');
     assert.strictEqual(storage.exactDiskBytesAvailable, false);
     assert.strictEqual(storage.counts.members, 1);
-    assert.strictEqual(storage.counts.enrollments, 2);
+    assert.strictEqual(storage.counts.enrollments, 4);
     console.log('   ✓ 4D migration & storage summary verified.');
 
     // 5. 4E Device incidents & durable acknowledgment
     console.log('5. Testing 4E device incidents summary & acknowledgment...');
     const inc = await p4.getDeviceIncidentsSummary();
     assert.ok(inc.incidentCount >= 2);
-    await p4.acknowledgeDeviceIncident({
+    // Unknown incident ID rejected with 404
+    const badIncErr = await p4
+      .acknowledgeDeviceIncident({ incidentId: 'does-not-exist', reason: 'test', actorUser: owner })
+      .catch((e) => e);
+    assert.strictEqual(badIncErr.statusCode, 404);
+    const ackRes = await p4.acknowledgeDeviceIncident({
       incidentId: inc.incidents[0].id,
       reason: 'Operator investigating bridge association',
       actorUser: owner,
     });
+    assert.strictEqual(ackRes.resolved, false, 'Acknowledging must not claim incident resolved');
     assert.ok(await PlatformAuditLog.exists({ action: 'DEVICE_INCIDENT_ACKNOWLEDGED' }));
     console.log('   ✓ 4E incidents & audit verified.');
 

@@ -14,24 +14,46 @@ const CustomerOffboarding = require('../models/CustomerOffboarding');
 const Tenant = require('../models/Tenant');
 const { recordDurablePlatformAudit } = require('./durablePlatformAuditService');
 
+// Authoritative published GymOS Connect release metadata (mirrors bridgeService.js)
 const CONNECT_GOVERNANCE = {
-  latestStableVersion: '2.1.0',
-  recommendedVersion: '2.1.0',
+  latestStableVersion: '2.0.9',
+  recommendedVersion: '2.0.9',
   minimumSupportedVersion: '2.0.0',
-  releaseDate: '2026-12-01',
-  releaseNotes: 'Improved offline SQLite retry queue and alphanumeric PIN compatibility for eSSL X2008.',
+  installerDownloadUrl:
+    'https://github.com/mnataraj2006/Man-and-Machine/releases/download/gymos-connect-v2.0.9/GymOS-Connect-Setup.exe',
+  checksumSha256: null, // Not invented when unavailable
+  releaseDate: null,
 };
 
+const PENDING_ENROLLMENT_STATUSES = [
+  'PENDING_REVIEW',
+  'DEVICE_USER_SYNCING',
+  'FACE_ENROLLMENT_PENDING',
+  'REMOTE_ENROLLMENT_PENDING',
+  'AWAITING_PHYSICAL_ENROLLMENT',
+  'EXISTING_ENROLLMENT_AWAITING_VERIFICATION',
+  'DEVICE_ENROLLMENT_IN_PROGRESS',
+];
+
 const BRIDGE_HEARTBEAT_ONLINE_MS = 5 * 60 * 1000;
-const DEVICE_HEARTBEAT_ONLINE_MS = 5 * 60 * 1000;
-const DEVICE_HEARTBEAT_DEGRADED_MS = 30 * 60 * 1000;
+const DEVICE_DEFAULT_HEARTBEAT_ONLINE_MS = 5 * 60 * 1000;
+const DEVICE_DEFAULT_HEARTBEAT_DEGRADED_MS = 30 * 60 * 1000;
+
+function parseSemver(ver) {
+  const s = String(ver || '').trim().replace(/^v/i, '');
+  if (!/^\d+\.\d+\.\d+/.test(s)) return null;
+  const parts = s.split('.').slice(0, 3).map((n) => parseInt(n, 10));
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+  return parts;
+}
 
 function compareSemver(a, b) {
-  const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
-  const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pa = parseSemver(a);
+  const pb = parseSemver(b);
+  if (!pa || !pb) return null;
   for (let i = 0; i < 3; i += 1) {
-    if ((pa[i] || 0) < (pb[i] || 0)) return -1;
-    if ((pa[i] || 0) > (pb[i] || 0)) return 1;
+    if (pa[i] < pb[i]) return -1;
+    if (pa[i] > pb[i]) return 1;
   }
   return 0;
 }
@@ -39,26 +61,41 @@ function compareSemver(a, b) {
 function classifyDeviceConnectivity(device, now = Date.now()) {
   if (!device) return 'UNKNOWN';
   if (device.status === 'DISABLED' || device.isActive === false) return 'DISABLED';
-  const lastSeen = device.lastDeviceHeartbeatAt || device.lastHeartbeatAt || device.lastSeenAt || device.lastSyncAt || null;
+  const lastSeen = device.lastDeviceHeartbeatAt || device.lastSeenAt || null;
   if (!lastSeen) return 'NEVER_CONNECTED';
-  const ageMs = Math.max(0, now - new Date(lastSeen).getTime());
-  if (ageMs <= DEVICE_HEARTBEAT_ONLINE_MS) return 'ONLINE';
-  if (ageMs <= DEVICE_HEARTBEAT_DEGRADED_MS) return 'DEGRADED';
+  const ts = new Date(lastSeen).getTime();
+  if (!Number.isFinite(ts)) return 'UNKNOWN';
+  const onlineMs =
+    Number(device.heartbeatTimeoutSeconds) > 0
+      ? Number(device.heartbeatTimeoutSeconds) * 1000
+      : DEVICE_DEFAULT_HEARTBEAT_ONLINE_MS;
+  const degradedMs = Math.max(onlineMs * 3, DEVICE_DEFAULT_HEARTBEAT_DEGRADED_MS);
+  const ageMs = Math.max(0, now - ts);
+  if (ageMs <= onlineMs) return 'ONLINE';
+  if (ageMs <= degradedMs) return 'DEGRADED';
   return 'OFFLINE';
 }
 
-function classifyBridgeStatus(bridge, now = Date.now()) {
+function classifyBridgeConnectivity(bridge, now = Date.now()) {
   if (!bridge) return 'UNREGISTERED';
   if (bridge.status === 'REVOKED') return 'REVOKED';
   const lastSeen = bridge.lastHeartbeatAt || bridge.lastSeenAt || null;
   if (!lastSeen) return 'OFFLINE';
-  const ageMs = Math.max(0, now - new Date(lastSeen).getTime());
-  const conn = ageMs <= BRIDGE_HEARTBEAT_ONLINE_MS ? 'ONLINE' : 'OFFLINE';
+  const ts = new Date(lastSeen).getTime();
+  if (!Number.isFinite(ts)) return 'UNKNOWN';
+  return Math.max(0, now - ts) <= BRIDGE_HEARTBEAT_ONLINE_MS ? 'ONLINE' : 'OFFLINE';
+}
+
+function classifyBridgeVersionCompatibility(bridge) {
+  if (!bridge) return 'VERSION_UNKNOWN';
+  if (bridge.status === 'REVOKED') return 'REVOKED';
   const ver = String(bridge.softwareVersion || '').trim();
-  if (!ver) return 'VERSION_UNKNOWN';
-  if (compareSemver(ver, CONNECT_GOVERNANCE.minimumSupportedVersion) < 0) return 'UNSUPPORTED_VERSION';
-  if (conn === 'ONLINE' && compareSemver(ver, CONNECT_GOVERNANCE.recommendedVersion) < 0) return 'UPDATE_AVAILABLE';
-  return conn;
+  if (!ver || !parseSemver(ver)) return 'VERSION_UNKNOWN';
+  const cmpMin = compareSemver(ver, CONNECT_GOVERNANCE.minimumSupportedVersion);
+  if (cmpMin !== null && cmpMin < 0) return 'UNSUPPORTED_VERSION';
+  const cmpRec = compareSemver(ver, CONNECT_GOVERNANCE.recommendedVersion);
+  if (cmpRec !== null && cmpRec < 0) return 'UPDATE_AVAILABLE';
+  return 'CURRENT';
 }
 
 // ============================================================================
@@ -67,15 +104,18 @@ function classifyBridgeStatus(bridge, now = Date.now()) {
 async function getFleetOverview() {
   const now = Date.now();
   const [devices, bridges, pendingCmds, failedCmds, pendingEnrollments] = await Promise.all([
-    BiometricDevice.find({ status: { $nin: ['DELETED', 'ARCHIVED'] }, isDeleted: { $ne: true } })
-      .populate('tenantId', 'name slug')
-      .populate('branchId', 'name code')
-      .select('deviceName serialNumber manufacturer model communicationProtocol connectionType tenantId branchId bridgeId status isActive lastDeviceHeartbeatAt lastSeenAt lastSyncAt firmwareVersion createdAt')
+    BiometricDevice.find({
+      status: { $nin: ['DELETED', 'ARCHIVED', 'REPLACED'] },
+      isDeleted: { $ne: true },
+    })
+      .select('status isActive lastDeviceHeartbeatAt lastSeenAt heartbeatTimeoutSeconds')
       .lean(),
-    BridgeRegistration.find({}).select('tenantId branchId bridgeId bridgeName softwareVersion status lastHeartbeatAt lastSeenAt').lean(),
-    BiometricDeviceCommand.countDocuments({ status: { $in: ['PENDING', 'QUEUED'] } }),
+    BridgeRegistration.find({})
+      .select('softwareVersion status lastHeartbeatAt lastSeenAt')
+      .lean(),
+    BiometricDeviceCommand.countDocuments({ status: { $in: ['PENDING', 'QUEUED', 'SENT'] } }),
     BiometricDeviceCommand.countDocuments({ status: 'FAILED' }),
-    BiometricEnrollment.countDocuments({ status: { $in: ['PENDING', 'QUEUED', 'SYNC_PENDING'] } }).catch(() => 0),
+    BiometricEnrollment.countDocuments({ status: { $in: PENDING_ENROLLMENT_STATUSES } }),
   ]);
 
   const counts = {
@@ -106,15 +146,15 @@ async function getFleetOverview() {
   }
 
   for (const b of bridges) {
-    const st = classifyBridgeStatus(b, now);
-    if (st === 'REVOKED') counts.revokedBridges += 1;
-    else if (st === 'ONLINE') counts.onlineBridges += 1;
-    else if (st === 'UPDATE_AVAILABLE' || st === 'UNSUPPORTED_VERSION') {
+    const conn = classifyBridgeConnectivity(b, now);
+    const compat = classifyBridgeVersionCompatibility(b);
+    if (b.status === 'REVOKED') {
+      counts.revokedBridges += 1;
+      continue;
+    }
+    if (conn === 'ONLINE') counts.onlineBridges += 1;
+    if (compat === 'UPDATE_AVAILABLE' || compat === 'UNSUPPORTED_VERSION') {
       counts.outdatedBridges += 1;
-      const lastSeen = b.lastHeartbeatAt || b.lastSeenAt;
-      if (lastSeen && now - new Date(lastSeen).getTime() <= BRIDGE_HEARTBEAT_ONLINE_MS) {
-        counts.onlineBridges += 1;
-      }
     }
   }
 
@@ -127,34 +167,50 @@ async function getFleetOverview() {
 }
 
 // ============================================================================
-// 4B — GYM OS CONNECT FLEET & BRIDGE ASSOCIATION GOVERNANCE (PO-50)
+// 4B — GYM OS CONNECT FLEET & COMPLETE BRIDGE ASSOCIATION AUDIT (PO-50)
 // ============================================================================
-async function getConnectFleetOverview() {
+async function getConnectFleetOverview({ page = 1, limit = 50 } = {}) {
   const now = Date.now();
-  const [bridges, devices] = await Promise.all([
+  const safeLimit = Math.min(200, Math.max(1, Number(limit) || 50));
+  const safePage = Math.max(1, Number(page) || 1);
+
+  // Separate paginated bridge display from complete authoritative association auditing
+  const [totalBridges, pageBridges, allDevices] = await Promise.all([
+    BridgeRegistration.countDocuments({}),
     BridgeRegistration.find({})
       .populate('tenantId', 'name slug')
       .populate('branchId', 'name code')
       .select('-credentialHash')
       .sort({ updatedAt: -1 })
-      .limit(200)
+      .skip((safePage - 1) * safeLimit)
+      .limit(safeLimit)
       .lean(),
-    BiometricDevice.find({ status: { $nin: ['DELETED', 'ARCHIVED'] }, isDeleted: { $ne: true } })
+    BiometricDevice.find({
+      status: { $nin: ['DELETED', 'ARCHIVED', 'REPLACED'] },
+      isDeleted: { $ne: true },
+    })
       .select('tenantId branchId bridgeId deviceName serialNumber status')
       .lean(),
   ]);
 
-  const bridgeMap = new Map(bridges.map((b) => [String(b._id), b]));
-  const devicesByBridge = new Map();
+  // Load ALL referenced bridge registrations by ID so >200 bridges never trigger false NONEXISTENT_BRIDGE
+  const referencedBridgeIds = [...new Set(allDevices.map((d) => (d.bridgeId ? String(d.bridgeId) : null)).filter(Boolean))];
+  const referencedBridges = referencedBridgeIds.length
+    ? await BridgeRegistration.find({ _id: { $in: referencedBridgeIds } })
+        .select('_id bridgeId tenantId branchId status')
+        .lean()
+    : [];
+  const bridgeAuditMap = new Map(referencedBridges.map((b) => [String(b._id), b]));
+
+  const deviceCountsByBridge = new Map();
   const associationIssues = [];
 
-  for (const d of devices) {
+  for (const d of allDevices) {
     if (!d.bridgeId) continue;
     const bid = String(d.bridgeId);
-    if (!devicesByBridge.has(bid)) devicesByBridge.set(bid, []);
-    devicesByBridge.get(bid).push(d);
+    deviceCountsByBridge.set(bid, (deviceCountsByBridge.get(bid) || 0) + 1);
 
-    const b = bridgeMap.get(bid);
+    const b = bridgeAuditMap.get(bid);
     if (!b) {
       associationIssues.push({
         type: 'NONEXISTENT_BRIDGE',
@@ -174,7 +230,7 @@ async function getConnectFleetOverview() {
         tenantId: d.tenantId ? String(d.tenantId) : null,
         detail: 'Device is assigned to a revoked GymOS Connect bridge.',
       });
-    } else if (String(b.tenantId?._id || b.tenantId) !== String(d.tenantId)) {
+    } else if (String(b.tenantId) !== String(d.tenantId)) {
       associationIssues.push({
         type: 'CROSS_TENANT_BRIDGE',
         severity: 'CRITICAL',
@@ -184,33 +240,48 @@ async function getConnectFleetOverview() {
         tenantId: d.tenantId ? String(d.tenantId) : null,
         detail: 'Device is associated with a bridge belonging to another tenant.',
       });
+    } else if (b.branchId && d.branchId && String(b.branchId) !== String(d.branchId)) {
+      associationIssues.push({
+        type: 'INVALID_BRANCH_ASSOCIATION',
+        severity: 'MEDIUM',
+        deviceId: String(d._id),
+        deviceName: d.deviceName,
+        bridgeId: b.bridgeId,
+        tenantId: d.tenantId ? String(d.tenantId) : null,
+        detail: 'Device branch does not match assigned bridge branch.',
+      });
     }
   }
 
-  const versionDistribution = {};
-  const installations = bridges.map((b) => {
-    const ver = b.softwareVersion || 'UNKNOWN';
-    versionDistribution[ver] = (versionDistribution[ver] || 0) + 1;
-    return {
-      _id: b._id,
-      bridgeId: b.bridgeId,
-      bridgeName: b.bridgeName,
-      tenantName: b.tenantId?.name || 'Gym',
-      tenantId: b.tenantId?._id || b.tenantId,
-      branchName: b.branchId?.name || 'Branch',
-      softwareVersion: b.softwareVersion || '',
-      osInfo: b.osInfo || '',
-      status: b.status,
-      compatibilityStatus: classifyBridgeStatus(b, now),
-      assignedDeviceCount: (devicesByBridge.get(String(b._id)) || []).length,
-      lastHeartbeatAt: b.lastHeartbeatAt || b.lastSeenAt || null,
-      capabilities: b.capabilities || [],
-    };
-  });
+  const versionAgg = await BridgeRegistration.aggregate([
+    { $group: { _id: { $ifNull: ['$softwareVersion', 'UNKNOWN'] }, count: { $sum: 1 } } },
+  ]);
+  const versionDistribution = Object.fromEntries(versionAgg.map((r) => [r._id || 'UNKNOWN', r.count]));
+
+  const installations = pageBridges.map((b) => ({
+    _id: b._id,
+    bridgeId: b.bridgeId,
+    bridgeName: b.bridgeName,
+    tenantName: b.tenantId?.name || 'Gym',
+    tenantId: b.tenantId?._id || b.tenantId,
+    branchName: b.branchId?.name || 'Branch',
+    softwareVersion: b.softwareVersion || '',
+    osInfo: b.osInfo || '',
+    status: b.status,
+    connectivityStatus: classifyBridgeConnectivity(b, now),
+    compatibilityStatus: classifyBridgeVersionCompatibility(b),
+    assignedDeviceCount: deviceCountsByBridge.get(String(b._id)) || 0,
+    lastHeartbeatAt: b.lastHeartbeatAt || b.lastSeenAt || null,
+    capabilities: b.capabilities || [],
+  }));
 
   return {
     checkedAt: new Date(now).toISOString(),
     governance: CONNECT_GOVERNANCE,
+    totalBridges,
+    page: safePage,
+    limit: safeLimit,
+    totalPages: Math.max(1, Math.ceil(totalBridges / safeLimit)),
     versionDistribution,
     installations,
     associationIssues,
@@ -218,47 +289,65 @@ async function getConnectFleetOverview() {
 }
 
 // ============================================================================
-// 4C — ENROLLMENT RECONCILIATION (PRIVACY-PRESERVING, NO TEMPLATE EXPOSURE)
+// 4C — ENROLLMENT RECONCILIATION (AGGREGATED, DEVICE-ASSIGNED, NO TEMPLATES)
 // ============================================================================
-async function getEnrollmentReconciliation({ tenantId = null } = {}) {
-  const filter = tenantId ? { tenantId } : {};
-  const enrollments = await BiometricEnrollment.find(filter)
-    .select('tenantId branchId assignedDeviceId subjectType biometricUserId enrollmentOrigin existingEnrollmentVerificationStatus status updatedAt')
-    .limit(500)
-    .lean();
+async function getEnrollmentReconciliation({ tenantId = null, page = 1, limit = 50 } = {}) {
+  const match = tenantId ? { tenantId } : {};
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+  const safePage = Math.max(1, Number(page) || 1);
 
-  const seenPins = new Map();
-  const duplicates = [];
-  const unverifiedCount = enrollments.filter(
-    (e) => e.existingEnrollmentVerificationStatus === 'DETECTED_UNVERIFIED' || e.existingEnrollmentVerificationStatus === 'AWAITING_VERIFICATION_SCAN'
-  ).length;
+  const [totalEnrollmentsScanned, unverifiedExistingCount, pendingProvisioningCount, failedProvisioningCount, pinDupAgg] =
+    await Promise.all([
+      BiometricEnrollment.countDocuments(match),
+      BiometricEnrollment.countDocuments({
+        ...match,
+        existingEnrollmentVerificationStatus: { $in: ['DETECTED_UNVERIFIED', 'AWAITING_VERIFICATION_SCAN'] },
+      }),
+      BiometricEnrollment.countDocuments({ ...match, status: { $in: PENDING_ENROLLMENT_STATUSES } }),
+      BiometricEnrollment.countDocuments({ ...match, status: { $in: ['FAILED', 'VERIFICATION_FAILED'] } }),
+      // Only check assigned device-level enrollments (never flag unassigned rows as device conflicts)
+      BiometricEnrollment.aggregate([
+        {
+          $match: {
+            ...match,
+            assignedDeviceId: { $ne: null },
+            biometricUserId: { $exists: true, $nin: ['', null] },
+          },
+        },
+        {
+          $group: {
+            _id: { tenantId: '$tenantId', deviceId: '$assignedDeviceId', pin: '$biometricUserId' },
+            count: { $sum: 1 },
+          },
+        },
+        { $match: { count: { $gt: 1 } } },
+        { $sort: { count: -1 } },
+      ]),
+    ]);
 
-  for (const e of enrollments) {
-    const pin = String(e.biometricUserId || '').trim();
-    if (!pin) continue;
-    const key = `${String(e.tenantId)}:${String(e.assignedDeviceId || 'NO_DEV')}:${pin}`;
-    if (seenPins.has(key)) {
-      duplicates.push({
-        tenantId: String(e.tenantId),
-        deviceId: e.assignedDeviceId ? String(e.assignedDeviceId) : null,
-        biometricUserId: pin,
-        type: 'PIN_CONFLICT',
-        severity: 'HIGH',
-        note: 'Duplicate biometric PIN detected on same tenant/device. Original PIN preserved for manual review.',
-      });
-    } else {
-      seenPins.set(key, String(e._id));
-    }
-  }
+  const pinConflictCount = pinDupAgg.length;
+  const pagedConflicts = pinDupAgg.slice((safePage - 1) * safeLimit, safePage * safeLimit).map((row) => ({
+    tenantId: String(row._id.tenantId),
+    deviceId: String(row._id.deviceId),
+    biometricUserId: row._id.pin,
+    duplicateCount: row.count,
+    type: 'PIN_CONFLICT',
+    severity: 'HIGH',
+    note: 'Duplicate biometric PIN on same tenant and assigned device. Original PIN preserved for manual review.',
+  }));
 
   return {
     checkedAt: new Date().toISOString(),
     readOnly: true,
     rawTemplatesExposed: false,
-    totalEnrollmentsScanned: enrollments.length,
-    unverifiedExistingCount: unverifiedCount,
-    pinConflictCount: duplicates.length,
-    discrepancies: duplicates,
+    totalEnrollmentsScanned,
+    unverifiedExistingCount,
+    pendingProvisioningCount,
+    failedProvisioningCount,
+    pinConflictCount,
+    page: safePage,
+    limit: safeLimit,
+    discrepancies: pagedConflicts,
   };
 }
 
@@ -361,7 +450,7 @@ async function getTenantStorageAndLifecycleSummary(tenantId) {
 }
 
 // ============================================================================
-// 4E — DEVICE INCIDENTS SUMMARY & AUDIT HELPER
+// 4E — DEVICE INCIDENTS SUMMARY & VALIDATED ACKNOWLEDGMENT
 // ============================================================================
 async function getDeviceIncidentsSummary() {
   const [fleet, connect] = await Promise.all([getFleetOverview(), getConnectFleetOverview()]);
@@ -391,7 +480,7 @@ async function getDeviceIncidentsSummary() {
       severity: 'MEDIUM',
       category: 'OUTDATED_BRIDGE_VERSION',
       title: `${fleet.counts.outdatedBridges} GymOS Connect installation(s) outdated`,
-      recommendedAction: 'Notify gym administrator to upgrade to recommended version.',
+      recommendedAction: `Notify gym administrator to upgrade to recommended v${CONNECT_GOVERNANCE.recommendedVersion}.`,
     });
   }
   if (fleet.counts.failedCommands > 0) {
@@ -412,6 +501,17 @@ async function getDeviceIncidentsSummary() {
 }
 
 async function acknowledgeDeviceIncident({ incidentId, reason = '', actorUser, req = null }) {
+  const validIds = new Set([
+    'inc-devices-offline',
+    'inc-bridge-associations',
+    'inc-outdated-bridges',
+    'inc-failed-commands',
+  ]);
+  if (!validIds.has(String(incidentId))) {
+    const err = new Error(`Unknown device incident ID: ${incidentId}`);
+    err.statusCode = 404;
+    throw err;
+  }
   await recordDurablePlatformAudit({
     actorUserId: actorUser._id,
     actorName: actorUser.name,
@@ -424,14 +524,16 @@ async function acknowledgeDeviceIncident({ incidentId, reason = '', actorUser, r
     stepUpVerified: Boolean(req?.stepUpVerified),
     req,
   });
-  return { incidentId, acknowledged: true };
+  return { incidentId, acknowledged: true, resolved: false };
 }
 
 module.exports = {
   CONNECT_GOVERNANCE,
+  PENDING_ENROLLMENT_STATUSES,
   compareSemver,
   classifyDeviceConnectivity,
-  classifyBridgeStatus,
+  classifyBridgeConnectivity,
+  classifyBridgeVersionCompatibility,
   getFleetOverview,
   getConnectFleetOverview,
   getEnrollmentReconciliation,
