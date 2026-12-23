@@ -275,21 +275,22 @@ export default function PlatformTenantDetail({
           <button
             type="button"
             onClick={onCloseDetail}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
+            className="h-8 inline-flex items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Back
           </button>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold uppercase text-[var(--text-primary)]">{t.name}</h1>
+              <h1 className="text-[22px] font-semibold tracking-tight text-[var(--text-primary)] leading-tight">{t.name}</h1>
               {t.isTestTenant && (
-                <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-300">
-                  Sandbox Test Gym
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                  Sandbox test gym
                 </span>
               )}
             </div>
-            <div className="text-[11px] font-mono text-[var(--text-muted)]">
-              ID: {t._id} • Slug: {t.slug} • Registered: {formatDate(t.createdAt)}
+            <div className="text-[12px] text-[var(--text-muted)] tabular-nums">
+              {t.slug} · ID {String(t._id).slice(-8)} · Registered {formatDate(t.createdAt)}
             </div>
           </div>
         </div>
@@ -349,22 +350,27 @@ export default function PlatformTenantDetail({
         </div>
       </div>
 
-      {/* Section Tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-secondary)] pb-2">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={`rounded-lg px-3 py-1.5 font-semibold cursor-pointer transition-colors ${
-              activeTab === tab.id
-                ? 'bg-[#D62E1F] text-white'
-                : 'bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border-primary)]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Section Underline Tabs */}
+      <div className="flex items-center gap-5 overflow-x-auto border-b border-[var(--border-secondary)] text-[13px]" role="tablist" aria-label="Gym detail sections">
+        {tabs.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(tab.id)}
+              className={`pb-2.5 -mb-px border-b-2 font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                active
+                  ? 'border-[#D62E1F] text-[var(--text-primary)]'
+                  : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* OVERVIEW TAB */}

@@ -395,48 +395,47 @@ export default function PlatformTenantsView({
 
   return (
     <div className="space-y-5">
-      {/* 1. Compact Header */}
-      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 pb-4 border-b border-[var(--border-secondary)]">
-        <div>
+      {/* 1. Open Executive Header */}
+      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 pb-4 border-b border-[var(--border-primary)]">
+        <div className="min-w-0 space-y-0.5">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="mm-page-title">Gym Management</h1>
-            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-              environment === 'SANDBOX'
-                ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                : environment === 'ALL'
-                ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-                : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-            }`}>
-              {environment === 'SANDBOX' && <FlaskConical className="h-3 w-3" aria-hidden="true" />}
-              {environment === 'LIVE' ? 'Production Gyms' : environment === 'SANDBOX' ? 'Sandbox Test Gyms' : 'All Gyms'}
+            <h1 className="text-[24px] sm:text-[26px] font-semibold tracking-tight text-[var(--text-primary)] leading-tight">
+              Gym Management
+            </h1>
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  environment === 'SANDBOX' ? 'bg-amber-500' : environment === 'ALL' ? 'bg-sky-500' : 'bg-emerald-500'
+                }`}
+                aria-hidden="true"
+              />
+              {environment === 'LIVE' ? 'Production' : environment === 'SANDBOX' ? 'Sandbox' : 'All gyms'}
             </span>
           </div>
-          <p className="text-xs text-[var(--text-muted)] mt-1">
-            Manage registered gyms, subscriptions, onboarding and account lifecycles.
+          <p className="text-[13px] text-[var(--text-muted)]">
+            Manage registered gyms, subscriptions, onboarding, and account lifecycles.
             {lastRefreshedAt && (
-              <span className="ml-2 font-mono text-[11px] text-[#6B7280]">
-                • Last refreshed: {formatDateTime(lastRefreshedAt)}
-              </span>
+              <span className="ml-2 tabular-nums">· Updated {formatDateTime(lastRefreshedAt)}</span>
             )}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <select
             aria-label="Gym management environment"
             value={environment}
             onChange={(e) => onEnvironmentChange?.(e.target.value)}
-            className="min-h-[38px] rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
+            className="h-8 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-2.5 text-[12px] font-medium text-[var(--text-primary)]"
           >
-            <option value="LIVE">Production Gyms</option>
-            <option value="SANDBOX">Sandbox Test Gyms</option>
-            <option value="ALL">All Gyms</option>
+            <option value="LIVE">Production gyms</option>
+            <option value="SANDBOX">Sandbox test gyms</option>
+            <option value="ALL">All gyms</option>
           </select>
 
           <button
             type="button"
             onClick={onRefresh}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="h-8 inline-flex items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" /> Refresh
           </button>
@@ -445,7 +444,7 @@ export default function PlatformTenantsView({
             type="button"
             disabled={exporting}
             onClick={onExportCsv}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[#F24B3D] disabled:opacity-50 cursor-pointer"
+            className="h-8 inline-flex items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50 cursor-pointer transition-colors"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" /> {exporting ? 'Exporting…' : 'Export'}
           </button>
@@ -462,36 +461,44 @@ export default function PlatformTenantsView({
               }));
               setShowAddModal(true);
             }}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#BD2417] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+            className="h-8 inline-flex items-center gap-1.5 rounded-md bg-[#D62E1F] hover:bg-[#BE2618] px-3 text-[12px] font-medium text-white cursor-pointer transition-colors whitespace-nowrap"
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Onboard Gym
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Onboard gym
           </button>
         </div>
       </div>
 
-      {/* Primary 3 Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-1 text-xs">
+      {/* Primary 3 Underline Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-secondary)]">
+        <div className="flex items-center gap-6 text-[13px]" role="tablist" aria-label="Gym management views">
           {[
-            { id: 'directory', label: `Gym Directory (${summary.totalGyms ?? pagination.total ?? 0})` },
-            { id: 'onboarding', label: `Onboarding (${summary.pendingOnboarding ?? 0})` },
-            { id: 'archived', label: `Archived Gyms (${summary.archivedGyms ?? 0})` },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onTabChange?.(tab.id)}
-              className={`rounded-lg px-3.5 py-1.5 font-semibold cursor-pointer transition ${
-                activeTab === tab.id ? 'bg-[#D62E1F] text-white' : 'text-[var(--text-muted)] hover:text-white'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+            { id: 'directory', label: 'Gym directory', count: summary.totalGyms ?? pagination.total ?? 0 },
+            { id: 'onboarding', label: 'Onboarding', count: summary.pendingOnboarding ?? 0 },
+            { id: 'archived', label: 'Archived gyms', count: summary.archivedGyms ?? 0 },
+          ].map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onTabChange?.(tab.id)}
+                className={`pb-2.5 -mb-px border-b-2 font-medium cursor-pointer transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+                  active
+                    ? 'border-[#D62E1F] text-[var(--text-primary)]'
+                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className="text-[11px] tabular-nums text-[var(--text-muted)]">{tab.count}</span>
+              </button>
+            );
+          })}
         </div>
 
         {(summary.expiredSubscriptions > 0 || summary.upcomingRenewals > 0) && (
-          <div className="flex items-center gap-3 text-xs">
+          <div className="flex items-center gap-4 text-[12px] pb-2">
             {summary.upcomingRenewals > 0 && (
               <button
                 type="button"
@@ -499,7 +506,7 @@ export default function PlatformTenantsView({
                   onTabChange?.('directory');
                   onFiltersChange?.({ ...filters, upcomingRenewals: '7d' });
                 }}
-                className="text-sky-300 hover:underline cursor-pointer"
+                className="text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
               >
                 {summary.upcomingRenewals} renewal(s) in 7d
               </button>
@@ -511,7 +518,7 @@ export default function PlatformTenantsView({
                   onTabChange?.('directory');
                   onFiltersChange?.({ ...filters, subscriptionStatus: 'EXPIRED' });
                 }}
-                className="text-rose-300 hover:underline cursor-pointer"
+                className="text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
               >
                 {summary.expiredSubscriptions} expired subscription(s)
               </button>
@@ -523,33 +530,44 @@ export default function PlatformTenantsView({
       {/* Directory & Archived Tabs */}
       {(activeTab === 'directory' || activeTab === 'archived') && (
         <>
-          {/* Summary Metrics Strip */}
+          {/* Compact Open Customer Summary Row (replaces 6 repetitive boxed cards) */}
           {activeTab === 'directory' && (
-            <PlatformMetricStrip
-              columns={6}
-              items={[
-                { label: 'Total Gyms', value: summary.totalGyms ?? '—', onClick: () => { onStatusChange('ALL'); onFiltersChange?.({ ...filters, subscriptionStatus: 'ALL', onboardingStatus: 'ALL' }); } },
-                { label: 'Active Gyms', value: summary.activeGyms ?? '—', onClick: () => onStatusChange('ACTIVE') },
-                { label: 'Paying Gyms', value: summary.payingGyms ?? '—', onClick: () => onFiltersChange?.({ ...filters, subscriptionStatus: 'ACTIVE' }) },
-                { label: 'Trial Gyms', value: summary.trialGyms ?? '—', onClick: () => onFiltersChange?.({ ...filters, subscriptionStatus: 'TRIALING' }) },
-                { label: 'Pending Onboarding', value: summary.pendingOnboarding ?? '—', onClick: () => onTabChange?.('onboarding') },
-                { label: 'Suspended Gyms', value: summary.suspendedGyms ?? '—', onClick: () => onStatusChange('SUSPENDED') },
-              ]}
-            />
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-3 py-1">
+              {[
+                { label: 'Registered', value: summary.totalGyms ?? '—', onClick: () => { onStatusChange('ALL'); onFiltersChange?.({ ...filters, subscriptionStatus: 'ALL', onboardingStatus: 'ALL' }); } },
+                { label: 'Active accounts', value: summary.activeGyms ?? '—', onClick: () => onStatusChange('ACTIVE') },
+                { label: environment === 'SANDBOX' ? 'Simulated paid' : 'Paying gyms', value: summary.payingGyms ?? '—', onClick: () => onFiltersChange?.({ ...filters, subscriptionStatus: 'ACTIVE' }) },
+                { label: 'Trial', value: summary.trialGyms ?? '—', onClick: () => onFiltersChange?.({ ...filters, subscriptionStatus: 'TRIALING' }) },
+                { label: 'Pending onboarding', value: summary.pendingOnboarding ?? '—', onClick: () => onTabChange?.('onboarding') },
+                { label: 'Suspended', value: summary.suspendedGyms ?? '—', onClick: () => onStatusChange('SUSPENDED'), alert: (summary.suspendedGyms || 0) > 0 },
+              ].map((stat) => (
+                <button
+                  key={stat.label}
+                  type="button"
+                  onClick={stat.onClick}
+                  className="text-left group cursor-pointer"
+                >
+                  <div className="text-[11px] font-medium text-[var(--text-muted)] group-hover:text-[var(--text-secondary)]">{stat.label}</div>
+                  <div className={`text-[20px] leading-tight font-semibold tabular-nums mt-0.5 ${stat.alert ? 'text-[var(--danger)]' : 'text-[var(--text-primary)]'}`}>
+                    {stat.value}
+                  </div>
+                </button>
+              ))}
+            </div>
           )}
 
-          {/* Search, Filters & Column Visibility Toolbar */}
-          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3.5 space-y-3">
-            <div className="flex flex-col lg:flex-row gap-2.5">
-              <div className="relative flex-1">
-                <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+          {/* Integrated Table Toolbar (no bulky standalone filter card) */}
+          <div className="space-y-2.5 pt-1">
+            <div className="flex flex-col lg:flex-row gap-2">
+              <div className="relative flex-1 max-w-md">
+                <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="text"
                   value={searchDraft}
                   onChange={(e) => setSearchDraft(e.target.value)}
-                  placeholder="Search by gym name, ID, slug, owner name/email, phone, location, branch…"
+                  placeholder="Search gym, owner, email, phone, location…"
                   aria-label="Search gyms"
-                  className="w-full min-h-[38px] rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] pl-9 pr-8 py-1.5 text-xs text-[var(--text-primary)] placeholder-[#6B7280]"
+                  className="w-full h-8 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] pl-8 pr-7 text-[12px] text-[var(--text-primary)] placeholder-[var(--text-muted)]"
                 />
                 {searchDraft && (
                   <button
@@ -559,22 +577,22 @@ export default function PlatformTenantsView({
                       onSearchChange?.('');
                     }}
                     aria-label="Clear search"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
                 {activeTab === 'directory' && (
                   <select
                     aria-label="Filter gym account status"
                     value={statusFilter}
                     onChange={(e) => onStatusChange?.(e.target.value)}
-                    className="min-h-[38px] rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                    className="h-8 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-2.5 text-[12px] text-[var(--text-primary)]"
                   >
-                    <option value="ALL">All Account Statuses</option>
+                    <option value="ALL">All account statuses</option>
                     <option value="ACTIVE">Active</option>
                     <option value="SUSPENDED">Suspended</option>
                     <option value="INACTIVE">Inactive</option>
@@ -584,10 +602,10 @@ export default function PlatformTenantsView({
                 <button
                   type="button"
                   onClick={() => setShowFiltersPanel((v) => !v)}
-                  className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                  className={`h-8 inline-flex items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium cursor-pointer transition-colors ${
                     showFiltersPanel || activeFilterCount > 0
-                      ? 'border-[#F24B3D] bg-[#D62E1F]/15 text-white'
-                      : 'border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'border-[#D62E1F]/50 bg-[#D62E1F]/10 text-[#D62E1F] dark:text-[#F87171]'
+                      : 'border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <Filter className="h-3.5 w-3.5" aria-hidden="true" />
@@ -598,15 +616,15 @@ export default function PlatformTenantsView({
                   <button
                     type="button"
                     onClick={() => setShowColumnsMenu((v) => !v)}
-                    className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                    className="h-8 inline-flex items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
                   >
                     <Columns className="h-3.5 w-3.5" aria-hidden="true" /> Columns
                   </button>
                   {showColumnsMenu && (
-                    <div className="absolute right-0 mt-1.5 w-56 z-30 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-2.5 shadow-xl space-y-1.5">
-                      <div className="text-[11px] font-bold uppercase text-[var(--text-muted)] px-1">Optional Columns</div>
+                    <div className="absolute right-0 mt-1.5 w-52 z-30 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-2 shadow-lg space-y-1">
+                      <div className="text-[11px] font-medium text-[var(--text-muted)] px-1.5 pb-1 border-b border-[var(--border-secondary)]">Optional columns</div>
                       {OPTIONAL_COLUMNS.map((col) => (
-                        <label key={col.key} className="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-[var(--bg-elevated)] text-xs text-[var(--text-primary)] cursor-pointer">
+                        <label key={col.key} className="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-[var(--bg-hover)] text-[12px] text-[var(--text-primary)] cursor-pointer">
                           <input
                             type="checkbox"
                             checked={Boolean(visibleCols[col.key])}
@@ -626,9 +644,9 @@ export default function PlatformTenantsView({
                       setSearchDraft('');
                       onClearSearch?.();
                     }}
-                    className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-[var(--border-primary)] px-3 py-1.5 text-xs text-amber-300 hover:text-[var(--text-primary)] cursor-pointer"
+                    className="h-8 inline-flex items-center gap-1 px-2 text-[12px] font-medium text-[var(--warning)] hover:underline cursor-pointer"
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" /> Clear All
+                    <X className="h-3.5 w-3.5" aria-hidden="true" /> Clear
                   </button>
                 )}
               </div>
@@ -758,12 +776,12 @@ export default function PlatformTenantsView({
               )}
             </div>
           ) : (
-            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+            <div className="overflow-hidden border-y border-[var(--border-primary)]">
               {/* Desktop Table */}
               <div className="hidden xl:block overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead className="sticky top-0 bg-[var(--bg-secondary)] z-10">
-                    <tr className="border-b border-[var(--border-primary)] text-left text-[var(--text-muted)] uppercase text-[11px]">
+                <table className="w-full text-[13px]">
+                  <thead className="sticky top-0 bg-[var(--bg-primary)] z-10">
+                    <tr className="border-b border-[var(--border-primary)] text-left text-[var(--text-muted)] text-[12px]">
                       <th className="py-3 pl-4 pr-3">
                         <button type="button" onClick={() => handleSort('name')} className="inline-flex items-center gap-1 cursor-pointer hover:text-[var(--text-primary)]">
                           Gym {renderSortIcon('name')}
@@ -827,10 +845,10 @@ export default function PlatformTenantsView({
                             onClick={() => openGymDetailWithTab(g._id, 'OVERVIEW')}
                             className="text-left group cursor-pointer"
                           >
-                            <div className="font-semibold text-[var(--text-primary)] group-hover:text-[#F24B3D] truncate">{g.name}</div>
-                            <div className="text-[11px] text-[var(--text-muted)] font-mono truncate">
-                              {g.slug} • {String(g._id).slice(-6)}
-                            </div>
+                            <div className="font-medium text-[var(--text-primary)] group-hover:text-[#D62E1F] truncate">{g.name}</div>
+                            {g.location && (
+                              <div className="text-[11px] text-[var(--text-muted)] truncate">{g.location}</div>
+                            )}
                           </button>
                         </td>
                         <td className="py-3 px-2.5">
