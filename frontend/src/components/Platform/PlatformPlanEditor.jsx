@@ -426,7 +426,7 @@ export default function PlatformPlanEditor({
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-xs text-[var(--text-muted)]">
+      <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-xs text-[var(--text-muted)]">
         Loading subscription plan editor...
       </div>
     );
@@ -434,7 +434,7 @@ export default function PlatformPlanEditor({
 
   if (loadError) {
     return (
-      <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-6 space-y-3 text-xs">
+      <div className="rounded-md border border-red-500/40 bg-red-500/10 p-6 space-y-3 text-xs">
         <div className="font-semibold text-red-400">{loadError}</div>
         <button
           type="button"
@@ -502,7 +502,7 @@ export default function PlatformPlanEditor({
       {/* TAB 1: GENERAL                                                    */}
       {/* ================================================================= */}
       {activeTab === 'GENERAL' && (
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4 max-w-3xl text-xs">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4 max-w-3xl text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block font-medium text-[var(--text-secondary)] mb-1">Plan Name *</label>
@@ -599,7 +599,7 @@ export default function PlatformPlanEditor({
       {activeTab === 'PRICING' && (
         <div className="space-y-4 max-w-4xl text-xs">
           {/* Billing Periods Table */}
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
             <div className="px-4 py-3 border-b border-[var(--border-secondary)]">
               <h2 className="text-sm font-semibold text-[var(--text-primary)]">Billing Periods</h2>
               <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
@@ -664,7 +664,7 @@ export default function PlatformPlanEditor({
 
           {/* Setup Fee, Trial Duration, Tax Configuration */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
               <h3 className="text-sm font-semibold text-[var(--text-primary)]">Setup Fee & Free Trial</h3>
               <div>
                 <label className="block font-medium text-[var(--text-secondary)] mb-1">One-time setup fee (₹)</label>
@@ -693,7 +693,7 @@ export default function PlatformPlanEditor({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
               <h3 className="text-sm font-semibold text-[var(--text-primary)]">Tax Configuration</h3>
               <div>
                 <label className="block font-medium text-[var(--text-secondary)] mb-1">Tax Handling</label>
@@ -754,7 +754,7 @@ export default function PlatformPlanEditor({
           </div>
 
           {/* Clearly Separated Promotional Discounts */}
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
             <button
               type="button"
               onClick={() => setShowPromoDiscounts((v) => !v)}
@@ -804,7 +804,7 @@ export default function PlatformPlanEditor({
             { title: 'Communication Allowances', items: COMM_LIMITS },
             { title: 'Storage & Integrations', items: INFRA_LIMITS },
           ].map((group) => (
-            <div key={group.title} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+            <div key={group.title} className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
               <div className="px-4 py-3 border-b border-[var(--border-secondary)]">
                 <h2 className="text-sm font-semibold text-[var(--text-primary)]">{group.title}</h2>
               </div>
@@ -874,7 +874,7 @@ export default function PlatformPlanEditor({
       {/* ================================================================= */}
       {activeTab === 'FEATURES' && (
         <div className="space-y-4 max-w-4xl text-xs">
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-[var(--text-primary)]">Plan Feature Summary</h2>
               <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
@@ -897,7 +897,7 @@ export default function PlatformPlanEditor({
           </div>
 
           {isNew && allPlans.length > 0 && (
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-semibold text-[var(--text-primary)]">Copy Initial Features from an Existing Plan</div>
                 <div className="text-[11px] text-[var(--text-muted)]">
@@ -927,7 +927,7 @@ export default function PlatformPlanEditor({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {groupedFeatures.map(([cat, { included }]) =>
               included.length > 0 ? (
-                <div key={cat} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2">
+                <div key={cat} className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2">
                   <div className="text-xs font-semibold text-[var(--text-primary)]">{cat}</div>
                   <ul className="space-y-1.5">
                     {included.map((f) => (
@@ -943,7 +943,7 @@ export default function PlatformPlanEditor({
             )}
           </div>
 
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
             <button
               type="button"
               onClick={() => setShowExcludedFeatures((v) => !v)}
@@ -972,7 +972,7 @@ export default function PlatformPlanEditor({
       {/* ================================================================= */}
       {activeTab === 'PUBLISHING' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 max-w-5xl text-xs items-start">
-          <div className="lg:col-span-7 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
+          <div className="lg:col-span-7 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
             <div className="space-y-2">
               <div className="font-semibold text-[var(--text-primary)]">Plan Visibility</div>
               <div className="space-y-2">
@@ -1089,7 +1089,7 @@ export default function PlatformPlanEditor({
           </div>
 
           {/* Public Pricing Card Preview */}
-          <div className="lg:col-span-5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+          <div className="lg:col-span-5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Public Pricing Preview
@@ -1220,7 +1220,7 @@ export default function PlatformPlanEditor({
           aria-modal="true"
           aria-label="Plan change impact preview"
         >
-          <div className="w-full max-w-2xl rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 max-h-[88vh] overflow-y-auto text-xs">
+          <div className="w-full max-w-2xl rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 max-h-[88vh] overflow-y-auto text-xs">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-[var(--text-primary)]">Plan Change Impact Preview</h3>

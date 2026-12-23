@@ -317,14 +317,14 @@ export default function PlatformAnnouncementsView({
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer"
           >
             <Plus className="h-4 w-4" /> Create Announcement
           </button>
@@ -343,7 +343,7 @@ export default function PlatformAnnouncementsView({
           <button
             type="button"
             onClick={onRefresh}
-            className="rounded-xl bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer"
+            className="rounded-md bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer"
           >
             Retry
           </button>
@@ -385,7 +385,7 @@ export default function PlatformAnnouncementsView({
                 value={filters.search}
                 onChange={(e) => onChangeFilter({ search: e.target.value, page: 1 })}
                 placeholder="Search announcement title or message..."
-                className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] pl-8 pr-8 py-2 text-[var(--text-primary)]"
+                className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] pl-8 pr-8 py-2 text-[var(--text-primary)]"
               />
               {filters.search && (
                 <button
@@ -403,7 +403,7 @@ export default function PlatformAnnouncementsView({
               aria-label="Filter announcements by status"
               value={filters.status}
               onChange={(e) => onChangeFilter({ status: e.target.value, page: 1 })}
-              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+              className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
             >
               <option value="ALL">All Statuses</option>
               <option value="PUBLISHED">Published</option>
@@ -417,7 +417,7 @@ export default function PlatformAnnouncementsView({
               aria-label="Filter announcements by category"
               value={filters.category}
               onChange={(e) => onChangeFilter({ category: e.target.value, page: 1 })}
-              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+              className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
             >
               <option value="ALL">All Types</option>
               <option value="ANNOUNCEMENT">General</option>
@@ -434,7 +434,7 @@ export default function PlatformAnnouncementsView({
               aria-label="Filter announcements by priority"
               value={filters.priority}
               onChange={(e) => onChangeFilter({ priority: e.target.value, page: 1 })}
-              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+              className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
             >
               <option value="ALL">All Priorities</option>
               <option value="LOW">Low</option>
@@ -447,7 +447,7 @@ export default function PlatformAnnouncementsView({
               aria-label="Sort announcements"
               value={filters.sort}
               onChange={(e) => onChangeFilter({ sort: e.target.value, page: 1 })}
-              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+              className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
             >
               <option value="newest">Sort: Newest</option>
               <option value="oldest">Sort: Oldest</option>
@@ -465,14 +465,14 @@ export default function PlatformAnnouncementsView({
                 <button
                   type="button"
                   onClick={onResetFilters}
-                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-2 font-semibold text-[var(--text-primary)] cursor-pointer"
+                  className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-2 font-semibold text-[var(--text-primary)] cursor-pointer"
                 >
                   Reset filters
                 </button>
                 <button
                   type="button"
                   onClick={openCreateModal}
-                  className="rounded-xl bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer"
+                  className="rounded-md bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer"
                 >
                   Create Announcement
                 </button>
@@ -647,7 +647,7 @@ export default function PlatformAnnouncementsView({
                     type="button"
                     disabled={filters.page <= 1}
                     onClick={() => onChangeFilter({ page: filters.page - 1 })}
-                    className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
+                    className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
                   >
                     Previous
                   </button>
@@ -655,7 +655,7 @@ export default function PlatformAnnouncementsView({
                     type="button"
                     disabled={filters.page >= (pagination.totalPages || 1)}
                     onClick={() => onChangeFilter({ page: filters.page + 1 })}
-                    className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
+                    className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
                   >
                     Next
                   </button>
@@ -681,7 +681,7 @@ export default function PlatformAnnouncementsView({
             </div>
 
             {formError && (
-              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-rose-300">
+              <div className="rounded-md border border-rose-500/40 bg-rose-500/10 p-3 text-rose-300">
                 {formError}
               </div>
             )}
@@ -715,20 +715,20 @@ export default function PlatformAnnouncementsView({
             )}
 
             {/* Section A — Content */}
-            <div className="space-y-3 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+            <div className="space-y-3 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
               <div className="font-bold uppercase text-[#F24B3D] text-[11px]">1. Announcement Content</div>
               <input
                 required
                 placeholder="Announcement Title *"
                 value={form.title}
                 onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               />
               <input
                 placeholder="Short Summary (optional)"
                 value={form.summary}
                 onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
-                className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               />
               <textarea
                 required
@@ -736,13 +736,13 @@ export default function PlatformAnnouncementsView({
                 placeholder="Full announcement message *"
                 value={form.message}
                 onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
-                className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 text-[var(--text-primary)]"
+                className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 text-[var(--text-primary)]"
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <select
                   value={form.category}
                   onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                  className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                 >
                   <option value="ANNOUNCEMENT">General Announcement</option>
                   <option value="UPDATE">Platform Update</option>
@@ -756,7 +756,7 @@ export default function PlatformAnnouncementsView({
                 <select
                   value={form.priority}
                   onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value }))}
-                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                  className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                 >
                   <option value="LOW">Low Priority</option>
                   <option value="NORMAL">Normal Priority</option>
@@ -767,13 +767,13 @@ export default function PlatformAnnouncementsView({
             </div>
 
             {/* Section B — Audience Targeting */}
-            <div className="space-y-3 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+            <div className="space-y-3 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
               <div className="font-bold uppercase text-[#F24B3D] text-[11px]">2. Audience Targeting</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <select
                   value={form.targetScope}
                   onChange={(e) => setForm((f) => ({ ...f, targetScope: e.target.value, targetIds: [] }))}
-                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                  className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                 >
                   <option value="ALL_ACTIVE">All Active Tenants</option>
                   <option value="SPECIFIC_TENANTS">Selected Tenants</option>
@@ -785,7 +785,7 @@ export default function PlatformAnnouncementsView({
                 <select
                   value={form.targetAudience}
                   onChange={(e) => setForm((f) => ({ ...f, targetAudience: e.target.value }))}
-                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                  className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                 >
                   <option value="BRANCH_ADMINS">Branch Administrators</option>
                   <option value="PLATFORM_ADMINS">Platform Administrators</option>
@@ -829,7 +829,7 @@ export default function PlatformAnnouncementsView({
 
             {/* Section C — Delivery Channels & Section D — Schedule */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+              <div className="space-y-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
                 <div className="font-bold uppercase text-[#F24B3D] text-[11px]">3. Delivery Channels</div>
                 {['IN_APP', 'EMAIL', 'WHATSAPP'].map((ch) => {
                   const cfg = channelAvailability[ch] || { enabled: false, reason: 'Not configured' };
@@ -856,7 +856,7 @@ export default function PlatformAnnouncementsView({
                 })}
               </div>
 
-              <div className="space-y-2.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+              <div className="space-y-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
                 <div className="font-bold uppercase text-[#F24B3D] text-[11px] flex items-center gap-1.5">
                   <Calendar className="h-3.5 w-3.5" /> 4. Schedule &amp; Expiry
                 </div>
@@ -882,7 +882,7 @@ export default function PlatformAnnouncementsView({
             </div>
 
             {confirmCritical && (
-              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-amber-200">
+              <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-amber-200">
                 High/Critical priority selected. Click <strong>Publish Now</strong> again to confirm immediate broadcast.
               </div>
             )}
@@ -891,7 +891,7 @@ export default function PlatformAnnouncementsView({
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="rounded-xl border border-[var(--border-primary)] px-4 py-2 text-[var(--text-primary)] cursor-pointer"
+                className="rounded-md border border-[var(--border-primary)] px-4 py-2 text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -899,7 +899,7 @@ export default function PlatformAnnouncementsView({
                 type="button"
                 disabled={submitting}
                 onClick={() => submitForm('DRAFT')}
-                className="rounded-xl border border-[#343434] bg-[var(--bg-card)] px-4 py-2 font-semibold text-[var(--text-primary)] cursor-pointer"
+                className="rounded-md border border-[#343434] bg-[var(--bg-card)] px-4 py-2 font-semibold text-[var(--text-primary)] cursor-pointer"
               >
                 Save as Draft
               </button>
@@ -907,7 +907,7 @@ export default function PlatformAnnouncementsView({
                 type="button"
                 disabled={submitting}
                 onClick={() => submitForm('SCHEDULE')}
-                className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-2 font-semibold text-sky-300 cursor-pointer"
+                className="rounded-md border border-sky-500/40 bg-sky-500/10 px-4 py-2 font-semibold text-sky-300 cursor-pointer"
               >
                 Schedule Announcement
               </button>
@@ -915,7 +915,7 @@ export default function PlatformAnnouncementsView({
                 type="button"
                 disabled={submitting}
                 onClick={() => submitForm('PUBLISH')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer"
               >
                 <Send className="h-3.5 w-3.5" /> {confirmCritical ? 'Confirm Publish Now' : 'Publish Now'}
               </button>
@@ -942,24 +942,24 @@ export default function PlatformAnnouncementsView({
             </div>
 
             {detailItem.summary && <p className="text-[#D0D0D0] font-semibold">{detailItem.summary}</p>}
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 text-[var(--text-secondary)] whitespace-pre-wrap">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 text-[var(--text-secondary)] whitespace-pre-wrap">
               {detailItem.message}
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+              <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
                 <div className="text-[11px] uppercase text-[var(--text-muted)]">Recipients</div>
                 <div className="font-mono text-lg font-bold text-[var(--text-primary)]">{detailItem.recipientCount || 0}</div>
               </div>
-              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+              <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
                 <div className="text-[11px] uppercase text-[var(--text-muted)]">Delivered</div>
                 <div className="font-mono text-lg font-bold text-emerald-400">{detailItem.deliveredCount || 0}</div>
               </div>
-              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+              <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
                 <div className="text-[11px] uppercase text-[var(--text-muted)]">Failed</div>
                 <div className="font-mono text-lg font-bold text-rose-400">{detailItem.failedCount || 0}</div>
               </div>
-              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+              <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
                 <div className="text-[11px] uppercase text-[var(--text-muted)]">Channels</div>
                 <div className="font-mono text-[var(--text-primary)] mt-1">{(detailItem.channels || ['IN_APP']).join(', ')}</div>
               </div>
@@ -987,7 +987,7 @@ export default function PlatformAnnouncementsView({
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-xl border border-[var(--border-primary)] px-4 py-2 text-[var(--text-primary)] cursor-pointer"
+                className="rounded-md border border-[var(--border-primary)] px-4 py-2 text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -997,7 +997,7 @@ export default function PlatformAnnouncementsView({
                   await onDeleteAnnouncement(deleteTarget._id);
                   setDeleteTarget(null);
                 }}
-                className="rounded-xl bg-rose-600 px-4 py-2 font-bold uppercase text-white cursor-pointer"
+                className="rounded-md bg-rose-600 px-4 py-2 font-bold uppercase text-white cursor-pointer"
               >
                 Delete
               </button>

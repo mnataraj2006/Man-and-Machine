@@ -232,7 +232,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
       </div>
 
       {/* Self-service MFA Enrollment & Recovery */}
-      <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+      <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             {myMfaEnabled ? (
@@ -383,7 +383,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
       </div>
 
       {/* Create Staff Form + Role Permission Preview */}
-      <form onSubmit={handleCreate} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
+      <form onSubmit={handleCreate} className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
             <UserPlus className="h-4 w-4 text-[#F24B3D]" /> Add Platform Staff User
@@ -423,7 +423,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
       </form>
 
       {/* Staff Directory */}
-      <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+      <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
         <div className="mm-table-wrap">
           <table className="mm-table">
             <thead>
@@ -522,7 +522,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
       {/* Edit Role / Status Modal */}
       {editTarget && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <form onSubmit={handleSaveEdit} className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
+          <form onSubmit={handleSaveEdit} className="w-full max-w-md rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-[var(--text-primary)]">Manage {editTarget.name}</h3>
               <button type="button" onClick={() => setEditTarget(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"><X className="h-4 w-4" /></button>
@@ -579,7 +579,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
       {/* Session Inspection & All-Session Revocation Modal */}
       {sessionTarget && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
+          <div className="w-full max-w-lg rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-[var(--text-primary)]">Session Governance — {sessionTarget.email}</h3>
               <button type="button" onClick={() => setSessionTarget(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"><X className="h-4 w-4" /></button>
@@ -635,7 +635,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
       {/* Admin MFA Reset Modal */}
       {mfaResetTarget && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <form onSubmit={handleResetMfa} className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
+          <form onSubmit={handleResetMfa} className="w-full max-w-md rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2"><KeyRound className="h-4 w-4 text-amber-400" /> Reset MFA for {mfaResetTarget.email}</h3>
               <button type="button" onClick={() => setMfaResetTarget(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"><X className="h-4 w-4" /></button>

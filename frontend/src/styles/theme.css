@@ -940,3 +940,105 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
 [data-sidebar-theme="dark"] .mm-dashboard-theme aside .hover\:bg-\[\#1E1E24\]:hover {
   background-color: #1E1E24 !important;
 }
+
+/* ==========================================================================
+   GymOS Enterprise Design System — Platform Owner Scoped Tokens (.mm-platform-ui)
+   Inspired by Linear, Stripe Dashboard, Vercel & GitHub with GymOS #D62E1F brand.
+   ========================================================================== */
+[data-theme="dark"] .mm-platform-ui,
+.mm-platform-ui {
+  --bg-primary: #0B0C0E;
+  --bg-secondary: #101215;
+  --bg-card: #131519;
+  --bg-elevated: #1A1D23;
+  --bg-hover: #21252C;
+  --bg-muted: #262B33;
+  --border-primary: #252932;
+  --border-secondary: #1C2027;
+  --text-primary: #F3F4F6;
+  --text-secondary: #9CA3AF;
+  --text-muted: #6B7280;
+  --accent-primary: #F24B3D;
+  --success: #34D399;
+  --warning: #FBBF24;
+  --danger: #FB7185;
+  --info: #38BDF8;
+  --sidebar-bg: #101215;
+  --sidebar-border: #252932;
+  --sidebar-text: #F3F4F6;
+}
+
+[data-theme="light"] .mm-platform-ui {
+  --bg-primary: #F8F9FB;
+  --bg-secondary: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #F3F4F6;
+  --bg-hover: #EEF0F3;
+  --bg-muted: #E5E7EB;
+  --border-primary: #E2E5E9;
+  --border-secondary: #ECEEF2;
+  --text-primary: #111827;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --accent-primary: #D62E1F;
+  --success: #047857;
+  --warning: #B45309;
+  --danger: #BE123C;
+  --info: #0369A1;
+  --sidebar-bg: #FFFFFF;
+  --sidebar-border: #E2E5E9;
+  --sidebar-text: #111827;
+}
+
+.mm-platform-ui {
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Enterprise table hygiene across all 15 Platform Owner pages */
+.mm-platform-ui table {
+  border-collapse: collapse;
+}
+.mm-platform-ui table thead th {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-primary);
+}
+.mm-platform-ui table tbody tr {
+  border-bottom: 1px solid var(--border-secondary);
+}
+.mm-platform-ui table tbody tr:last-child {
+  border-bottom: 0;
+}
+.mm-platform-ui table tbody tr:hover {
+  background-color: var(--bg-hover);
+}
+
+/* Consistent focus rings & restrained shadows */
+.mm-platform-ui button:focus-visible,
+.mm-platform-ui input:focus-visible,
+.mm-platform-ui select:focus-visible,
+.mm-platform-ui textarea:focus-visible {
+  outline: 2px solid rgba(214, 46, 31, 0.35);
+  outline-offset: 1px;
+}
+
+/* Harmonize legacy hardcoded dark hex surfaces inside Platform Owner */
+[data-theme="dark"] .mm-platform-ui .bg-\[\#16161A\],
+.mm-platform-ui .bg-\[\#16161A\] {
+  background-color: var(--bg-card);
+}
+.mm-platform-ui .bg-\[\#0F0F12\],
+.mm-platform-ui .bg-\[\#111114\] {
+  background-color: var(--bg-elevated);
+}
+.mm-platform-ui .border-\[\#2A2A32\],
+.mm-platform-ui .border-\[\#27272A\] {
+  border-color: var(--border-primary);
+}
+
+/* Compact dialog/overlay radius & subtle elevation */
+.mm-platform-ui [role="dialog"] {
+  border-radius: 8px;
+}

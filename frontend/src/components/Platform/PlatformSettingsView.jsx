@@ -434,7 +434,7 @@ export default function PlatformSettingsView({
         <button
           type="button"
           onClick={onRefresh}
-          className="rounded-xl bg-[#D62E1F] px-4 py-2 font-medium text-white cursor-pointer"
+          className="rounded-md bg-[#D62E1F] px-4 py-2 font-medium text-white cursor-pointer"
         >
           Retry
         </button>
@@ -492,14 +492,14 @@ export default function PlatformSettingsView({
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-elevated)] px-3 py-2 font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] px-3 py-2 font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Refresh Settings
           </button>
           <button
             type="button"
             onClick={openHistoryModal}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-elevated)] px-3 py-2 font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] px-3 py-2 font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
           >
             <History className="h-3.5 w-3.5" /> Configuration History
           </button>
@@ -507,7 +507,7 @@ export default function PlatformSettingsView({
             <button
               type="button"
               onClick={handleResetUnsaved}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" /> Reset Unsaved Changes
             </button>
@@ -516,7 +516,7 @@ export default function PlatformSettingsView({
             type="button"
             disabled={!isDirty || saving}
             onClick={handleSaveClick}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 font-medium text-white disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#D62E1F] px-4 py-2 font-medium text-white disabled:opacity-40 cursor-pointer"
           >
             <Save className="h-3.5 w-3.5" /> {saving ? 'Saving...' : 'Save Changes'}
           </button>
@@ -524,7 +524,7 @@ export default function PlatformSettingsView({
       </div>
 
       {validationError && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200 flex items-center justify-between gap-2">
+        <div className="rounded-md border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200 flex items-center justify-between gap-2">
           <span>{validationError}</span>
           <button type="button" onClick={() => setValidationError('')} className="text-rose-300 cursor-pointer">
             <X className="h-4 w-4" />
@@ -544,7 +544,7 @@ export default function PlatformSettingsView({
                   key={cat.id}
                   type="button"
                   onClick={() => setActiveTab(cat.id)}
-                  className={`flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`flex items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#D62E1F] text-white'
                       : 'text-[var(--text-secondary)] hover:bg-[#1E1E1E] hover:text-[var(--text-primary)]'
@@ -570,7 +570,7 @@ export default function PlatformSettingsView({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2.5">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2.5">
                   <label className="flex items-center justify-between cursor-pointer">
                     <span className="font-semibold text-[var(--text-primary)]">Phone Support</span>
                     <input
@@ -592,7 +592,7 @@ export default function PlatformSettingsView({
                   />
                 </div>
 
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2.5">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2.5">
                   <label className="flex items-center justify-between cursor-pointer">
                     <span className="font-semibold text-[var(--text-primary)]">WhatsApp Support</span>
                     <input
@@ -619,7 +619,7 @@ export default function PlatformSettingsView({
                   />
                 </div>
 
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2.5">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2.5">
                   <label className="flex items-center justify-between cursor-pointer">
                     <span className="font-semibold text-[var(--text-primary)]">Email Support</span>
                     <input
@@ -655,7 +655,7 @@ export default function PlatformSettingsView({
                       }))
                     }
                     placeholder="Monday – Saturday"
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -669,7 +669,7 @@ export default function PlatformSettingsView({
                       }))
                     }
                     placeholder="09:00"
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -683,7 +683,7 @@ export default function PlatformSettingsView({
                       }))
                     }
                     placeholder="19:00"
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -697,7 +697,7 @@ export default function PlatformSettingsView({
                       }))
                     }
                     placeholder="Asia/Kolkata"
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div className="sm:col-span-2 lg:col-span-4">
@@ -711,7 +711,7 @@ export default function PlatformSettingsView({
                       }))
                     }
                     placeholder="Our team responds to calls and WhatsApp messages during business hours."
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
               </div>
@@ -728,7 +728,7 @@ export default function PlatformSettingsView({
               </div>
 
               {/* Appearance (Light / Dark / System Theme) */}
-              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   <div className="font-bold text-[var(--text-primary)]">Control Center Appearance</div>
                   <div className="text-[11px] text-[#8E8E8E]">
@@ -736,7 +736,7 @@ export default function PlatformSettingsView({
                     Active: <strong className="uppercase text-[#D0D0D0]">{resolvedTheme}</strong>
                   </div>
                 </div>
-                <div className="inline-flex rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-1 gap-1 shrink-0">
+                <div className="inline-flex rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-1 gap-1 shrink-0">
                   {[
                     { id: 'dark', label: 'Dark', icon: Moon },
                     { id: 'light', label: 'Light', icon: Sun },
@@ -772,7 +772,7 @@ export default function PlatformSettingsView({
                   <input
                     value={draft.businessName}
                     onChange={(e) => setDraft((d) => ({ ...d, businessName: e.target.value }))}
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -781,7 +781,7 @@ export default function PlatformSettingsView({
                     type="email"
                     value={draft.supportEmail}
                     onChange={(e) => setDraft((d) => ({ ...d, supportEmail: e.target.value }))}
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -790,7 +790,7 @@ export default function PlatformSettingsView({
                     value={draft.supportPhone}
                     onChange={(e) => setDraft((d) => ({ ...d, supportPhone: e.target.value }))}
                     placeholder="+91 98765 43210"
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -801,7 +801,7 @@ export default function PlatformSettingsView({
                       setDraft((d) => ({ ...d, general: { ...d.general, websiteUrl: e.target.value } }))
                     }
                     placeholder="https://manandmachine.in"
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -812,7 +812,7 @@ export default function PlatformSettingsView({
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, general: { ...d.general, description: e.target.value } }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -820,7 +820,7 @@ export default function PlatformSettingsView({
                   <select
                     value={draft.defaultCurrency}
                     onChange={(e) => setDraft((d) => ({ ...d, defaultCurrency: e.target.value }))}
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   >
                     {['INR', 'USD', 'AED', 'GBP', 'EUR', 'SGD'].map((c) => (
                       <option key={c} value={c}>{c}</option>
@@ -834,7 +834,7 @@ export default function PlatformSettingsView({
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, general: { ...d.general, defaultTimezone: e.target.value } }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   >
                     {['Asia/Kolkata', 'UTC', 'Asia/Dubai', 'Europe/London', 'America/New_York', 'Asia/Singapore'].map((tz) => (
                       <option key={tz} value={tz}>{tz}</option>
@@ -848,7 +848,7 @@ export default function PlatformSettingsView({
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, general: { ...d.general, defaultLocale: e.target.value } }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   >
                     <option value="en-IN">en-IN (India)</option>
                     <option value="en-US">en-US (United States)</option>
@@ -864,7 +864,7 @@ export default function PlatformSettingsView({
                       onChange={(e) =>
                         setDraft((d) => ({ ...d, general: { ...d.general, defaultDateFormat: e.target.value } }))
                       }
-                      className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                      className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                     >
                       <option value="DD/MM/YYYY">DD/MM/YYYY</option>
                       <option value="MM/DD/YYYY">MM/DD/YYYY</option>
@@ -878,7 +878,7 @@ export default function PlatformSettingsView({
                       onChange={(e) =>
                         setDraft((d) => ({ ...d, general: { ...d.general, defaultTimeFormat: e.target.value } }))
                       }
-                      className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                      className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                     >
                       <option value="12h">12-hour</option>
                       <option value="24h">24-hour</option>
@@ -902,7 +902,7 @@ export default function PlatformSettingsView({
                 <button
                   type="button"
                   onClick={() => setDraft((d) => ({ ...d, platformBranding: { ...DEFAULT_BRANDING } }))}
-                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-[11px] font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
+                  className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-[11px] font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
                 >
                   Reset to Default
                 </button>
@@ -925,7 +925,7 @@ export default function PlatformSettingsView({
                       onChange={(e) =>
                         setDraft((d) => ({ ...d, platformBranding: { ...d.platformBranding, primaryColor: e.target.value } }))
                       }
-                      className="flex-1 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 font-mono text-[var(--text-primary)]"
+                      className="flex-1 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 font-mono text-[var(--text-primary)]"
                     />
                   </div>
                 </div>
@@ -945,7 +945,7 @@ export default function PlatformSettingsView({
                       onChange={(e) =>
                         setDraft((d) => ({ ...d, platformBranding: { ...d.platformBranding, accentColor: e.target.value } }))
                       }
-                      className="flex-1 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 font-mono text-[var(--text-primary)]"
+                      className="flex-1 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 font-mono text-[var(--text-primary)]"
                     />
                   </div>
                 </div>
@@ -957,7 +957,7 @@ export default function PlatformSettingsView({
                       setDraft((d) => ({ ...d, platformBranding: { ...d.platformBranding, logoUrl: e.target.value } }))
                     }
                     placeholder="/logo.png"
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -968,7 +968,7 @@ export default function PlatformSettingsView({
                       setDraft((d) => ({ ...d, platformBranding: { ...d.platformBranding, faviconUrl: e.target.value } }))
                     }
                     placeholder="/favicon.ico"
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -978,7 +978,7 @@ export default function PlatformSettingsView({
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, platformBranding: { ...d.platformBranding, loginSubtitle: e.target.value } }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -988,14 +988,14 @@ export default function PlatformSettingsView({
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, platformBranding: { ...d.platformBranding, emailHeaderName: e.target.value } }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2">
+              <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2">
                 <div className="text-[11px] uppercase text-[var(--text-muted)]">Live Branding Preview</div>
-                <div className="flex items-center justify-between rounded-xl border border-[#2C2C2C] bg-[var(--bg-secondary)] p-4">
+                <div className="flex items-center justify-between rounded-md border border-[#2C2C2C] bg-[var(--bg-secondary)] p-4">
                   <div className="flex items-center gap-3">
                     <div
                       className="h-9 w-9 rounded-lg flex items-center justify-center font-black text-[var(--text-primary)] text-xs"
@@ -1030,7 +1030,7 @@ export default function PlatformSettingsView({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
                   <div className="font-bold uppercase text-[#F24B3D] text-[11px]">Password & Login Policy</div>
                   <div>
                     <label className="block text-[var(--text-muted)] text-[11px] uppercase mb-1">Minimum Password Length (min 8)</label>
@@ -1045,7 +1045,7 @@ export default function PlatformSettingsView({
                           securityPolicy: { ...d.securityPolicy, minPasswordLength: Number(e.target.value) },
                         }))
                       }
-                      className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                      className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
@@ -1062,7 +1062,7 @@ export default function PlatformSettingsView({
                             securityPolicy: { ...d.securityPolicy, maxLoginAttempts: Number(e.target.value) },
                           }))
                         }
-                        className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                        className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
@@ -1078,7 +1078,7 @@ export default function PlatformSettingsView({
                             securityPolicy: { ...d.securityPolicy, lockoutDurationMinutes: Number(e.target.value) },
                           }))
                         }
-                        className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                        className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                       />
                     </div>
                   </div>
@@ -1123,7 +1123,7 @@ export default function PlatformSettingsView({
                   </label>
                 </div>
 
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
                   <div className="font-bold uppercase text-[#F24B3D] text-[11px]">Session & Access Enforcement</div>
                   <div className="space-y-1.5 text-[11px] text-[var(--text-secondary)]">
                     <div>JWT Lifetime (Env): <strong className="text-[var(--text-primary)]">{securityOverview.jwtExpiresIn || '7d'}</strong></div>
@@ -1166,7 +1166,7 @@ export default function PlatformSettingsView({
                               securityPolicy: { ...d.securityPolicy, sessionExpirationMinutes: Number(e.target.value) },
                             }))
                           }
-                          className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-[var(--text-primary)]"
+                          className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-[var(--text-primary)]"
                         />
                       </div>
                       <div>
@@ -1182,7 +1182,7 @@ export default function PlatformSettingsView({
                               securityPolicy: { ...d.securityPolicy, sessionInactivityMinutes: Number(e.target.value) },
                             }))
                           }
-                          className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-[var(--text-primary)]"
+                          className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-[var(--text-primary)]"
                         />
                       </div>
                     </div>
@@ -1212,7 +1212,7 @@ export default function PlatformSettingsView({
                             securityPolicy: { ...d.securityPolicy, maxSupportSessionMinutes: Number(e.target.value) },
                           }))
                         }
-                        className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                        className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                       />
                     </div>
                   </div>
@@ -1244,7 +1244,7 @@ export default function PlatformSettingsView({
                     status: integrations.find((i) => i.key === 'WHATSAPP')?.configurationStatus || 'NOT_CONFIGURED',
                   },
                 ].map((ch) => (
-                  <div key={ch.key} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3.5 space-y-2">
+                  <div key={ch.key} className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3.5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-[var(--text-primary)]">{ch.label}</span>
                       <StatusPill status={ch.status} />
@@ -1276,7 +1276,7 @@ export default function PlatformSettingsView({
                         notificationDefaults: { ...d.notificationDefaults, senderDisplayName: e.target.value },
                       }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -1291,7 +1291,7 @@ export default function PlatformSettingsView({
                       }))
                     }
                     placeholder="noreply@manandmachine.in"
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -1307,7 +1307,7 @@ export default function PlatformSettingsView({
                         notificationDefaults: { ...d.notificationDefaults, retryAttempts: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
               </div>
@@ -1581,7 +1581,7 @@ export default function PlatformSettingsView({
                 {integrations.map((intg) => {
                   const testRes = testResults[intg.key];
                   return (
-                    <div key={intg.key} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div key={intg.key} className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-[var(--text-primary)] text-sm">{intg.name}</span>
@@ -1601,7 +1601,7 @@ export default function PlatformSettingsView({
                             type="button"
                             disabled={testingKey === intg.key}
                             onClick={() => handleTestIntegration(intg.key)}
-                            className="rounded-xl border border-[#343434] bg-[var(--bg-card)] px-3 py-2 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] disabled:opacity-50 cursor-pointer"
+                            className="rounded-md border border-[#343434] bg-[var(--bg-card)] px-3 py-2 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] disabled:opacity-50 cursor-pointer"
                           >
                             {testingKey === intg.key ? 'Testing...' : 'Test Connection'}
                           </button>
@@ -1637,7 +1637,7 @@ export default function PlatformSettingsView({
                         platformDefaults: { ...d.platformDefaults, defaultTrialDays: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -1653,7 +1653,7 @@ export default function PlatformSettingsView({
                         platformDefaults: { ...d.platformDefaults, defaultGracePeriodDays: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -1666,7 +1666,7 @@ export default function PlatformSettingsView({
                         platformDefaults: { ...d.platformDefaults, defaultBranchCurrency: e.target.value },
                       }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   >
                     {['INR', 'USD', 'AED', 'GBP', 'EUR', 'SGD'].map((c) => (
                       <option key={c} value={c}>{c}</option>
@@ -1683,7 +1683,7 @@ export default function PlatformSettingsView({
                         platformDefaults: { ...d.platformDefaults, defaultTimezone: e.target.value },
                       }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   >
                     {['Asia/Kolkata', 'UTC', 'Asia/Dubai', 'Europe/London', 'America/New_York', 'Asia/Singapore'].map((tz) => (
                       <option key={tz} value={tz}>{tz}</option>
@@ -1720,28 +1720,28 @@ export default function PlatformSettingsView({
                 <button
                   type="button"
                   onClick={() => onNavigateSection?.('features')}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-medium text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[#D62E1F] px-4 py-2 text-xs font-medium text-white cursor-pointer"
                 >
                   Open Feature Management <ExternalLink className="h-3.5 w-3.5" />
                 </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
                   <div className="text-[11px] uppercase text-[var(--text-muted)]">Catalog Features</div>
                   <div className="text-2xl font-bold font-mono text-[var(--text-primary)] mt-1">{featuresSummary.totalCatalogFeatures ?? 0}</div>
                 </div>
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
                   <div className="text-[11px] uppercase text-[var(--text-muted)]">Globally Disabled</div>
                   <div className="text-2xl font-bold font-mono text-amber-300 mt-1">{featuresSummary.globallyDisabledCount ?? 0}</div>
                 </div>
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
                   <div className="text-[11px] uppercase text-[var(--text-muted)]">Public Registration</div>
                   <div className="text-sm font-bold text-emerald-400 mt-2">
                     {draft.featureFlags.publicGymRegistration ? 'ENABLED' : 'DISABLED'}
                   </div>
                 </div>
               </div>
-              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2.5">
+              <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2.5">
                 <label className="flex items-center gap-2 text-[#D0D0D0] cursor-pointer">
                   <input
                     type="checkbox"
@@ -1785,7 +1785,7 @@ export default function PlatformSettingsView({
                 <StatusPill status={workspace?.maintenanceState?.status || (draft.maintenanceMode.enabled ? 'ACTIVE' : 'INACTIVE')} />
               </div>
 
-              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-4">
+              <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-secondary)]">
                   <div className="text-[11px] text-[var(--text-muted)]">
                     Last updated:{' '}
@@ -1862,7 +1862,7 @@ export default function PlatformSettingsView({
                         maintenanceMode: { ...d.maintenanceMode, message: e.target.value },
                       }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -1876,7 +1876,7 @@ export default function PlatformSettingsView({
                         maintenanceMode: { ...d.maintenanceMode, reason: e.target.value },
                       }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1891,7 +1891,7 @@ export default function PlatformSettingsView({
                           maintenanceMode: { ...d.maintenanceMode, scheduledStart: e.target.value },
                         }))
                       }
-                      className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                      className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                     />
                   </div>
                   <div>
@@ -1905,7 +1905,7 @@ export default function PlatformSettingsView({
                           maintenanceMode: { ...d.maintenanceMode, scheduledEnd: e.target.value },
                         }))
                       }
-                      className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                      className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                     />
                   </div>
                 </div>
@@ -1915,30 +1915,30 @@ export default function PlatformSettingsView({
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
                   <div className="text-[11px] uppercase text-[var(--text-muted)]">Backend API</div>
                   <div className={`font-bold mt-1 ${operationalHealth.databaseConnected ? 'text-emerald-400' : 'text-rose-400'}`}>
                     {operationalHealth.apiStatus || 'UNAVAILABLE'}
                   </div>
                 </div>
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
                   <div className="text-[11px] uppercase text-[var(--text-muted)]">MongoDB</div>
                   <div className={`font-bold mt-1 ${operationalHealth.databaseConnected ? 'text-emerald-400' : 'text-rose-400'}`}>
                     {operationalHealth.databaseConnected ? 'CONNECTED' : 'DISCONNECTED'}
                   </div>
                 </div>
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
                   <div className="text-[11px] uppercase text-[var(--text-muted)]">Active Bridges</div>
                   <div className="font-bold text-[var(--text-primary)] mt-1">{operationalHealth.activeBridges ?? 0}</div>
                 </div>
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
                   <div className="text-[11px] uppercase text-[var(--text-muted)]">Failed Webhooks</div>
                   <div className="font-bold text-[var(--text-primary)] mt-1">{operationalHealth.failedWebhooks ?? 0}</div>
                 </div>
               </div>
 
               {maintenanceHistory.length > 0 && (
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2">
                   <div className="text-[11px] font-bold uppercase text-[var(--text-muted)]">Recent Maintenance History</div>
                   <div className="divide-y divide-[var(--border-secondary)]">
                     {maintenanceHistory.map((h) => (
@@ -1970,7 +1970,7 @@ export default function PlatformSettingsView({
                   type="button"
                   disabled={runningBackup}
                   onClick={handleRunBackup}
-                  className="rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-medium text-white disabled:opacity-50 cursor-pointer"
+                  className="rounded-md bg-[#D62E1F] px-4 py-2 text-xs font-medium text-white disabled:opacity-50 cursor-pointer"
                 >
                   {runningBackup ? 'Running Backup...' : 'Run Encrypted Backup'}
                 </button>
@@ -1989,7 +1989,7 @@ export default function PlatformSettingsView({
                         retentionPolicy: { ...d.retentionPolicy, auditLogRetentionDays: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -2005,7 +2005,7 @@ export default function PlatformSettingsView({
                         retentionPolicy: { ...d.retentionPolicy, notificationHistoryRetentionDays: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -2021,7 +2021,7 @@ export default function PlatformSettingsView({
                         retentionPolicy: { ...d.retentionPolicy, archivedAnnouncementRetentionDays: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -2037,7 +2037,7 @@ export default function PlatformSettingsView({
                         retentionPolicy: { ...d.retentionPolicy, securityActivityRetentionDays: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -2053,7 +2053,7 @@ export default function PlatformSettingsView({
                         retentionPolicy: { ...d.retentionPolicy, expiredSupportSessionRetentionDays: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
@@ -2069,11 +2069,11 @@ export default function PlatformSettingsView({
                         retentionPolicy: { ...d.retentionPolicy, backupRetentionDays: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                    className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                   />
                 </div>
               </div>
-              <div className="mt-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3 text-xs">
+              <div className="mt-4 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="font-semibold text-[var(--text-primary)]">Retention Cleanup Preview &amp; Safeguards</div>
@@ -2119,7 +2119,7 @@ export default function PlatformSettingsView({
                   Enable approved destructive retention execution (save settings before running cleanup)
                 </label>
               </div>
-              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="font-bold text-[var(--text-primary)]">Latest Encrypted Backup</div>
                   <div className="text-[11px] text-[var(--text-muted)]">
@@ -2149,26 +2149,26 @@ export default function PlatformSettingsView({
                 </p>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
                   <div className="text-[11px] uppercase text-[var(--text-muted)]">App Version</div>
                   <div className="font-mono font-bold text-[var(--text-primary)] mt-1">{advancedInfo.appVersion || '1.0.0'}</div>
                 </div>
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
                   <div className="text-[11px] uppercase text-[var(--text-muted)]">Environment</div>
                   <div className="font-mono font-bold text-[var(--text-primary)] mt-1">{advancedInfo.nodeEnv || 'development'}</div>
                 </div>
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
                   <div className="text-[11px] uppercase text-[var(--text-muted)]">Config Version</div>
                   <div className="font-mono font-bold text-[var(--text-primary)] mt-1">v{advancedInfo.configVersion || 1}</div>
                 </div>
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
                   <div className="text-[11px] uppercase text-[var(--text-muted)]">Background Schedulers</div>
                   <div className="font-bold text-[var(--text-primary)] mt-1">
                     {Object.values(advancedInfo.schedulers || {}).filter((s) => s === 'HEALTHY').length} / {Object.keys(advancedInfo.schedulers || {}).length || 5} HEALTHY
                   </div>
                 </div>
               </div>
-              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2">
+              <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2">
                 <div className="flex items-center gap-2 font-bold uppercase text-[#D0D0D0] text-[11px]">
                   <Lock className="h-3.5 w-3.5 text-[#F24B3D]" /> Environment-Managed Secrets (Read-Only Presence)
                 </div>
@@ -2208,7 +2208,7 @@ export default function PlatformSettingsView({
               <button
                 type="button"
                 onClick={() => setConfirmSaveModal(null)}
-                className="rounded-xl border border-[#333] px-4 py-2 text-[#D0D0D0] cursor-pointer"
+                className="rounded-md border border-[#333] px-4 py-2 text-[#D0D0D0] cursor-pointer"
               >
                 Cancel
               </button>
@@ -2216,7 +2216,7 @@ export default function PlatformSettingsView({
                 type="button"
                 disabled={saving}
                 onClick={executeSave}
-                className="rounded-xl bg-[#D62E1F] px-4 py-2 font-medium text-white cursor-pointer"
+                className="rounded-md bg-[#D62E1F] px-4 py-2 font-medium text-white cursor-pointer"
               >
                 {saving ? 'Applying...' : 'Confirm & Save'}
               </button>
@@ -2245,7 +2245,7 @@ export default function PlatformSettingsView({
                   setHistoryCategory(e.target.value);
                   loadHistory(e.target.value);
                 }}
-                className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               >
                 <option value="ALL">All Categories</option>
                 <option value="general">General</option>

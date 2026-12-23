@@ -574,7 +574,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
           return (
             <div
               key={sess._id}
-              className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-sky-200"
+              className="rounded-md border border-sky-500/40 bg-sky-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-sky-200"
             >
               <div>
                 <strong className="text-white">ACTIVE READ-ONLY SUPPORT SESSION:</strong>{' '}
@@ -612,7 +612,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
 
         {toast && (
           <div
-            className={`rounded-xl border px-4 py-3 text-xs font-semibold ${
+            className={`rounded-md border px-4 py-3 text-xs font-semibold ${
               toast.type === 'error'
                 ? 'border-rose-500/40 bg-rose-500/10 text-rose-300'
                 : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
@@ -622,7 +622,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
           </div>
         )}
 
-        <Suspense fallback={<div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 text-xs text-[#9CA0A8] flex items-center gap-2"><RefreshCw className="h-4 w-4 animate-spin" /> Loading workspace...</div>}>
+        <Suspense fallback={<div className="rounded-md border border-[#2A2A32] bg-[#16161A] p-6 text-xs text-[#9CA0A8] flex items-center gap-2"><RefreshCw className="h-4 w-4 animate-spin" /> Loading workspace...</div>}>
         {section === 'not_found' && (
           <NotFound compact path={activePath} onNavigate={onNavigate} />
         )}

@@ -101,7 +101,7 @@ export default function PlatformBackupsView({ onNotify }) {
 
       {/* Summary Strip */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-1">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-1">
           <div className="text-[var(--text-muted)] uppercase text-[11px] font-semibold">Storage Durability</div>
           <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
             {isDurableS3 ? <ShieldCheck className="h-4 w-4 text-emerald-400" /> : <ShieldAlert className="h-4 w-4 text-amber-400" />}
@@ -112,7 +112,7 @@ export default function PlatformBackupsView({ onNotify }) {
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-1">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-1">
           <div className="text-[var(--text-muted)] uppercase text-[11px] font-semibold">Latest Backup</div>
           <div className="text-sm font-bold text-[var(--text-primary)] font-mono">
             {lastDurable?.backupId || 'None recorded'}
@@ -122,7 +122,7 @@ export default function PlatformBackupsView({ onNotify }) {
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-1">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-1">
           <div className="text-[var(--text-muted)] uppercase text-[11px] font-semibold">Latest Restore Verification</div>
           <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)]">
             {lastDurable?.restoreVerification?.status === 'PASSED' ? (
@@ -138,7 +138,7 @@ export default function PlatformBackupsView({ onNotify }) {
       </div>
 
       {/* Backup History Table */}
-      <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+      <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
         <div className="mm-table-wrap">
           <table className="mm-table">
             <thead>

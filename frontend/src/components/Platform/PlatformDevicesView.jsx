@@ -177,7 +177,7 @@ export default function PlatformDevicesView({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" /> Export Device List
             </button>
@@ -185,7 +185,7 @@ export default function PlatformDevicesView({
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-3.5 py-2 text-xs font-bold uppercase text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#D62E1F] px-3.5 py-2 text-xs font-bold uppercase text-white cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
@@ -205,7 +205,7 @@ export default function PlatformDevicesView({
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer shrink-0"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Retry
           </button>
@@ -261,7 +261,7 @@ export default function PlatformDevicesView({
               <h2 className="text-sm font-bold uppercase text-[var(--text-primary)]">Device Alerts</h2>
             </div>
             {alerts.length === 0 ? (
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 flex items-center gap-2 text-emerald-300">
+              <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 flex items-center gap-2 text-emerald-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>All registered devices are operating normally.</span>
               </div>
@@ -272,7 +272,7 @@ export default function PlatformDevicesView({
                     key={a.id}
                     type="button"
                     onClick={() => a.deviceId && onOpenDeviceDetail(a.deviceId)}
-                    className="text-left rounded-xl border border-[#2A2A2A] bg-[var(--bg-card)] px-3 py-2 flex items-center justify-between gap-2 hover:border-[#F24B3D]/60 cursor-pointer"
+                    className="text-left rounded-md border border-[#2A2A2A] bg-[var(--bg-card)] px-3 py-2 flex items-center justify-between gap-2 hover:border-[#F24B3D]/60 cursor-pointer"
                   >
                     <span className="text-[var(--text-primary)]">{a.title}</span>
                     <span className={`font-mono text-[11px] uppercase ${a.severity === 'danger' ? 'text-rose-400' : 'text-amber-400'}`}>
@@ -292,7 +292,7 @@ export default function PlatformDevicesView({
                 value={filters.search}
                 onChange={(e) => onChangeFilter({ search: e.target.value, page: 1 })}
                 placeholder="Search device name, serial number, ID, branch, model..."
-                className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] pl-8 pr-8 py-2 text-[var(--text-primary)]"
+                className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] pl-8 pr-8 py-2 text-[var(--text-primary)]"
               />
               {filters.search && (
                 <button
@@ -310,7 +310,7 @@ export default function PlatformDevicesView({
               aria-label="Filter devices by status"
               value={filters.status}
               onChange={(e) => onChangeFilter({ status: e.target.value, page: 1 })}
-              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+              className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
             >
               <option value="ALL">All Statuses</option>
               <option value="ONLINE">Online</option>
@@ -323,7 +323,7 @@ export default function PlatformDevicesView({
               aria-label="Filter devices by tenant"
               value={filters.tenantId}
               onChange={(e) => onChangeFilter({ tenantId: e.target.value, page: 1 })}
-              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+              className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
             >
               <option value="">All Tenants</option>
               {(filterOptions.tenants || []).map((t) => (
@@ -337,7 +337,7 @@ export default function PlatformDevicesView({
               aria-label="Filter devices by model"
               value={filters.model}
               onChange={(e) => onChangeFilter({ model: e.target.value, page: 1 })}
-              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+              className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
             >
               <option value="ALL">All Models</option>
               {(filterOptions.models || []).map((m) => (
@@ -351,7 +351,7 @@ export default function PlatformDevicesView({
               aria-label="Filter devices by sync status"
               value={filters.syncStatus}
               onChange={(e) => onChangeFilter({ syncStatus: e.target.value, page: 1 })}
-              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+              className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
             >
               <option value="ALL">All Sync States</option>
               <option value="HEALTHY">Healthy</option>
@@ -363,7 +363,7 @@ export default function PlatformDevicesView({
               aria-label="Filter devices by protocol"
               value={filters.protocol}
               onChange={(e) => onChangeFilter({ protocol: e.target.value, page: 1 })}
-              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+              className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
             >
               <option value="ALL">All Protocols</option>
               {(filterOptions.protocols || ['ADMS', 'TCP']).map((pr) => (
@@ -383,7 +383,7 @@ export default function PlatformDevicesView({
                   <button
                     type="button"
                     onClick={onResetFilters}
-                    className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-2 font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
+                    className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-2 font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
                   >
                     Reset search
                   </button>
@@ -538,7 +538,7 @@ export default function PlatformDevicesView({
                     type="button"
                     disabled={filters.page <= 1}
                     onClick={() => onChangeFilter({ page: filters.page - 1 })}
-                    className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
+                    className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
                   >
                     Previous
                   </button>
@@ -546,7 +546,7 @@ export default function PlatformDevicesView({
                     type="button"
                     disabled={filters.page >= (pagination.totalPages || 1)}
                     onClick={() => onChangeFilter({ page: filters.page + 1 })}
-                    className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
+                    className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
                   >
                     Next
                   </button>
@@ -578,7 +578,7 @@ export default function PlatformDevicesView({
               ) : (
                 <div className="space-y-2 max-h-60 overflow-y-auto">
                   {bridges.map((b) => (
-                    <div key={b._id} className="rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-card)] p-3 flex items-center justify-between gap-2">
+                    <div key={b._id} className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-card)] p-3 flex items-center justify-between gap-2">
                       <div>
                         <div className="font-semibold text-[var(--text-primary)]">
                           {b.bridgeName} ({b.bridgeId})
@@ -619,7 +619,7 @@ export default function PlatformDevicesView({
               ) : (
                 <div className="space-y-2 max-h-60 overflow-y-auto">
                   {commands.map((c) => (
-                    <div key={c._id} className="rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-card)] p-3 flex items-center justify-between gap-2">
+                    <div key={c._id} className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-card)] p-3 flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-semibold text-[var(--text-primary)] truncate">
                           {c.commandType} • {c.deviceId?.deviceName || 'Device'}
@@ -693,12 +693,12 @@ export default function PlatformDevicesView({
             </div>
 
             {detailLoading && !deviceDetail ? (
-              <div className="h-40 rounded-xl bg-[var(--bg-card)] animate-pulse" />
+              <div className="h-40 rounded-md bg-[var(--bg-card)] animate-pulse" />
             ) : (
               deviceDetail?.device && (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 space-y-1">
+                    <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 space-y-1">
                       <div className="text-[11px] uppercase text-[var(--text-muted)]">Connectivity &amp; ADMS</div>
                       <DeviceStatusBadge status={deviceDetail.device.effectiveStatus || deviceDetail.device.status} />
                       <div className="text-[var(--text-muted)]">Protocol: {deviceDetail.device.communicationProtocol || 'ADMS'}</div>
@@ -708,7 +708,7 @@ export default function PlatformDevicesView({
                       )}
                     </div>
 
-                    <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 space-y-1">
+                    <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 space-y-1">
                       <div className="text-[11px] uppercase text-[var(--text-muted)]">Sync &amp; User Mappings</div>
                       <SyncBadge syncHealth={deviceDetail.device.syncHealth} />
                       <div className="text-[var(--text-muted)]">
@@ -717,7 +717,7 @@ export default function PlatformDevicesView({
                       <div className="text-[var(--text-muted)]">Last Sync: {formatDateTime(deviceDetail.device.lastSyncAt)}</div>
                     </div>
 
-                    <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 space-y-1">
+                    <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 space-y-1">
                       <div className="text-[11px] uppercase text-[var(--text-muted)]">Capabilities</div>
                       <div className="text-[#D0D0D0]">
                         Remote Enroll: {deviceDetail.device.supportsRemoteEnrollment ? 'Yes' : 'No'}
@@ -736,21 +736,21 @@ export default function PlatformDevicesView({
                     <button
                       type="button"
                       onClick={() => onQueueCommand(deviceDetail.device._id, 'INFO')}
-                      className="rounded-xl border border-[#343434] bg-[var(--bg-card)] px-3 py-2 font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
+                      className="rounded-md border border-[#343434] bg-[var(--bg-card)] px-3 py-2 font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
                     >
                       Request Device Info
                     </button>
                     <button
                       type="button"
                       onClick={() => onQueueCommand(deviceDetail.device._id, 'CHECK')}
-                      className="rounded-xl border border-[#343434] bg-[var(--bg-card)] px-3 py-2 font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
+                      className="rounded-md border border-[#343434] bg-[var(--bg-card)] px-3 py-2 font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
                     >
                       Queue Attendance Check
                     </button>
                     <button
                       type="button"
                       onClick={() => onQueueCommand(deviceDetail.device._id, 'DATA_QUERY_USERINFO')}
-                      className="rounded-xl border border-[#343434] bg-[var(--bg-card)] px-3 py-2 font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
+                      className="rounded-md border border-[#343434] bg-[var(--bg-card)] px-3 py-2 font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
                     >
                       Query Device Users
                     </button>
@@ -768,14 +768,14 @@ export default function PlatformDevicesView({
                           setDiagLoading(false);
                         }
                       }}
-                      className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 font-semibold text-amber-200 hover:bg-amber-500/20 cursor-pointer"
+                      className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 font-semibold text-amber-200 hover:bg-amber-500/20 cursor-pointer"
                     >
                       {diagLoading ? 'Diagnosing...' : 'Run Diagnostic Timeline'}
                     </button>
                   </div>
 
                   {diagData && (
-                    <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 space-y-2 text-xs">
+                    <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 space-y-2 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="font-bold uppercase text-[var(--text-primary)] text-[11px]">Diagnostic Stage</span>
                         <span className="font-mono font-bold text-amber-300">{diagData.diagnosedStage}</span>
@@ -794,7 +794,7 @@ export default function PlatformDevicesView({
 
                   {/* Device Commands & Logs */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 space-y-2">
+                    <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 space-y-2">
                       <div className="font-bold uppercase text-[var(--text-primary)] text-[11px]">
                         Command Queue ({deviceDetail.commands?.length || 0})
                       </div>
@@ -805,7 +805,7 @@ export default function PlatformDevicesView({
                         </div>
                       ))}
                     </div>
-                    <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 space-y-2">
+                    <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 space-y-2">
                       <div className="font-bold uppercase text-[var(--text-primary)] text-[11px]">
                         Recent Events ({deviceDetail.logs?.length || 0})
                       </div>
@@ -844,20 +844,20 @@ export default function PlatformDevicesView({
               placeholder="Reason *"
               value={disableReason}
               onChange={(e) => setDisableReason(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+              className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDisablePrompt(null)}
-                className="rounded-xl border border-[var(--border-primary)] px-4 py-2 text-[var(--text-primary)] cursor-pointer"
+                className="rounded-md border border-[var(--border-primary)] px-4 py-2 text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busyAction}
-                className="rounded-xl bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer disabled:opacity-50"
+                className="rounded-md bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer disabled:opacity-50"
               >
                 {busyAction ? 'Updating...' : 'Confirm'}
               </button>

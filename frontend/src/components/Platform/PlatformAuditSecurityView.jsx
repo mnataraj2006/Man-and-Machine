@@ -109,7 +109,7 @@ export default function PlatformAuditSecurityView({ onNotify }) {
             <input type="date" value={auditFilters.to} onChange={(e) => setAuditFilters((f) => ({ ...f, to: e.target.value, page: 1 }))} className="mm-input" />
           </div>
 
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
             <div className="mm-table-wrap">
               <table className="mm-table">
                 <thead>
@@ -211,7 +211,7 @@ export default function PlatformAuditSecurityView({ onNotify }) {
             <input type="date" value={secFilters.from} onChange={(e) => setSecFilters((f) => ({ ...f, from: e.target.value, page: 1 }))} className="mm-input" />
           </div>
 
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
             <div className="mm-table-wrap">
               <table className="mm-table">
                 <thead>
@@ -261,7 +261,7 @@ export default function PlatformAuditSecurityView({ onNotify }) {
       {/* Audit Diff Modal */}
       {inspectLog && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3 text-xs">
+          <div className="w-full max-w-2xl rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3 text-xs">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2"><Shield className="h-4 w-4 text-[#F24B3D]" /> {inspectLog.action}</h3>
               <button type="button" onClick={() => setInspectLog(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"><X className="h-4 w-4" /></button>

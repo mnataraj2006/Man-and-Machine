@@ -90,7 +90,7 @@ export default function PlatformSupportView({
       </div>
 
       {/* Filters */}
-      <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3.5 flex flex-wrap items-center gap-2">
+      <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3.5 flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[180px]">
           <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -140,7 +140,7 @@ export default function PlatformSupportView({
 
       {/* Create Case Form */}
       {showNewCase && (
-        <form onSubmit={handleCreateSubmit} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+        <form onSubmit={handleCreateSubmit} className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
           <div className="font-semibold text-sm text-[var(--text-primary)]">Log New Support Case</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
@@ -206,13 +206,13 @@ export default function PlatformSupportView({
       )}
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-center text-[var(--text-muted)]">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-center text-[var(--text-muted)]">
           No support tickets match the current filters.
         </div>
       ) : (
         <div className="space-y-3">
           {items.map((t) => (
-            <div key={t._id} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
+            <div key={t._id} className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="space-y-0.5 min-w-0">
                   <div className="font-semibold text-sm text-[var(--text-primary)]">

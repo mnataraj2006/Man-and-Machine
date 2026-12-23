@@ -105,7 +105,7 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
   };
 
   return (
-    <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
+    <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl sm:text-[26px] font-semibold tracking-tight text-[var(--text-primary)]">

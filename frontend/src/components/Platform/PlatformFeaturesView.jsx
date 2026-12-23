@@ -66,10 +66,10 @@ function FeaturesSkeleton() {
     <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading Feature Management">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-20 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)]" />
+          <div key={i} className="h-20 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)]" />
         ))}
       </div>
-      <div className="h-96 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)]" />
+      <div className="h-96 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)]" />
     </div>
   );
 }
@@ -636,19 +636,19 @@ export default function PlatformFeaturesView({
 
       {/* Compact Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
           <div className="text-[11px] font-medium text-[var(--text-muted)]">Total Features</div>
           <div className="text-xl font-bold text-[var(--text-primary)] mt-0.5 tabular-nums">{totalFeatures}</div>
         </div>
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
           <div className="text-[11px] font-medium text-[var(--text-muted)]">Active Features</div>
           <div className="text-xl font-bold text-emerald-400 mt-0.5 tabular-nums">{activeFeatures}</div>
         </div>
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
           <div className="text-[11px] font-medium text-[var(--text-muted)]">Subscription Plans</div>
           <div className="text-xl font-bold text-[var(--text-primary)] mt-0.5 tabular-nums">{totalPlans}</div>
         </div>
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
           <div className="text-[11px] font-medium text-[var(--text-muted)]">Gyms with Overrides</div>
           <div className="text-xl font-bold text-amber-400 mt-0.5 tabular-nums">{gymsWithOverrides}</div>
         </div>
@@ -688,7 +688,7 @@ export default function PlatformFeaturesView({
       {activeTab === 'PLAN_ACCESS' && (
         <div className="space-y-4">
           {/* Search, Filter & Scoped Bulk Controls */}
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
               <div className="md:col-span-4 relative">
                 <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -814,7 +814,7 @@ export default function PlatformFeaturesView({
 
           {/* Mobile Single-Plan Selector (< 640px) */}
           {plans.length > 0 && (
-            <div className="sm:hidden flex items-center justify-between gap-2 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2.5">
+            <div className="sm:hidden flex items-center justify-between gap-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2.5">
               <span className="text-xs font-medium text-[var(--text-muted)]">Editing Plan:</span>
               <select
                 value={mobileFocusPlanId}
@@ -832,7 +832,7 @@ export default function PlatformFeaturesView({
           )}
 
           {/* Plan Comparison Matrix Table */}
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
             <div className="overflow-x-auto max-h-[68vh]">
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="sticky top-0 z-20 bg-[var(--bg-secondary)] border-b border-[var(--border-primary)]">
@@ -953,7 +953,7 @@ export default function PlatformFeaturesView({
 
           {/* Sticky Unsaved Draft Action Bar */}
           {pendingChangesCount > 0 && (
-            <div className="sticky bottom-3 z-30 rounded-xl border border-[#F24B3D]/50 bg-[var(--bg-card)] px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
+            <div className="sticky bottom-3 z-30 rounded-md border border-[#F24B3D]/50 bg-[var(--bg-card)] px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
               <div className="text-xs text-[var(--text-primary)]">
                 <strong className="font-semibold">{pendingChangesCount}</strong> unsaved{' '}
                 {pendingChangesCount === 1 ? 'change' : 'changes'} across{' '}
@@ -989,7 +989,7 @@ export default function PlatformFeaturesView({
       {/* =================================================================== */}
       {activeTab === 'CATALOG' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
             <div className="lg:col-span-5 relative">
               <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -1042,7 +1042,7 @@ export default function PlatformFeaturesView({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] text-[var(--text-muted)]">
@@ -1142,7 +1142,7 @@ export default function PlatformFeaturesView({
       {activeTab === 'OVERRIDES' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Searchable Paginated Gym Selector */}
-          <div className="lg:col-span-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
+          <div className="lg:col-span-4 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
             <div>
               <h2 className="text-sm font-semibold text-[var(--text-primary)]">Select Registered Gym</h2>
               <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
@@ -1232,21 +1232,21 @@ export default function PlatformFeaturesView({
           {/* Selected Gym Effective Access + History */}
           <div className="lg:col-span-8 space-y-4">
             {!selectedGymId ? (
-              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-center text-xs text-[var(--text-muted)]">
+              <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-center text-xs text-[var(--text-muted)]">
                 Select a gym from the list to review its subscription entitlements and manage overrides.
               </div>
             ) : gymDetailLoading ? (
-              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-center text-xs text-[var(--text-muted)]">
+              <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-center text-xs text-[var(--text-muted)]">
                 Loading gym entitlements...
               </div>
             ) : gymDetailError ? (
-              <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-xs text-red-400">
+              <div className="rounded-md border border-red-500/40 bg-red-500/10 p-4 text-xs text-red-400">
                 {gymDetailError}
               </div>
             ) : gymDetail ? (
               <>
                 {/* Selected Gym Summary */}
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
                       <Building2 className="h-4 w-4 text-[#F24B3D]" />
@@ -1273,7 +1273,7 @@ export default function PlatformFeaturesView({
                 </div>
 
                 {/* Effective Feature Access Table */}
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
                   <div className="px-4 py-3 border-b border-[var(--border-secondary)] flex items-center justify-between">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                       Effective Feature Access
@@ -1353,7 +1353,7 @@ export default function PlatformFeaturesView({
                 </div>
 
                 {/* Override Audit History */}
-                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+                <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
                   <div className="px-4 py-3 border-b border-[var(--border-secondary)] flex items-center gap-2">
                     <History className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
@@ -1544,7 +1544,7 @@ export default function PlatformFeaturesView({
           aria-modal="true"
           aria-label="Review plan feature changes"
         >
-          <div className="w-full max-w-2xl rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 max-h-[88vh] overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 max-h-[88vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-[var(--text-primary)]">Review Plan Access Changes</h3>
@@ -1659,7 +1659,7 @@ export default function PlatformFeaturesView({
           aria-modal="true"
           aria-label="Confirm global feature status change"
         >
-          <div className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
+          <div className="w-full max-w-md rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
             <h3 className="text-base font-bold text-[var(--text-primary)]">
               {statusConfirm.nextActive ? 'Enable Feature Globally' : 'Disable Feature Globally'}
             </h3>
@@ -1701,7 +1701,7 @@ export default function PlatformFeaturesView({
         >
           <form
             onSubmit={handleSaveOverride}
-            className="w-full max-w-lg rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4"
+            className="w-full max-w-lg rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div>

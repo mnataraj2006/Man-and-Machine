@@ -148,7 +148,7 @@ export default function PlatformRevenueView({
               type="date"
               value={filters.from}
               onChange={(e) => onChangeFilter({ from: e.target.value, page: 1 })}
-              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-[var(--text-primary)]"
+              className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-[var(--text-primary)]"
             />
           </label>
           <label className="flex items-center gap-2 text-[var(--text-muted)]">
@@ -157,7 +157,7 @@ export default function PlatformRevenueView({
               type="date"
               value={filters.to}
               onChange={(e) => onChangeFilter({ to: e.target.value, page: 1 })}
-              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-[var(--text-primary)]"
+              className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-[var(--text-primary)]"
             />
           </label>
         </div>
@@ -196,7 +196,7 @@ export default function PlatformRevenueView({
           )}
           {/* Top 6 KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
               <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
                 <span>Total Revenue</span>
                 <IndianRupee className="h-4 w-4 text-emerald-500" />
@@ -226,7 +226,7 @@ export default function PlatformRevenueView({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
               <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
                 <span>Net Revenue</span>
                 <TrendingUp className="h-4 w-4 text-[var(--text-muted)]" />
@@ -239,7 +239,7 @@ export default function PlatformRevenueView({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
               <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
                 <span>Successful Payments</span>
                 <CheckCircle2 className="h-4 w-4 text-emerald-500" />
@@ -252,7 +252,7 @@ export default function PlatformRevenueView({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
               <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
                 <span>Average Transaction</span>
                 <CreditCard className="h-4 w-4 text-[var(--text-muted)]" />
@@ -263,7 +263,7 @@ export default function PlatformRevenueView({
               <div className="mt-1 text-[11px] text-[var(--text-muted)]">Settled CAPTURED payments</div>
             </div>
 
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
               <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
                 <span>Refunds</span>
                 <Activity className="h-4 w-4 text-rose-500" />
@@ -276,7 +276,7 @@ export default function PlatformRevenueView({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
               <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
                 <span>Pending Payments</span>
                 <AlertTriangle className="h-4 w-4 text-amber-500" />
@@ -301,7 +301,7 @@ export default function PlatformRevenueView({
               <button
                 type="button"
                 onClick={() => onChangeFilter({ preset: 'thisYear', tenantId: '', planId: '', status: 'ALL', provider: 'ALL', page: 1 })}
-                className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
+                className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
               >
                 Change Date Range
               </button>
@@ -315,7 +315,7 @@ export default function PlatformRevenueView({
                     <h2 className="text-sm font-bold uppercase text-[var(--text-primary)]">Revenue Trend</h2>
                     <p className="text-[11px] text-[var(--text-muted)]">Confirmed settled SaaS revenue over time</p>
                   </div>
-                  <div className="inline-flex rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-1 text-xs">
+                  <div className="inline-flex rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-1 text-xs">
                     {['daily', 'weekly', 'monthly'].map((g) => (
                       <button
                         key={g}
@@ -377,7 +377,7 @@ export default function PlatformRevenueView({
                 <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
                   <h2 className="text-sm font-bold uppercase text-[var(--text-primary)]">Payment Issues</h2>
                   {(summary.pendingCount || 0) === 0 && (summary.failedCount || 0) === 0 ? (
-                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-emerald-300">
+                    <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-emerald-300">
                       No payment issues requiring attention.
                     </div>
                   ) : (
@@ -386,7 +386,7 @@ export default function PlatformRevenueView({
                         <button
                           type="button"
                           onClick={() => onChangeFilter({ status: 'CREATED', page: 1 })}
-                          className="w-full text-left rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-300 cursor-pointer"
+                          className="w-full text-left rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-amber-300 cursor-pointer"
                         >
                           Pending Payments: {summary.pendingCount} txns ({formatCurrency(summary.pendingAmount)})
                         </button>
@@ -395,7 +395,7 @@ export default function PlatformRevenueView({
                         <button
                           type="button"
                           onClick={() => onChangeFilter({ status: 'FAILED', page: 1 })}
-                          className="w-full text-left rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-rose-300 cursor-pointer"
+                          className="w-full text-left rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-rose-300 cursor-pointer"
                         >
                           Failed Payments: {summary.failedCount} txns ({formatCurrency(summary.failedAmount)})
                         </button>
@@ -548,7 +548,7 @@ export default function PlatformRevenueView({
                   value={filters.search}
                   onChange={(e) => onChangeFilter({ search: e.target.value, page: 1 })}
                   placeholder="Search order ID, payment ID, tenant, plan..."
-                  className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] pl-8 pr-8 py-2 text-[var(--text-primary)]"
+                  className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] pl-8 pr-8 py-2 text-[var(--text-primary)]"
                 />
                 {filters.search && (
                   <button
@@ -566,7 +566,7 @@ export default function PlatformRevenueView({
                 aria-label="Filter transactions by status"
                 value={filters.status}
                 onChange={(e) => onChangeFilter({ status: e.target.value, page: 1 })}
-                className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="CAPTURED">Successful</option>
@@ -579,7 +579,7 @@ export default function PlatformRevenueView({
                 aria-label="Filter transactions by method"
                 value={filters.provider}
                 onChange={(e) => onChangeFilter({ provider: e.target.value, page: 1 })}
-                className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               >
                 <option value="ALL">All Methods</option>
                 {(filterOptions.providers || []).map((pr) => (
@@ -593,7 +593,7 @@ export default function PlatformRevenueView({
                 aria-label="Filter transactions by tenant"
                 value={filters.tenantId}
                 onChange={(e) => onChangeFilter({ tenantId: e.target.value, page: 1 })}
-                className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               >
                 <option value="">All Tenants</option>
                 {(filterOptions.tenants || []).map((t) => (
@@ -607,7 +607,7 @@ export default function PlatformRevenueView({
                 aria-label="Filter transactions by environment"
                 value={filters.environment || 'LIVE'}
                 onChange={(e) => onChangeFilter({ environment: e.target.value, page: 1 })}
-                className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               >
                 <option value="LIVE">Live Environment</option>
                 <option value="SANDBOX">Sandbox Only</option>
@@ -618,7 +618,7 @@ export default function PlatformRevenueView({
                 aria-label="Filter transactions by plan"
                 value={filters.planId}
                 onChange={(e) => onChangeFilter({ planId: e.target.value, page: 1 })}
-                className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
+                className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               >
                 <option value="">All Plans</option>
                 {(filterOptions.plans || []).map((pl) => (
@@ -700,7 +700,7 @@ export default function PlatformRevenueView({
                   type="button"
                   disabled={filters.page <= 1}
                   onClick={() => onChangeFilter({ page: filters.page - 1 })}
-                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
+                  className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
                 >
                   Previous
                 </button>
@@ -708,7 +708,7 @@ export default function PlatformRevenueView({
                   type="button"
                   disabled={filters.page >= (pagination.totalPages || 1)}
                   onClick={() => onChangeFilter({ page: filters.page + 1 })}
-                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
+                  className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
                 >
                   Next
                 </button>
@@ -773,7 +773,7 @@ export default function PlatformRevenueView({
                 setRefunding(false);
               }
             }}
-            className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 text-xs"
+            className="w-full max-w-md rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 text-xs"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold uppercase text-[var(--text-primary)]">Issue SaaS Refund</h3>

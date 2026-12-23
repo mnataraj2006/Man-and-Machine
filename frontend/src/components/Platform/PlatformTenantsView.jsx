@@ -97,11 +97,11 @@ function TenantsSkeleton() {
     <div className="space-y-3 motion-safe:animate-pulse">
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-20 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
+          <div key={i} className="h-20 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
         ))}
       </div>
       {Array.from({ length: 5 }).map((_, i) => (
-        <div key={i} className="h-14 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
+        <div key={i} className="h-14 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
       ))}
     </div>
   );
@@ -348,7 +348,7 @@ export default function PlatformTenantsView({
         />
         {editingTenant && (
           <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-            <div className="w-full max-w-lg rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
+            <div className="w-full max-w-lg rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">Edit Gym — {editingTenant.name}</h3>
                 <button type="button" onClick={() => setEditingTenant(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">
@@ -471,7 +471,7 @@ export default function PlatformTenantsView({
 
       {/* Primary 3 Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-1 text-xs">
+        <div className="inline-flex rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-1 text-xs">
           {[
             { id: 'directory', label: `Gym Directory (${summary.totalGyms ?? pagination.total ?? 0})` },
             { id: 'onboarding', label: `Onboarding (${summary.pendingOnboarding ?? 0})` },
@@ -539,7 +539,7 @@ export default function PlatformTenantsView({
           )}
 
           {/* Search, Filters & Column Visibility Toolbar */}
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3.5 space-y-3">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-3.5 space-y-3">
             <div className="flex flex-col lg:flex-row gap-2.5">
               <div className="relative flex-1">
                 <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
@@ -603,7 +603,7 @@ export default function PlatformTenantsView({
                     <Columns className="h-3.5 w-3.5" aria-hidden="true" /> Columns
                   </button>
                   {showColumnsMenu && (
-                    <div className="absolute right-0 mt-1.5 w-56 z-30 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-2.5 shadow-xl space-y-1.5">
+                    <div className="absolute right-0 mt-1.5 w-56 z-30 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-2.5 shadow-xl space-y-1.5">
                       <div className="text-[11px] font-bold uppercase text-[var(--text-muted)] px-1">Optional Columns</div>
                       {OPTIONAL_COLUMNS.map((col) => (
                         <label key={col.key} className="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-[var(--bg-elevated)] text-xs text-[var(--text-primary)] cursor-pointer">
@@ -694,7 +694,7 @@ export default function PlatformTenantsView({
           {loading && items.length === 0 ? (
             <TenantsSkeleton />
           ) : error && items.length === 0 ? (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-6 flex items-center justify-between gap-4">
+            <div className="rounded-md border border-rose-500/40 bg-rose-500/10 p-6 flex items-center justify-between gap-4">
               <div>
                 <h3 className="text-sm font-bold text-rose-300">Unable to load gyms</h3>
                 <p className="text-xs text-rose-200/80 mt-0.5">{error}</p>
@@ -704,7 +704,7 @@ export default function PlatformTenantsView({
               </button>
             </div>
           ) : items.length === 0 ? (
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-center space-y-2">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-center space-y-2">
               <Building2 className="h-8 w-8 text-[var(--text-muted)] mx-auto" aria-hidden="true" />
               <p className="text-sm font-semibold text-[var(--text-primary)]">
                 {activeTab === 'archived'
@@ -758,7 +758,7 @@ export default function PlatformTenantsView({
               )}
             </div>
           ) : (
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
               {/* Desktop Table */}
               <div className="hidden xl:block overflow-x-auto">
                 <table className="w-full text-xs">
@@ -896,7 +896,7 @@ export default function PlatformTenantsView({
                               <MoreVertical className="h-3.5 w-3.5" />
                             </button>
                             {openMenuId === g._id && (
-                              <div className="absolute right-0 top-full mt-1 w-52 z-30 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-1.5 shadow-2xl text-left text-xs space-y-0.5">
+                              <div className="absolute right-0 top-full mt-1 w-52 z-30 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-1.5 shadow-2xl text-left text-xs space-y-0.5">
                                 <button type="button" onClick={() => openGymDetailWithTab(g._id, 'OVERVIEW')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer">View Gym Details</button>
                                 <button type="button" onClick={() => { setOpenMenuId(null); openEditModal(g); }} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer">Edit Gym Information</button>
                                 <button type="button" onClick={() => openGymDetailWithTab(g._id, 'OWNER')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer">Manage Owner Account</button>
@@ -958,7 +958,7 @@ export default function PlatformTenantsView({
               {/* Mobile & Tablet Adaptive Cards */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 xl:hidden">
                 {items.map((g) => (
-                  <div key={g._id} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3.5 space-y-2.5">
+                  <div key={g._id} className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3.5 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <button type="button" onClick={() => openGymDetailWithTab(g._id, 'OVERVIEW')} className="text-left min-w-0 cursor-pointer">
                         <div className="text-sm font-bold text-[var(--text-primary)] truncate">{g.name}</div>
@@ -1068,7 +1068,7 @@ export default function PlatformTenantsView({
               { label: 'Blocked', value: onboardingSummary.blocked, cls: 'text-rose-400' },
               { label: 'Completed', value: onboardingSummary.completed, cls: 'text-emerald-400' },
             ].map((s) => (
-              <div key={s.label} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
+              <div key={s.label} className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
                 <div className="text-[11px] text-[var(--text-muted)]">{s.label}</div>
                 <div className={`text-2xl font-bold mm-tabular mt-0.5 ${s.cls}`}>{s.value}</div>
               </div>
@@ -1076,7 +1076,7 @@ export default function PlatformTenantsView({
           </div>
 
           {pendingRegistrations.length > 0 && (
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">Self-Registration Provisioning Queue</h3>
               <div className="space-y-2">
                 {pendingRegistrations.map((reg) => {
@@ -1135,7 +1135,7 @@ export default function PlatformTenantsView({
             </div>
           )}
 
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
             {onboardingTenants.length === 0 ? (
               <div className="p-8 text-center text-xs text-[var(--text-muted)]">No gyms in onboarding for this environment.</div>
             ) : (
@@ -1231,7 +1231,7 @@ export default function PlatformTenantsView({
       {/* 6-Step Onboard Gym Wizard Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-base font-bold text-[var(--text-primary)]">Onboard New Gym</h2>
@@ -1323,7 +1323,7 @@ export default function PlatformTenantsView({
             )}
 
             {wizardStep === 5 && (
-              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4 space-y-2 text-xs">
+              <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4 space-y-2 text-xs">
                 <div><span className="text-[var(--text-muted)]">Gym:</span> <strong className="text-[var(--text-primary)]">{addForm.name}</strong> ({addForm.environment})</div>
                 <div><span className="text-[var(--text-muted)]">Location:</span> <span className="text-[var(--text-primary)]">{addForm.city || '—'}, {addForm.state || '—'}</span></div>
                 <div><span className="text-[var(--text-muted)]">Owner:</span> <span className="text-[var(--text-primary)]">{addForm.saveAsDraft ? 'Deferred (Draft)' : `${addForm.ownerName} (${addForm.ownerEmail})`}</span></div>
@@ -1333,7 +1333,7 @@ export default function PlatformTenantsView({
             )}
 
             {wizardStep === 6 && (
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-2 text-xs text-emerald-200">
+              <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-2 text-xs text-emerald-200">
                 <div className="font-bold text-emerald-300">Gym Provisioned Successfully</div>
                 <p>Recommended post-provisioning setup checklist:</p>
                 <ul className="list-disc pl-5 space-y-1">
@@ -1403,7 +1403,7 @@ export default function PlatformTenantsView({
       {/* Edit Gym Modal */}
       {editingTenant && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
+          <div className="w-full max-w-lg rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">Edit Gym — {editingTenant.name}</h3>
               <button type="button" onClick={() => setEditingTenant(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"><X className="h-4 w-4" /></button>
@@ -1431,7 +1431,7 @@ export default function PlatformTenantsView({
       {/* Lifecycle Confirmation Modal */}
       {statusConfirm && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
+          <div className="w-full max-w-md rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
             <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">
               {statusConfirm.isRestore
                 ? `Restore Archived Gym — ${statusConfirm.tenant.name}`

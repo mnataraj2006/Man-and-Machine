@@ -226,7 +226,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
       </div>
 
       {/* External Uptime Monitoring Disclosure */}
-      <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-3 flex items-start gap-3 text-xs text-[var(--text-secondary)]">
+      <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-3 flex items-start gap-3 text-xs text-[var(--text-secondary)]">
         <Info className="h-4 w-4 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
         <div>
           <strong className="text-[var(--text-primary)]">Independent External Uptime Monitoring Required:</strong> Because this portal depends on the GymOS backend API, complete backend or network outages must be monitored externally via <code className="font-mono text-sky-300">GET /api/health</code> and <code className="font-mono text-sky-300">GET /api/health/ready</code>.
@@ -234,7 +234,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
       </div>
 
       {error && !health && (
-        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-5 flex items-center justify-between gap-4 text-xs">
+        <div role="alert" className="rounded-md border border-rose-500/40 bg-rose-500/10 p-5 flex items-center justify-between gap-4 text-xs">
           <div>
             <div className="font-bold uppercase text-rose-300">Health Telemetry Unavailable</div>
             <div className="text-rose-200/80 mt-0.5">{error}</div>
@@ -252,7 +252,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
       {loading && !health && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 animate-pulse">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-28 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
+            <div key={i} className="h-28 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
           ))}
         </div>
       )}
@@ -260,7 +260,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
       {health && (
         <>
           {/* Overall System Status */}
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="text-xs font-semibold text-[var(--text-secondary)]">
                 Overall System Status
@@ -282,7 +282,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
           </div>
 
           {/* Application & API Performance (Instance-Local Scope) */}
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
@@ -338,7 +338,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
 
           {/* 3. MongoDB and Redis */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
                   <Database className="h-4 w-4 text-[#D62E1F]" /> MongoDB
@@ -364,7 +364,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
               </dl>
             </div>
 
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
                   <Server className="h-4 w-4 text-[#D62E1F]" /> Redis
@@ -394,7 +394,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
           </div>
 
           {/* 4. Workers & Background Queues */}
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4 text-xs">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
@@ -488,7 +488,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
           </div>
 
           {/* 5. Scheduler Health */}
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3 text-xs">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3 text-xs">
             <h2 className="text-sm font-bold uppercase text-[var(--text-primary)] flex items-center gap-2">
               <Clock className="h-4 w-4 text-[#F24B3D]" /> 5. Scheduler Health (Heartbeat-Verified)
             </h2>
@@ -525,7 +525,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
 
           {/* 6. Biometric & GymOS Connect + 7. Payment & Webhook Health */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-2.5">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-2.5">
               <h2 className="text-sm font-bold uppercase text-[var(--text-primary)] flex items-center gap-2">
                 <Wifi className="h-4 w-4 text-[#F24B3D]" /> 6. Biometric &amp; GymOS Connect Health
               </h2>
@@ -537,7 +537,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
               </div>
             </div>
 
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-2.5">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-2.5">
               <h2 className="text-sm font-bold uppercase text-[var(--text-primary)] flex items-center gap-2">
                 <CreditCard className="h-4 w-4 text-[#F24B3D]" /> 7. Payment &amp; Webhook Health
               </h2>
@@ -549,7 +549,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
           </div>
 
           {/* 8. Backup & Recovery Status */}
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4 text-xs">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-bold uppercase text-[var(--text-primary)] flex items-center gap-2">
@@ -634,7 +634,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
 
           {/* 9. Application Release Info + 10. Current Operational Alerts */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-2.5">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-2.5">
               <h2 className="text-sm font-bold uppercase text-[var(--text-primary)] flex items-center gap-2">
                 <GitBranch className="h-4 w-4 text-[#F24B3D]" /> 9. Application Release Information
               </h2>
@@ -647,7 +647,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
               </dl>
             </div>
 
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-2.5">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-2.5">
               <h2 className="text-sm font-bold uppercase text-[var(--text-primary)] flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 text-amber-400" /> 10. Current Operational Alerts
               </h2>
@@ -674,7 +674,7 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
             <span className="text-[var(--text-muted)]">Need deeper recovery tools or incident tracking?</span>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => onNavigateSection?.('operations')} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-1.5 font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer">

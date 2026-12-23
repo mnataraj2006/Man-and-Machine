@@ -246,8 +246,8 @@ export default function PlatformTenantDetail({
   if (detailLoading && !t) {
     return (
       <div className="space-y-4 animate-pulse">
-        <div className="h-16 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
-        <div className="h-64 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
+        <div className="h-16 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
+        <div className="h-64 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
       </div>
     );
   }
@@ -435,7 +435,7 @@ export default function PlatformTenantDetail({
       {/* SUBSCRIPTION TAB */}
       {activeTab === 'SUBSCRIPTION' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 flex flex-wrap items-start justify-between gap-4">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1.5">
               <div className="text-[11px] uppercase text-[var(--text-muted)]">Current SaaS Subscription</div>
               <div className="flex flex-wrap items-center gap-2">
@@ -500,7 +500,7 @@ export default function PlatformTenantDetail({
           </div>
 
           {/* Usage vs Limits */}
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
             <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">Usage &amp; Plan Limits</h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
@@ -521,7 +521,7 @@ export default function PlatformTenantDetail({
 
           {/* Subscription History */}
           {Array.isArray(sub?.auditLogs) && sub.auditLogs.length > 0 && (
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-2">
+            <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-2">
               <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">Subscription History</h3>
               <div className="divide-y divide-[var(--border-secondary)] max-h-56 overflow-y-auto">
                 {[...sub.auditLogs].reverse().map((log, i) => (
@@ -541,7 +541,7 @@ export default function PlatformTenantDetail({
 
       {/* FEATURES TAB */}
       {activeTab === 'FEATURES' && (
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-emerald-400" />
             <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">
@@ -575,7 +575,7 @@ export default function PlatformTenantDetail({
       {/* USERS & BRANCHES TAB */}
       {activeTab === 'USERS' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
             <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">Branches ({branches.length})</h3>
             {branches.map((b) => (
               <div key={b._id} className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3 flex justify-between items-center">
@@ -587,7 +587,7 @@ export default function PlatformTenantDetail({
               </div>
             ))}
           </div>
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
             <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">Staff &amp; Admin Users ({users.length})</h3>
             <div className="space-y-2 max-h-72 overflow-y-auto">
               {users.map((u) => (
@@ -606,7 +606,7 @@ export default function PlatformTenantDetail({
 
       {/* DEVICES TAB */}
       {activeTab === 'DEVICES' && (
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold uppercase text-[var(--text-primary)] flex items-center gap-2">
               <Cpu className="h-4 w-4 text-[#F24B3D]" /> Biometric Devices ({devices.length})
@@ -631,7 +631,7 @@ export default function PlatformTenantDetail({
 
       {/* GYM OS CONNECT TAB */}
       {activeTab === 'CONNECT' && (
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
           <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">GymOS Connect Bridges ({bridges.length})</h3>
           {bridges.length === 0 ? <p className="text-[var(--text-muted)]">No GymOS Connect bridges registered.</p> : bridges.map((b) => (
             <div key={b._id} className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3 flex justify-between items-center">
@@ -647,7 +647,7 @@ export default function PlatformTenantDetail({
 
       {/* OWNER & ACCESS TAB */}
       {activeTab === 'OWNER' && (
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">Gym Owner &amp; Staff Accounts</h3>
             {owner && owner.status !== 'ACTIVE' && (
@@ -689,7 +689,7 @@ export default function PlatformTenantDetail({
 
       {/* BRANCHES TAB */}
       {activeTab === 'BRANCHES' && (
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
           <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">Branches ({branches.length})</h3>
           {branches.length === 0 ? <p className="text-[var(--text-muted)]">No branches registered for this gym.</p> : branches.map((b) => (
             <div key={b._id} className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3 flex justify-between items-center">
@@ -705,7 +705,7 @@ export default function PlatformTenantDetail({
 
       {/* MIGRATIONS TAB */}
       {activeTab === 'MIGRATIONS' && (
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
           <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">Migration History ({migrationHistory.length})</h3>
           {migrationHistory.length === 0 ? (
             <p className="text-[var(--text-muted)]">No data migration sessions recorded for this gym.</p>
@@ -725,7 +725,7 @@ export default function PlatformTenantDetail({
 
       {/* SUPPORT TAB */}
       {activeTab === 'SUPPORT' && (
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
           <h3 className="text-sm font-bold uppercase text-[var(--text-primary)] flex items-center gap-2">
             <LifeBuoy className="h-4 w-4 text-[#F24B3D]" /> Support Tickets ({supportHistory.length})
           </h3>
@@ -743,7 +743,7 @@ export default function PlatformTenantDetail({
 
       {/* ACTIVITY & AUDIT TAB */}
       {(activeTab === 'ACTIVITY' || activeTab === 'AUDIT') && (
-        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+        <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold uppercase text-[var(--text-primary)] flex items-center gap-2">
               <Activity className="h-4 w-4 text-[#F24B3D]" /> Administrative Audit History ({auditHistory.length})
@@ -800,7 +800,7 @@ export default function PlatformTenantDetail({
       {/* Tenant Lifecycle Confirmation Modal */}
       {statusModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <form onSubmit={handleLifecycleConfirm} className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
+          <form onSubmit={handleLifecycleConfirm} className="w-full max-w-md rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
             <h2 className="text-base font-bold uppercase text-[var(--text-primary)]">Confirm Tenant Status: {statusModal.nextStatus}</h2>
             <p className="text-[var(--text-secondary)]">{LIFECYCLE_IMPACTS[statusModal.nextStatus]}</p>
             <input
@@ -823,7 +823,7 @@ export default function PlatformTenantDetail({
       {/* Assign / Change Plan Modal */}
       {assignModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 overflow-y-auto">
-          <form onSubmit={handleAssignPlan} className="w-full max-w-lg rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
+          <form onSubmit={handleAssignPlan} className="w-full max-w-lg rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
             <h2 className="text-base font-bold uppercase text-[var(--text-primary)]">Assign / Change Subscription Plan</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -886,7 +886,7 @@ export default function PlatformTenantDetail({
       {/* Extend Trial Modal */}
       {trialModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <form onSubmit={handleExtendTrial} className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
+          <form onSubmit={handleExtendTrial} className="w-full max-w-md rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
             <h2 className="text-base font-bold uppercase text-[var(--text-primary)]">Extend Trial Period</h2>
             <input type="number" min={1} max={90} required value={trialForm.extraDays} onChange={(e) => setTrialForm((f) => ({ ...f, extraDays: e.target.value }))} className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" placeholder="Extra days (1-90)" />
             <input required placeholder="Reason for trial extension *" value={trialForm.reason} onChange={(e) => setTrialForm((f) => ({ ...f, reason: e.target.value }))} className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
@@ -901,7 +901,7 @@ export default function PlatformTenantDetail({
       {/* Subscription Suspend/Reactivate Modal */}
       {subStatusModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <form onSubmit={handleSubStatusChange} className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
+          <form onSubmit={handleSubStatusChange} className="w-full max-w-md rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
             <h2 className="text-base font-bold uppercase text-[var(--text-primary)]">
               {subStatusModal.action === 'SUSPEND' ? 'Suspend SaaS Subscription?' : 'Reactivate SaaS Subscription?'}
             </h2>
@@ -922,7 +922,7 @@ export default function PlatformTenantDetail({
       {/* Controlled Support Access Modal */}
       {supportModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <form onSubmit={handleStartSupportAccess} className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
+          <form onSubmit={handleStartSupportAccess} className="w-full max-w-md rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
             <h2 className="text-base font-bold uppercase text-[var(--text-primary)]">Start Controlled Support Access</h2>
             <p className="text-[var(--text-secondary)]">
               Grants time-limited, <strong className="text-[var(--text-primary)]">read-only</strong> diagnostic access to <strong>{t.name}</strong>. Passwords, biometric templates, and payment credentials remain hidden. All sessions are audited.

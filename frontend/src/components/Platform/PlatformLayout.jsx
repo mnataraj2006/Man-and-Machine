@@ -179,16 +179,16 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
 
   return (
     <div
-      className="mm-dashboard-theme min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex flex-col lg:flex-row antialiased selection:bg-[#D62E1F] selection:text-white"
+      className="mm-dashboard-theme mm-platform-ui min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex flex-col lg:flex-row antialiased selection:bg-[#D62E1F] selection:text-white"
     >
       {/* Desktop Persistent Sidebar (>= 1024px) */}
       <aside
         className={`hidden lg:flex ${
-          sidebarCollapsed ? 'w-[60px]' : 'w-64'
+          sidebarCollapsed ? 'w-[58px]' : 'w-[232px]'
         } transition-[width] duration-200 ease-out motion-reduce:transition-none shrink-0 border-r border-[var(--border-primary)] bg-[var(--bg-secondary)] flex-col sticky top-0 h-[100dvh] max-h-[100dvh] overflow-hidden z-30`}
       >
         {/* Fixed Sidebar Header */}
-        <div className={`${sidebarCollapsed ? 'px-2 justify-center' : 'px-4'} h-14 border-b border-[var(--border-secondary)] flex items-center shrink-0`}>
+        <div className={`${sidebarCollapsed ? 'px-2 justify-center' : 'px-3.5'} h-13 min-h-[52px] border-b border-[var(--border-secondary)] flex items-center shrink-0`}>
           {sidebarCollapsed ? (
             <SidebarTooltip label={DEFAULT_SAAS_BRAND.appName} enabled>
               <button
@@ -249,17 +249,24 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
                           onClick={() => onSelectSection(item.key)}
                           aria-label={item.label}
                           aria-current={active ? 'page' : undefined}
-                          className={`flex items-center ${
+                          className={`relative flex items-center ${
                             sidebarCollapsed
-                              ? 'w-9 h-9 justify-center rounded-md'
-                              : 'w-full gap-2.5 rounded-md px-2.5 py-1.5'
-                          } text-[13px] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#D62E1F] ${
+                              ? 'w-9 h-8 justify-center rounded-md'
+                              : 'w-full h-8 gap-2.5 rounded-md px-2.5'
+                          } text-[13px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D62E1F]/40 ${
                             active
-                              ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
-                              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                              ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] font-semibold'
+                              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/70 hover:text-[var(--text-primary)]'
                           }`}
                         >
-                          <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          {active && !sidebarCollapsed && (
+                            <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r bg-[#D62E1F]" aria-hidden="true" />
+                          )}
+                          <Icon
+                            className={`h-4 w-4 shrink-0 ${active ? 'text-[#D62E1F]' : 'text-[var(--text-muted)]'}`}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
                           {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                         </button>
                       </SidebarTooltip>
@@ -310,7 +317,7 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
         {/* Top Bar (Responsive Header on Mobile/Tablet + Section Context on Desktop) */}
-        <header className="h-14 px-3 sm:px-6 lg:px-8 bg-[var(--bg-primary)]/95 backdrop-blur-sm border-b border-[var(--border-primary)] flex items-center justify-between gap-3 sticky top-0 z-20">
+        <header className="h-[52px] px-4 sm:px-5 lg:px-6 bg-[var(--bg-primary)] border-b border-[var(--border-primary)] flex items-center justify-between gap-3 sticky top-0 z-20">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -358,7 +365,7 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
         </header>
 
         {/* Main Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto overflow-x-hidden">
+        <main className="flex-1 p-4 sm:p-5 lg:p-6 overflow-y-auto overflow-x-hidden">
           <div className="mm-shell-container">{children}</div>
         </main>
       </div>
