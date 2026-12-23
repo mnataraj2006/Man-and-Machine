@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   ArrowLeft,
   Edit3,
-  Power,
   RotateCcw,
   Fingerprint,
   CalendarCheck,
@@ -19,6 +18,8 @@ import {
   PauseCircle,
   Ban,
   Trash2,
+  MoreVertical,
+  RefreshCw,
 } from 'lucide-react';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import TrainerAvatar, { resolveMediaUrl } from '../../components/UI/TrainerAvatar.jsx';
@@ -27,43 +28,88 @@ import EmployeeStatusModal from '../../components/Admin/EmployeeStatusModal.jsx'
 import StaffBiometricSection from '../../components/Admin/StaffBiometricSection.jsx';
 import employeeService from '../../services/employeeService.js';
 import biometricService from '../../services/biometricService.js';
+import {
+  fmtDate,
+  fmtDateTime,
+  humanizeEnum,
+  humanizeEventTitle,
+  sanitizeApiError,
+  statusBadgeClass,
+} from '../../components/Admin/MemberProfile/memberProfileUtils.js';
 
-const BIOMETRIC_BADGE_MAP = {
-  NOT_LINKED: { label: 'Not configured', cls: 'bg-[#1E1E24] text-[#9A9A9A] border-[#2A2A32]' },
-  LINKED: { label: 'Device user registered', cls: 'bg-sky-500/10 text-sky-400 border-sky-500/30' },
-  PENDING_VERIFICATION: { label: 'Awaiting biometric enrollment', cls: 'bg-amber-500/10 text-amber-400 border-amber-500/30' },
-  VERIFIED: { label: 'Enrolled', cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' },
-  ERROR: { label: 'Sync failed', cls: 'bg-red-500/10 text-red-400 border-red-500/30' },
+const BIOMETRIC_LABEL_MAP = {
+  NOT_LINKED: { label: 'Not configured', status: 'UNKNOWN' },
+  LINKED: { label: 'Device user registered', status: 'LINKED' },
+  PENDING_VERIFICATION: { label: 'Awaiting enrollment', status: 'PENDING_VERIFICATION' },
+  VERIFIED: { label: 'Enrolled & verified', status: 'VERIFIED' },
+  ERROR: { label: 'Sync failed', status: 'FAILED' },
 };
 
-const formatDate = (val) => {
-  if (!val) return '—';
-  try {
-    return new Date(val).toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-  } catch {
-    return '—';
-  }
-};
+function StatusPill({ status, label }) {
+  return (
+    <span
+      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border whitespace-nowrap ${statusBadgeClass(
+        status
+      )}`}
+    >
+      {label || humanizeEnum(status, 'Unknown')}
+    </span>
+  );
+}
 
-const formatDateTime = (val) => {
-  if (!val) return '—';
-  try {
-    return new Date(val).toLocaleString('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return '—';
-  }
-};
+function DetailRow({ label, value, mono = false, full = false, icon: Icon }) {
+  return (
+    <div className={full ? 'col-span-2 min-w-0' : 'min-w-0'}>
+      <dt className="text-[11px] font-medium text-[var(--text-muted)] flex items-center gap-1">
+        {Icon && <Icon className="w-3 h-3 shrink-0" />}
+        <span>{label}</span>
+      </dt>
+      <dd
+        className={`mt-0.5 text-xs font-medium text-[var(--text-primary)] break-words ${
+          mono ? 'font-mono' : ''
+        }`}
+      >
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+function EmployeeSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading employee profile">
+      <div className="h-4 w-28 rounded bg-[var(--bg-card)] animate-pulse" />
+      <div className="rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] overflow-hidden">
+        <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-lg bg-[var(--bg-elevated)] animate-pulse shrink-0" />
+            <div className="space-y-2">
+              <div className="h-5 w-44 rounded bg-[var(--bg-elevated)] animate-pulse" />
+              <div className="h-3.5 w-64 max-w-full rounded bg-[var(--bg-elevated)] animate-pulse" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-28 rounded-lg bg-[var(--bg-elevated)] animate-pulse" />
+            <div className="h-8 w-20 rounded-lg bg-[var(--bg-elevated)] animate-pulse" />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] border-t border-[var(--border-secondary)]">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="p-3.5 space-y-2">
+              <div className="h-3 w-20 rounded bg-[var(--bg-elevated)] animate-pulse" />
+              <div className="h-5 w-16 rounded bg-[var(--bg-elevated)] animate-pulse" />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-56 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] animate-pulse" />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function EmployeeProfile({ employeeId, onNavigate }) {
   const { branches } = useAdmin();
@@ -75,15 +121,21 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [feedback, setFeedback] = useState(null);
+  const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message: string }
 
   const [editOpen, setEditOpen] = useState(false);
   const [statusModal, setStatusModal] = useState({ open: false, action: 'deactivate' });
   const [verifyingBio, setVerifyingBio] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [attFilter, setAttFilter] = useState('ALL');
+
+  const notify = (type, message) => {
+    setFeedback({ type, message: String(message || '') });
+  };
 
   const loadProfile = useCallback(async () => {
     if (!employeeId) return;
-    setLoading(true);
+    setLoading((prev) => (employee ? prev : true));
     setError('');
     try {
       const res = await employeeService.getEmployee(employeeId);
@@ -96,7 +148,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
       const devRes = await biometricService.getDevices({ branchId }).catch(() => ({ devices: [] }));
       setDevices(devRes.devices || []);
     } catch (err) {
-      setError(err.message || 'Failed to load employee profile.');
+      setError(sanitizeApiError(err?.message, 'Failed to load employee profile.'));
     } finally {
       setLoading(false);
     }
@@ -106,312 +158,417 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
     loadProfile();
   }, [loadProfile]);
 
+  useEffect(() => {
+    const close = () => setMoreOpen(false);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && moreOpen) setMoreOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [moreOpen]);
+
   const goBack = () => {
-    if (onNavigate) {
-      onNavigate('/admin/employees');
+    if (onNavigate) onNavigate('/admin/employees');
+  };
+
+  const handleVerifyEnrollment = async () => {
+    if (!employee || verifyingBio) return;
+    setVerifyingBio(true);
+    setFeedback(null);
+    try {
+      const res = await biometricService.verifyEnrollmentStatus({
+        subjectType: 'EMPLOYEE',
+        subjectId: employee._id,
+      });
+      notify('success', res.message || 'Enrollment status verified.');
+      await loadProfile();
+    } catch (err) {
+      notify('error', sanitizeApiError(err?.message, 'Failed to verify enrollment status.'));
+    } finally {
+      setVerifyingBio(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-10 text-center text-xs text-[#9CA0A8]">
-        Loading employee profile...
-      </div>
-    );
+  const filteredAttendance = useMemo(() => {
+    if (attFilter === 'ALL') return attendance;
+    if (attFilter === 'CHECK_IN' || attFilter === 'CHECK_OUT') {
+      return attendance.filter((r) => (r.eventType || 'CHECK_IN') === attFilter);
+    }
+    return attendance.filter((r) => String(r.attendanceStatus || '').toUpperCase() === attFilter);
+  }, [attendance, attFilter]);
+
+  if (loading && !employee) {
+    return <EmployeeSkeleton />;
   }
 
-  if (error || !employee) {
+  if (error && !employee) {
     return (
       <div className="space-y-4">
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex items-center gap-2 text-xs font-bold uppercase text-[#9CA0A8] hover:text-white cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Employees
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Employees</span>
         </button>
-        <div className="p-6 rounded-lg bg-red-500/10 border border-red-500/35 text-xs text-red-300 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{error || 'Employee not found.'}</span>
+        <div
+          role="alert"
+          className="p-4 rounded-lg bg-red-500/10 border border-red-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[var(--danger)]"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error || 'Employee not found.'}</span>
+          </div>
+          <button
+            type="button"
+            onClick={loadProfile}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] text-[var(--text-primary)] font-medium cursor-pointer shrink-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </button>
         </div>
       </div>
     );
   }
 
+  if (!employee) return null;
+
   const isActive = employee.employmentStatus === 'ACTIVE';
-  const bioBadge = BIOMETRIC_BADGE_MAP[employee.biometricEnrollmentStatus] || BIOMETRIC_BADGE_MAP.NOT_LINKED;
+  const bioInfo = BIOMETRIC_LABEL_MAP[employee.biometricEnrollmentStatus] || BIOMETRIC_LABEL_MAP.NOT_LINKED;
+  const branchLabel = employee.branchId?.name || employee.branchId?.city || '—';
+  const empTypeLabel = humanizeEnum(employee.employmentType || 'FULL_TIME', 'Full time');
 
   return (
-    <div className="space-y-6 min-w-0">
-      {/* TOP BAR */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-4 min-w-0">
+      {/* Compact Breadcrumb */}
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#9CA0A8] hover:text-white w-fit cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] rounded"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Employees</span>
         </button>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setEditOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A2A] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-white cursor-pointer"
-          >
-            <Edit3 className="w-3.5 h-3.5 text-[#F24B3D]" />
-            <span>Edit Employee</span>
-          </button>
-
-          {isActive && (
-            <button
-              type="button"
-              onClick={() => setStatusModal({ open: true, action: 'suspend' })}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/35 text-xs font-bold uppercase tracking-wider text-amber-300 cursor-pointer"
-            >
-              <PauseCircle className="w-3.5 h-3.5" />
-              <span>Suspend</span>
-            </button>
-          )}
-
-          {['SUSPENDED', 'INACTIVE'].includes(employee.employmentStatus) && (
-            <button
-              type="button"
-              onClick={() => setStatusModal({ open: true, action: 'reactivate' })}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 text-xs font-bold uppercase tracking-wider text-emerald-300 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reactivate</span>
-            </button>
-          )}
-
-          {employee.employmentStatus !== 'TERMINATED' && (
-            <button
-              type="button"
-              onClick={() => setStatusModal({ open: true, action: 'terminate' })}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/35 text-xs font-bold uppercase tracking-wider text-red-300 cursor-pointer"
-            >
-              <Ban className="w-3.5 h-3.5" />
-              <span>Terminate</span>
-            </button>
-          )}
-
-          {!employee.isDeleted && (
-            <button
-              type="button"
-              onClick={() => setStatusModal({ open: true, action: 'delete' })}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#1E1E24] hover:bg-red-500/15 border border-[#2A2A32] hover:border-red-500/35 text-xs font-bold uppercase tracking-wider text-red-300 cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Delete</span>
-            </button>
-          )}
-        </div>
       </div>
 
+      {/* Inline Feedback Banner (safely renders object or string) */}
       {feedback && (
-        <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/35 text-xs text-emerald-200 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{feedback}</span>
+        <div
+          role={feedback.type === 'error' ? 'alert' : 'status'}
+          className={`px-3.5 py-2.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
+            feedback.type === 'error'
+              ? 'bg-red-500/10 border-red-500/30 text-[var(--danger)]'
+              : 'bg-emerald-500/10 border-emerald-500/30 text-[var(--success)]'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {feedback.type === 'error' ? (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            )}
+            <span className="truncate">{feedback.message}</span>
           </div>
-          <button type="button" onClick={() => setFeedback(null)} className="cursor-pointer">
-            <X className="w-4 h-4" />
+          <button
+            type="button"
+            aria-label="Dismiss message"
+            onClick={() => setFeedback(null)}
+            className="cursor-pointer shrink-0 hover:opacity-80"
+          >
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
 
-      {/* PROFILE HEADER CARD */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex items-center gap-4">
-          <TrainerAvatar
-            src={resolveMediaUrl(employee.profilePhoto)}
-            name={employee.fullName}
-            size="xl"
-            rounded="rounded-lg"
-          />
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-md bg-[#D62E1F]/15 border border-[#F24B3D]/40 text-[#F24B3D] font-mono text-xs font-bold">
-                {employee.employeeId}
-              </span>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${
-                  isActive
-                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                    : 'bg-[#1E1E24] text-[#9A9A9A] border-[#353535]'
-                }`}
-              >
-                {employee.employmentStatus}
-              </span>
+      {/* Compact HR Identity Header + Hairline-Divided Summary Strip */}
+      <section className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+        <div className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+          {/* Identity */}
+          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+            <TrainerAvatar
+              src={resolveMediaUrl(employee.profilePhoto)}
+              name={employee.fullName}
+              size="lg"
+              rounded="rounded-lg"
+            />
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <h1 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] tracking-tight leading-tight truncate">
+                  {employee.fullName}
+                </h1>
+                <StatusPill status={employee.employmentStatus} />
+                <StatusPill status={bioInfo.status} label={bioInfo.label} />
+              </div>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] sm:text-xs text-[var(--text-muted)]">
+                <span className="font-mono font-semibold text-[var(--text-primary)]">{employee.employeeId}</span>
+                <span className="text-[var(--border-primary)]" aria-hidden="true">·</span>
+                <span>{employee.designation || 'Staff'}</span>
+                <span className="text-[var(--border-primary)]" aria-hidden="true">·</span>
+                <span>{employee.department || 'General'}</span>
+                <span className="text-[var(--border-primary)]" aria-hidden="true">·</span>
+                <span>{branchLabel}</span>
+                <span className="text-[var(--border-primary)]" aria-hidden="true">·</span>
+                <span>{empTypeLabel}</span>
+              </div>
             </div>
-            <h1 className="mm-page-title text-2xl sm:text-3xl">{employee.fullName}</h1>
-            <p className="text-xs sm:text-sm text-[#9CA0A8]">
-              {employee.designation} • {employee.department} • {employee.branchId?.city || employee.branchId?.name || '—'}
-            </p>
+          </div>
+
+          {/* Non-wrapping Action Toolbar */}
+          <div className="flex items-center gap-2 shrink-0 flex-nowrap">
+            <button
+              type="button"
+              onClick={() => setEditOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+              style={{
+                backgroundColor: 'var(--accent-solid)',
+                color: 'var(--accent-foreground, #FFFFFF)',
+              }}
+            >
+              <Edit3 className="w-3.5 h-3.5 shrink-0" />
+              <span>Edit Employee</span>
+            </button>
+
+            {isActive && (
+              <button
+                type="button"
+                onClick={() => setStatusModal({ open: true, action: 'suspend' })}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs font-medium text-[var(--warning)] whitespace-nowrap cursor-pointer"
+              >
+                <PauseCircle className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Suspend</span>
+              </button>
+            )}
+
+            {['SUSPENDED', 'INACTIVE'].includes(employee.employmentStatus) && (
+              <button
+                type="button"
+                onClick={() => setStatusModal({ open: true, action: 'reactivate' })}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs font-medium text-[var(--success)] whitespace-nowrap cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                <span>Reactivate</span>
+              </button>
+            )}
+
+            <div className="relative" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                aria-label="More actions"
+                aria-haspopup="menu"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((o) => !o)}
+                className="inline-flex items-center justify-center p-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+              >
+                <MoreVertical className="w-4 h-4" />
+              </button>
+              {moreOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-9 z-40 w-48 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] shadow-lg py-1 text-xs"
+                >
+                  {isActive && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        setStatusModal({ open: true, action: 'suspend' });
+                      }}
+                      className="sm:hidden w-full px-3 py-2 text-left text-[var(--warning)] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                    >
+                      <PauseCircle className="w-3.5 h-3.5" />
+                      <span>Suspend Employee</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      handleVerifyEnrollment();
+                    }}
+                    className="w-full px-3 py-2 text-left text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                  >
+                    <Fingerprint className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                    <span>Verify Biometrics</span>
+                  </button>
+                  {employee.employmentStatus !== 'TERMINATED' && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        setStatusModal({ open: true, action: 'terminate' });
+                      }}
+                      className="w-full px-3 py-2 text-left text-[var(--danger)] hover:bg-red-500/10 flex items-center gap-2 cursor-pointer"
+                    >
+                      <Ban className="w-3.5 h-3.5" />
+                      <span>Terminate Employee</span>
+                    </button>
+                  )}
+                  {!employee.isDeleted && (
+                    <>
+                      <div className="my-1 border-t border-[var(--border-secondary)]" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          setStatusModal({ open: true, action: 'delete' });
+                        }}
+                        className="w-full px-3 py-2 text-left text-[var(--danger)] hover:bg-red-500/10 flex items-center gap-2 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete Employee</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3 text-center">
-          <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
-            <div className="text-[11px] uppercase text-[#9CA0A8] font-bold">Total Punches</div>
-            <div className="text-lg font-bold text-[#F5F5F7] mt-0.5">{summary.totalPunches}</div>
+        {/* Hairline-Divided 4-Column Quick Stats Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-secondary)] border-t border-[var(--border-secondary)] bg-[var(--bg-elevated)]/40">
+          <div className="px-4 py-3 border-r lg:border-r-0 border-[var(--border-secondary)]">
+            <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+              Total Punches
+            </div>
+            <div className="text-lg font-semibold text-[var(--text-primary)] tabular-nums mt-0.5">
+              {summary.totalPunches ?? 0}
+            </div>
           </div>
-          <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
-            <div className="text-[11px] uppercase text-[#9CA0A8] font-bold">This Month</div>
-            <div className="text-lg font-bold text-emerald-400 mt-0.5">{summary.thisMonthPunches}</div>
+          <div className="px-4 py-3">
+            <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+              This Month
+            </div>
+            <div className="text-lg font-semibold text-[var(--success)] tabular-nums mt-0.5">
+              {summary.thisMonthPunches ?? 0}
+            </div>
           </div>
-          <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
-            <div className="text-[11px] uppercase text-[#9CA0A8] font-bold">Biometric PIN</div>
-            <div className="text-lg font-mono font-bold text-[#F24B3D] mt-0.5">
+          <div className="px-4 py-3 border-r lg:border-r-0 border-[var(--border-secondary)]">
+            <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+              Last Check-In
+            </div>
+            <div className="text-xs font-semibold text-[var(--text-primary)] tabular-nums mt-1.5">
+              {summary.lastCheckIn ? fmtDateTime(summary.lastCheckIn) : 'No punches yet'}
+            </div>
+          </div>
+          <div className="px-4 py-3">
+            <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+              Biometric PIN
+            </div>
+            <div className="text-lg font-semibold font-mono text-[var(--text-primary)] mt-0.5">
               {employee.biometricUserId || '—'}
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* DETAILS GRID */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Personal Info */}
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
-          <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#F5F5F7] border-b border-[#1E1E24] pb-2.5">
-            Personal Details
-          </h3>
-          <div className="space-y-3 text-xs">
-            <div className="flex items-center gap-2.5 text-[#D4D4D4]">
-              <Phone className="w-4 h-4 text-[#F24B3D] shrink-0" />
-              <span>{employee.phone || 'Not provided'}</span>
-            </div>
-            <div className="flex items-center gap-2.5 text-[#D4D4D4]">
-              <Mail className="w-4 h-4 text-[#F24B3D] shrink-0" />
-              <span className="truncate">{employee.email || '—'}</span>
-            </div>
-            <div className="flex items-start gap-2.5 text-[#D4D4D4]">
-              <MapPin className="w-4 h-4 text-[#F24B3D] shrink-0 mt-0.5" />
-              <span>{employee.address || '—'}</span>
-            </div>
-            <div className="pt-2 border-t border-[#1E1E24] grid grid-cols-2 gap-3">
-              <div>
-                <span className="text-[11px] uppercase text-[#9CA0A8] block">Gender</span>
-                <span className="text-[#F5F5F7] font-semibold">{employee.gender || '—'}</span>
-              </div>
-              <div>
-                <span className="text-[11px] uppercase text-[#9CA0A8] block">Date of Birth</span>
-                <span className="text-[#F5F5F7] font-semibold">{formatDate(employee.dateOfBirth)}</span>
-              </div>
-            </div>
+      {/* Balanced 3-Column Details Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        {/* Personal Details */}
+        <section className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-[var(--border-secondary)] flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+              Personal Details
+            </h2>
+            <button
+              type="button"
+              onClick={() => setEditOpen(true)}
+              className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+            >
+              Edit
+            </button>
           </div>
-        </div>
+          <dl className="p-4 grid grid-cols-2 gap-x-4 gap-y-3">
+            <DetailRow label="Phone" value={employee.phone || 'Not provided'} mono icon={Phone} full />
+            <DetailRow label="Email" value={employee.email || '—'} icon={Mail} full />
+            <DetailRow label="Address" value={employee.address || '—'} icon={MapPin} full />
+            <DetailRow label="Gender" value={humanizeEnum(employee.gender, '—')} />
+            <DetailRow label="Date of birth" value={fmtDate(employee.dateOfBirth)} />
+            {employee.emergencyContact && (
+              <DetailRow label="Emergency contact" value={employee.emergencyContact} full />
+            )}
+          </dl>
+        </section>
 
-        {/* Employment Info */}
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
-          <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#F5F5F7] border-b border-[#1E1E24] pb-2.5 flex items-center gap-2">
-            <Briefcase className="w-4 h-4 text-[#F24B3D]" />
-            <span>Employment Information</span>
-          </h3>
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div>
-              <span className="text-[11px] uppercase text-[#9CA0A8] block">Branch</span>
-              <span className="text-[#F5F5F7] font-semibold flex items-center gap-1 mt-0.5">
-                <Building2 className="w-3.5 h-3.5 text-[#F24B3D]" />
-                {employee.branchId?.city || employee.branchId?.name || '—'}
-              </span>
-            </div>
-            <div>
-              <span className="text-[11px] uppercase text-[#9CA0A8] block">Department</span>
-              <span className="text-[#F5F5F7] font-semibold mt-0.5 block">{employee.department}</span>
-            </div>
-            <div>
-              <span className="text-[11px] uppercase text-[#9CA0A8] block">Designation</span>
-              <span className="text-[#F5F5F7] font-semibold mt-0.5 block">{employee.designation}</span>
-            </div>
-            <div>
-              <span className="text-[11px] uppercase text-[#9CA0A8] block">Type</span>
-              <span className="text-[#F5F5F7] font-semibold mt-0.5 block">
-                {(employee.employmentType || 'FULL_TIME').replace(/_/g, ' ')}
-              </span>
-            </div>
-            <div>
-              <span className="text-[11px] uppercase text-[#9CA0A8] block">Joining Date</span>
-              <span className="text-[#F5F5F7] font-semibold mt-0.5 block">{formatDate(employee.joiningDate)}</span>
-            </div>
-            <div>
-              <span className="text-[11px] uppercase text-[#9CA0A8] block">Exit Date</span>
-              <span className="text-[#F5F5F7] font-semibold mt-0.5 block">{formatDate(employee.exitDate)}</span>
-            </div>
+        {/* Employment Information */}
+        <section className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-[var(--border-secondary)] flex items-center gap-1.5">
+            <Briefcase className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+              Employment Information
+            </h2>
           </div>
-        </div>
+          <dl className="p-4 grid grid-cols-2 gap-x-4 gap-y-3">
+            <DetailRow label="Branch" value={branchLabel} icon={Building2} />
+            <DetailRow label="Department" value={employee.department || '—'} />
+            <DetailRow label="Designation" value={employee.designation || '—'} />
+            <DetailRow label="Employment type" value={empTypeLabel} />
+            <DetailRow label="Joining date" value={fmtDate(employee.joiningDate)} />
+            <DetailRow label="Exit date" value={fmtDate(employee.exitDate)} />
+            {employee.reportingManager && (
+              <DetailRow label="Reporting manager" value={employee.reportingManager} full />
+            )}
+          </dl>
+        </section>
 
-        {/* Biometric Info */}
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
-          <div className="border-b border-[#1E1E24] pb-2.5 flex items-center justify-between gap-2">
-            <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2">
-              <Fingerprint className="w-4 h-4 text-[#F24B3D]" />
-              <span>Biometric Terminal Mapping</span>
-            </h3>
+        {/* Biometric Terminal Overview */}
+        <section className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-[var(--border-secondary)] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Fingerprint className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                Biometric Overview
+              </h2>
+            </div>
             <button
               type="button"
               disabled={verifyingBio}
-              onClick={async () => {
-                setVerifyingBio(true);
-                setFeedback(null);
-                try {
-                  const res = await biometricService.verifyEnrollmentStatus({
-                    subjectType: 'EMPLOYEE',
-                    subjectId: employee._id,
-                  });
-                  setFeedback({
-                    type: 'success',
-                    message: res.message || 'Enrollment status verified.',
-                  });
-                  await loadProfile();
-                } catch (err) {
-                  setFeedback({
-                    type: 'error',
-                    message: err.message || 'Failed to verify enrollment status.',
-                  });
-                } finally {
-                  setVerifyingBio(false);
-                }
-              }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[11px] font-medium text-[#F5F5F7] cursor-pointer disabled:opacity-50"
+              onClick={handleVerifyEnrollment}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[11px] font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
             >
               <RotateCcw className={`w-3 h-3 ${verifyingBio ? 'animate-spin' : ''}`} />
-              <span>{verifyingBio ? 'Verifying...' : 'Verify Enrollment Status'}</span>
+              <span>{verifyingBio ? 'Checking...' : 'Verify'}</span>
             </button>
           </div>
-          <div className="space-y-3 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[#9CA0A8]">Enrollment Status</span>
-              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${bioBadge.cls}`}>
-                {bioBadge.label}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#9CA0A8]">Biometric User ID</span>
-              <span className="font-mono font-bold text-[#F5F5F7]">{employee.biometricUserId || 'Not Linked'}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#9CA0A8]">Assigned Device</span>
-              <span className="font-semibold text-[#F5F5F7] text-right">
-                {employee.assignedDeviceId
-                  ? `${employee.assignedDeviceId.deviceName} (${employee.assignedDeviceId.model || 'Biometric Terminal'})`
-                  : '—'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#9CA0A8]">Last Check-In</span>
-              <span className="font-mono text-[#D4D4D4]">{formatDateTime(summary.lastCheckIn)}</span>
-            </div>
+          <dl className="p-4 grid grid-cols-2 gap-x-4 gap-y-3">
+            <DetailRow
+              label="Enrollment status"
+              value={<StatusPill status={bioInfo.status} label={bioInfo.label} />}
+              full
+            />
+            <DetailRow label="Biometric PIN" value={employee.biometricUserId || 'Not assigned'} mono />
+            <DetailRow
+              label="Assigned device"
+              value={
+                employee.assignedDeviceId
+                  ? employee.assignedDeviceId.deviceName
+                  : '—'
+              }
+            />
+            <DetailRow
+              label="Last check-in"
+              value={summary.lastCheckIn ? fmtDateTime(summary.lastCheckIn) : '—'}
+              full
+            />
             {employee.biometricError && (
-              <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-[11px] text-red-300">
+              <div className="col-span-2 p-2.5 rounded-lg bg-red-500/10 border border-red-500/25 text-[11px] text-[var(--danger)]">
                 {employee.biometricError}
               </div>
             )}
-          </div>
-        </div>
+          </dl>
+        </section>
       </div>
 
       {/* ADMIN-CONTROLLED BIOMETRIC ENROLLMENT */}
@@ -423,58 +580,71 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
         onUpdated={loadProfile}
       />
 
-      {/* RECENT ATTENDANCE HISTORY */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden">
-        <div className="px-5 py-4 bg-[#141414] border-b border-[#2A2A2A] flex items-center justify-between">
+      {/* Attendance & Check-In History */}
+      <section className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-[var(--border-secondary)] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <CalendarCheck className="w-4 h-4 text-[#F24B3D]" />
-            <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#F5F5F7]">
+            <CalendarCheck className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
               Attendance &amp; Check-In History
-            </h3>
+            </h2>
+            <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+              ({filteredAttendance.length})
+            </span>
           </div>
-          <span className="text-[11px] text-[#9CA0A8]">Showing latest {attendance.length} records</span>
+          <select
+            value={attFilter}
+            onChange={(e) => setAttFilter(e.target.value)}
+            aria-label="Filter attendance events"
+            className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2.5 py-1 text-xs text-[var(--text-primary)]"
+          >
+            <option value="ALL">All events</option>
+            <option value="CHECK_IN">Check-in</option>
+            <option value="CHECK_OUT">Check-out</option>
+            <option value="SUCCESS">Success</option>
+          </select>
         </div>
 
-        {attendance.length === 0 ? (
-          <div className="p-8 text-center text-xs text-[#9CA0A8]">
-            No biometric or manual attendance punches recorded for this employee yet.
+        {filteredAttendance.length === 0 ? (
+          <div className="p-8 text-center text-xs text-[var(--text-muted)]">
+            No biometric or manual attendance punches match the current view.
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[700px]">
+            <table className="w-full text-left border-collapse min-w-[680px]">
               <thead>
-                <tr className="bg-[#141414] border-b border-[#1E1E24] text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8]">
-                  <th className="py-3 px-4">Timestamp (IST)</th>
-                  <th className="py-3 px-4">Event Type</th>
-                  <th className="py-3 px-4">Verification</th>
-                  <th className="py-3 px-4">Biometric ID</th>
-                  <th className="py-3 px-4">Device</th>
-                  <th className="py-3 px-4">Status</th>
+                <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-primary)] text-[11px] uppercase tracking-wide text-[var(--text-muted)]">
+                  <th className="py-2 px-3 font-medium">Timestamp (IST)</th>
+                  <th className="py-2 px-3 font-medium">Event</th>
+                  <th className="py-2 px-3 font-medium">Verification</th>
+                  <th className="py-2 px-3 font-medium">Biometric ID</th>
+                  <th className="py-2 px-3 font-medium">Device</th>
+                  <th className="py-2 px-3 font-medium">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1E1E24] text-xs">
-                {attendance.map((rec) => (
-                  <tr key={rec._id} className="hover:bg-[#1E1E1E]">
-                    <td className="py-3 px-4 font-mono text-[#F5F5F7] flex items-center gap-2">
-                      <Clock className="w-3.5 h-3.5 text-[#F24B3D]" />
-                      {formatDateTime(rec.checkInTime)}
-                    </td>
-                    <td className="py-3 px-4 font-semibold text-[#D4D4D4]">{rec.eventType || 'CHECK_IN'}</td>
-                    <td className="py-3 px-4 text-[#9CA0A8]">{rec.verificationMethod || rec.method}</td>
-                    <td className="py-3 px-4 font-mono text-[#D4D4D4]">{rec.biometricUserId || '—'}</td>
-                    <td className="py-3 px-4 text-[#9CA0A8]">
-                      {rec.deviceId ? `${rec.deviceId.deviceName} (${rec.deviceId.model || 'Biometric Terminal'})` : '—'}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase border ${
-                          rec.attendanceStatus === 'SUCCESS'
-                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                            : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                        }`}
-                      >
-                        {rec.attendanceStatus}
+              <tbody className="divide-y divide-[var(--border-secondary)] text-xs">
+                {filteredAttendance.map((rec) => (
+                  <tr key={rec._id} className="hover:bg-[var(--bg-elevated)]/40 transition-colors">
+                    <td className="py-2 px-3 font-medium text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock className="w-3 h-3 text-[var(--text-muted)] shrink-0" />
+                        {fmtDateTime(rec.checkInTime)}
                       </span>
+                    </td>
+                    <td className="py-2 px-3 text-[var(--text-secondary)]">
+                      {humanizeEnum(rec.eventType || 'CHECK_IN')}
+                    </td>
+                    <td className="py-2 px-3 text-[var(--text-secondary)]">
+                      {humanizeEnum(rec.verificationMethod || rec.method, '—')}
+                    </td>
+                    <td className="py-2 px-3 font-mono text-[var(--text-secondary)]">
+                      {rec.biometricUserId || '—'}
+                    </td>
+                    <td className="py-2 px-3 text-[var(--text-secondary)]">
+                      {rec.deviceId ? rec.deviceId.deviceName : '—'}
+                    </td>
+                    <td className="py-2 px-3">
+                      <StatusPill status={rec.attendanceStatus || 'SUCCESS'} />
                     </td>
                   </tr>
                 ))}
@@ -482,77 +652,109 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
             </table>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* BIOMETRIC ACTIVITY LOGS */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F5F5F7]">
-            <Fingerprint className="w-4 h-4 text-[#F24B3D]" />
-            <span>Biometric Enrollment &amp; Sync Logs</span>
+      {/* Side-by-side Activity Timelines */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        {/* Biometric Enrollment & Sync Logs */}
+        <section className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-[var(--border-secondary)] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Fingerprint className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                Biometric Enrollment &amp; Sync Logs
+              </h2>
+            </div>
+            <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+              {biometricLogs.length} events
+            </span>
           </div>
-          <span className="text-[11px] text-[#9CA0A8]">{biometricLogs.length} events</span>
-        </div>
-        {biometricLogs.length === 0 ? (
-          <div className="py-4 text-xs text-[#9CA0A8]">No biometric enrollment or sync events recorded yet.</div>
-        ) : (
-          <div className="space-y-2 max-h-56 overflow-y-auto">
-            {biometricLogs.map((log, idx) => (
-              <div key={idx} className="p-2.5 rounded-xl bg-[#111114] border border-[#1E1E24] flex items-start justify-between gap-3 text-[11px]">
-                <div className="space-y-0.5 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono font-bold text-[#F5F5F7]">{log.action}</span>
-                    {log.toStatus && (
-                      <span className="px-1.5 py-0.5 rounded bg-[#1E1E24] text-[#D4D4D4] font-mono text-[11px]">
-                        {log.fromStatus ? `${log.fromStatus} → ` : ''}
-                        {log.toStatus}
-                      </span>
-                    )}
-                    <span className="text-[#9CA0A8]">by {log.actorName || 'System'}</span>
+          {biometricLogs.length === 0 ? (
+            <div className="p-6 text-center text-xs text-[var(--text-muted)]">
+              No biometric enrollment or sync events recorded yet.
+            </div>
+          ) : (
+            <ol className="divide-y divide-[var(--border-secondary)] max-h-72 overflow-y-auto">
+              {biometricLogs.map((log, idx) => (
+                <li key={idx} className="px-4 py-2.5 flex items-start justify-between gap-3 text-xs">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="font-medium text-[var(--text-primary)]">
+                      {humanizeEventTitle(log.action, log.action)}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+                      <span className="font-mono">{log.action}</span>
+                      {log.toStatus && (
+                        <span className="px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] font-mono text-[10px] text-[var(--text-secondary)]">
+                          {log.fromStatus ? `${log.fromStatus} → ` : ''}
+                          {log.toStatus}
+                        </span>
+                      )}
+                      <span>by {log.actorName || 'System'}</span>
+                    </div>
+                    {log.note && <p className="text-[11px] text-[var(--text-secondary)]">{log.note}</p>}
                   </div>
-                  {log.note && <p className="text-[#9CA0A8]">{log.note}</p>}
-                </div>
-                <span className="font-mono text-[#9CA0A8] shrink-0">{formatDateTime(log.timestamp)}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+                  <time className="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
+                    {fmtDateTime(log.timestamp)}
+                  </time>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
 
-      {/* AUDIT / STATUS HISTORY */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F5F5F7]">
-          <ShieldCheck className="w-4 h-4 text-[#F24B3D]" />
-          <span>Account &amp; Audit History</span>
-        </div>
-        {employee.deactivatedAt && (
-          <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24] text-xs text-[#9CA0A8]">
-            Last deactivated on <strong>{formatDateTime(employee.deactivatedAt)}</strong>
-            {employee.deactivatedBy?.name ? ` by ${employee.deactivatedBy.name}` : ''}
-            {employee.deactivationReason ? ` — Reason: ${employee.deactivationReason}` : ''}
+        {/* Account & Audit History */}
+        <section className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-[var(--border-secondary)] flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+              Account &amp; Audit History
+            </h2>
           </div>
-        )}
-        {employee.reactivatedAt && (
-          <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24] text-xs text-[#9CA0A8]">
-            Last reactivated on <strong>{formatDateTime(employee.reactivatedAt)}</strong>
-            {employee.reactivatedBy?.name ? ` by ${employee.reactivatedBy.name}` : ''}
-          </div>
-        )}
-        <div className="space-y-2 max-h-48 overflow-y-auto">
-          {(employee.statusHistory || [])
-            .slice()
-            .reverse()
-            .map((h, idx) => (
-              <div key={idx} className="flex items-center justify-between text-[11px] py-1.5 border-b border-[#222222] last:border-0">
-                <div className="text-[#D4D4D4]">
-                  <span className="font-bold text-[#F5F5F7]">{h.action}</span>
-                  {h.reason ? ` — ${h.reason}` : ''}
-                  {h.actorUserId?.name ? ` (by ${h.actorUserId.name})` : ''}
+          {(employee.deactivatedAt || employee.reactivatedAt) && (
+            <div className="px-4 py-2.5 border-b border-[var(--border-secondary)] bg-[var(--bg-elevated)]/40 space-y-1 text-[11px] text-[var(--text-secondary)]">
+              {employee.deactivatedAt && (
+                <div>
+                  Last deactivated on <strong className="tabular-nums">{fmtDateTime(employee.deactivatedAt)}</strong>
+                  {employee.deactivatedBy?.name ? ` by ${employee.deactivatedBy.name}` : ''}
+                  {employee.deactivationReason ? ` — ${employee.deactivationReason}` : ''}
                 </div>
-                <span className="font-mono text-[#9CA0A8] shrink-0 ml-3">{formatDateTime(h.timestamp)}</span>
-              </div>
-            ))}
-        </div>
+              )}
+              {employee.reactivatedAt && (
+                <div>
+                  Last reactivated on <strong className="tabular-nums">{fmtDateTime(employee.reactivatedAt)}</strong>
+                  {employee.reactivatedBy?.name ? ` by ${employee.reactivatedBy.name}` : ''}
+                </div>
+              )}
+            </div>
+          )}
+          {!(employee.statusHistory?.length) ? (
+            <div className="p-6 text-center text-xs text-[var(--text-muted)]">
+              No account status changes recorded yet.
+            </div>
+          ) : (
+            <ol className="divide-y divide-[var(--border-secondary)] max-h-72 overflow-y-auto">
+              {employee.statusHistory
+                .slice()
+                .reverse()
+                .map((h, idx) => (
+                  <li key={idx} className="px-4 py-2.5 flex items-start justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <span className="font-medium text-[var(--text-primary)]">
+                        {humanizeEventTitle(h.action, h.action)}
+                      </span>
+                      {h.reason && <span className="text-[var(--text-secondary)]"> · {h.reason}</span>}
+                      {h.actorUserId?.name && (
+                        <span className="text-[var(--text-muted)]"> · by {h.actorUserId.name}</span>
+                      )}
+                    </div>
+                    <time className="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
+                      {fmtDateTime(h.timestamp)}
+                    </time>
+                  </li>
+                ))}
+            </ol>
+          )}
+        </section>
       </div>
 
       <EmployeeFormModal
@@ -563,7 +765,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
         devices={devices}
         onClose={() => setEditOpen(false)}
         onSuccess={(_emp, msg) => {
-          setFeedback(msg || 'Employee updated successfully.');
+          notify('success', msg || 'Employee updated successfully.');
           loadProfile();
         }}
       />
@@ -578,7 +780,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
             goBack();
             return;
           }
-          setFeedback(msg || 'Employee status updated.');
+          notify('success', msg || 'Employee status updated.');
           loadProfile();
         }}
       />
