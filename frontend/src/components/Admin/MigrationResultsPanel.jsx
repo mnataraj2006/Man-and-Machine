@@ -357,9 +357,9 @@ export default function MigrationResultsPanel({
                 <div className="text-emerald-700">Imported / Reconciled</div>
                 <div className="text-base font-semibold text-emerald-800 mt-0.5">{succeededCount}</div>
               </div>
-              <div className="p-2.5 rounded-md bg-amber-50/50 border border-amber-200/80">
-                <div className="text-amber-700">Skipped / Excluded</div>
-                <div className="text-base font-semibold text-amber-800 mt-0.5">
+              <div className="p-2.5 rounded-md bg-[var(--banner-warning-bg)] border border-[var(--banner-warning-border)]">
+                <div className="text-[var(--banner-warning-text)]">Skipped / Excluded</div>
+                <div className="text-base font-semibold tabular-nums text-[var(--banner-warning-text)] mt-0.5">
                   {skippedCount + Number(session?.previewSummary?.excludedCount || 0)}
                 </div>
               </div>
@@ -368,14 +368,14 @@ export default function MigrationResultsPanel({
                 onClick={() => setFailedModalOpen(true)}
                 className={`p-2.5 rounded-md border text-left transition-colors cursor-pointer ${
                   failedCount > 0
-                    ? 'bg-red-50 border-red-200 hover:bg-red-100/70'
-                    : 'bg-slate-50 border-[var(--border-primary)]/80 hover:bg-slate-100'
+                    ? 'bg-red-500/10 border-red-500/30 hover:bg-red-500/15'
+                    : 'bg-[var(--bg-elevated)] border-[var(--border-primary)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
-                <div className={failedCount > 0 ? 'text-red-700 font-medium underline' : 'text-[var(--text-muted)]'}>
+                <div className={failedCount > 0 ? 'text-[var(--danger)] font-medium underline' : 'text-[var(--text-muted)]'}>
                   Failed records {failedCount > 0 ? '→' : ''}
                 </div>
-                <div className={`text-base font-semibold mt-0.5 ${failedCount > 0 ? 'text-red-700' : 'text-[var(--text-primary)]'}`}>
+                <div className={`text-base font-semibold tabular-nums mt-0.5 ${failedCount > 0 ? 'text-[var(--danger)]' : 'text-[var(--text-primary)]'}`}>
                   {failedCount}
                 </div>
               </button>
@@ -436,8 +436,11 @@ export default function MigrationResultsPanel({
         {/* 2. Biometric Synchronization Summary */}
         <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 flex flex-col justify-between space-y-4">
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[var(--text-primary)]">Biometric Synchronization</h3>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">Stage B &amp; C</div>
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">Biometric Provisioning &amp; Device Sync</h3>
+              </div>
               <span
                 className={`px-2 py-0.5 rounded text-[11px] font-medium border ${toneClasses(
                   syncBadge.tone
@@ -446,6 +449,9 @@ export default function MigrationResultsPanel({
                 {syncBadge.label}
               </span>
             </div>
+            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+              Database migration completes independently. Command acknowledgment on a terminal does not mean fingerprint or face enrollment is finished.
+            </p>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
               <div className="p-2.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
@@ -483,16 +489,16 @@ export default function MigrationResultsPanel({
               <div
                 className={`p-2.5 rounded-md border ${
                   (syncSummary.failed || 0) > 0
-                    ? 'bg-red-50 border-red-200'
-                    : 'bg-slate-50 border-[var(--border-primary)]/80'
+                    ? 'bg-red-500/10 border-red-500/30'
+                    : 'bg-[var(--bg-elevated)] border-[var(--border-primary)]'
                 }`}
               >
-                <div className={(syncSummary.failed || 0) > 0 ? 'text-red-700' : 'text-[var(--text-muted)]'}>
+                <div className={(syncSummary.failed || 0) > 0 ? 'text-[var(--danger)]' : 'text-[var(--text-muted)]'}>
                   Failed syncs
                 </div>
                 <div
-                  className={`text-base font-semibold mt-0.5 ${
-                    (syncSummary.failed || 0) > 0 ? 'text-red-700' : 'text-[var(--text-primary)]'
+                  className={`text-base font-semibold tabular-nums mt-0.5 ${
+                    (syncSummary.failed || 0) > 0 ? 'text-[var(--danger)]' : 'text-[var(--text-primary)]'
                   }`}
                 >
                   {syncSummary.failed || 0}

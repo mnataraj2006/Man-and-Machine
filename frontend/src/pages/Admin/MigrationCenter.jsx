@@ -35,6 +35,7 @@ import MigrationFileDropzone from '../../components/Admin/Migration/MigrationFil
 import UnifiedMigrationHistory, { getReconciledCounts } from '../../components/Admin/Migration/UnifiedMigrationHistory.jsx';
 import MigrationLandingView from '../../components/Admin/Migration/MigrationLandingView.jsx';
 import ConflictResolutionDrawer from '../../components/Admin/Migration/ConflictResolutionDrawer.jsx';
+import MigrationSummaryStrip from '../../components/Admin/Migration/MigrationSummaryStrip.jsx';
 import DeviceConnectivityBadge, { resolveDeviceConnectivity } from '../../components/Admin/DeviceConnectivityBadge.jsx';
 import { formatMigrationStatus, toneClasses } from '../../utils/migrationStatus.js';
 
@@ -1514,79 +1515,28 @@ export default function MigrationCenter() {
           {step === 2 && activeSession && (
             <div className="space-y-5">
               {/* Summary Metrics */}
-              <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <div className="px-3.5 py-2.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs text-[var(--text-secondary)] flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[var(--success)] shrink-0" />
                 <span>
-                  <strong>Original member IDs and biometric PINs will be preserved during migration.</strong>{' '}
-                  New members registered directly in GymOS after migration will continue sequentially above the highest imported ID.
+                  <strong className="text-[var(--text-primary)]">Original member IDs and biometric PINs are preserved during migration.</strong>{' '}
+                  New members registered in GymOS afterward continue sequentially above the highest imported ID.
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-                {[
-                  { label: 'Total Records', value: counts.total, key: 'ALL', tone: 'text-[var(--text-primary)]' },
-                  { label: 'Ready to Import', value: counts.readyToImport ?? counts.newMems, key: 'READY_TO_IMPORT', tone: 'text-emerald-400' },
-                  { label: 'Needs Review', value: counts.needsReview, key: 'NEEDS_REVIEW', tone: counts.needsReview > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-primary)]' },
-                  { label: 'Resolved', value: counts.resolved ?? 0, key: 'RESOLVED', tone: 'text-sky-400' },
-                  { label: 'Skipped', value: counts.skipped ?? 0, key: 'SKIPPED', tone: 'text-[var(--text-muted)]' },
-                ].map((stat) => (
-                  <button
-                    key={stat.label}
-                    type="button"
-                    onClick={() => {
-                      setClassificationFilter(stat.key);
-                      setStagingPage(1);
-                    }}
-                    className={`text-left bg-[var(--bg-card)] border rounded-lg px-3.5 py-2.5 cursor-pointer transition-colors ${
-                      classificationFilter === stat.key ? 'border-[var(--accent-primary)]' : 'border-[var(--border-primary)] hover:border-[var(--border-primary)]'
-                    }`}
-                  >
-                    <span className="text-[10px] font-mono uppercase text-[var(--text-muted)] block">{stat.label}</span>
-                    <span className={`font-mono text-lg font-bold mt-0.5 block ${stat.tone}`}>{stat.value}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-muted)]">
-                <span>
-                  <strong className="text-[var(--text-primary)]">{counts.total}</strong> total:{' '}
-                  <strong className="text-emerald-400">{counts.newMems}</strong> new ·{' '}
-                  <strong className="text-sky-400">{counts.existing}</strong> existing ·{' '}
-                  {counts.sharedContact > 0 && <><strong className="text-[var(--warning)]">{counts.sharedContact}</strong> shared phone · </>}
-                  {counts.archived > 0 && <><strong className="text-orange-300">{counts.archived}</strong> deleted · </>}
-                  <strong className="text-amber-400">{counts.duplicates}</strong> duplicate ·{' '}
-                  <strong className="text-rose-400">{counts.invalid}</strong> invalid ·{' '}
-                  <strong className="text-[var(--warning)]">{counts.needsReview}</strong> review ·{' '}
-                  <strong className="text-[var(--text-primary)]">{extractedPlans.length}</strong> plan(s)
-                </span>
-                <div className="flex items-center gap-2">
-                  {counts.needsReview > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleOpenNextConflict}
-                      className="px-2.5 py-1 rounded bg-[#F03B2E] hover:bg-[#D93226] text-white text-[11px] font-semibold cursor-pointer"
-                    >
-                      Review Next Conflict ({counts.needsReview})
-                    </button>
-                  )}
-                  {selectedStagingIds.length > 0 && (
-                    <button
-                      type="button"
-                      disabled={bulkActionBusy}
-                      onClick={handleBulkSkipSelected}
-                      className="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-amber-200 text-[11px] font-medium cursor-pointer disabled:opacity-50"
-                    >
-                      Skip Selected ({selectedStagingIds.length})
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleExportIssuesCsv}
-                  className="px-2.5 py-1 rounded bg-[var(--bg-elevated)] hover:bg-[#2A2A32] border border-[var(--border-primary)] text-[11px] font-medium text-[var(--text-primary)] cursor-pointer"
-                >
-                  Export Issues CSV
-                </button>
-                </div>
-              </div>
+              <MigrationSummaryStrip
+                counts={counts}
+                extractedPlansCount={extractedPlans.length}
+                classificationFilter={classificationFilter}
+                onFilterChange={(key) => {
+                  setClassificationFilter(key);
+                  setStagingPage(1);
+                }}
+                onOpenNextConflict={handleOpenNextConflict}
+                selectedCount={selectedStagingIds.length}
+                bulkActionBusy={bulkActionBusy}
+                onBulkSkipSelected={handleBulkSkipSelected}
+                onExportIssuesCsv={handleExportIssuesCsv}
+              />
 
               {/* Membership Plan Reconciliation (Inline) */}
               {extractedPlans.length > 0 && (

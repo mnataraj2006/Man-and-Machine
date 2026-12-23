@@ -269,6 +269,15 @@ export default function ConflictResolutionDrawer({
     }
   };
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const rec = detail?.record;
@@ -350,16 +359,21 @@ export default function ConflictResolutionDrawer({
           ) : detail && (
             <>
               {/* Explanation Banner */}
-              <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 flex items-start gap-2.5">
+              <div className="p-3.5 rounded-lg border border-[var(--banner-warning-border)] bg-[var(--banner-warning-bg)] flex items-start gap-2.5">
                 <AlertTriangle className="w-4 h-4 text-[var(--warning)] shrink-0 mt-0.5" />
                 <div className="text-xs space-y-1">
-                  <div className="font-semibold text-amber-200">Why this record needs review</div>
+                  <div className="font-semibold text-[var(--banner-warning-text)]">Why this record needs review</div>
                   {evidenceText.length > 0 ? (
                     evidenceText.map((line, idx) => (
-                      <div key={idx} className="text-amber-100/90 leading-relaxed">{line}</div>
+                      <div key={idx} className="text-[var(--banner-warning-text)] leading-relaxed">{line}</div>
                     ))
                   ) : (
-                    <div className="text-amber-100/90">Review the details below and select an appropriate resolution action.</div>
+                    <div className="text-[var(--banner-warning-text)]">Review the details below and select an appropriate resolution action.</div>
+                  )}
+                  {rec?.matchStatus === 'SHARED_CONTACT_MATCH' && (
+                    <div className="pt-1 text-[11px] text-[var(--text-secondary)]">
+                      <strong>Shared phone ≠ duplicate person.</strong> Two family members may share a phone number. Only merge if they are the same individual.
+                    </div>
                   )}
                 </div>
               </div>
