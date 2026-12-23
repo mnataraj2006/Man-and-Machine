@@ -1,27 +1,19 @@
-process.env.NODE_ENV = 'test';
-process.env.MFA_ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-process.env.JWT_SECRET = 'phase3_test_secret_minimum_32_chars_long';
-process.env.DISABLE_MONGO_TRANSACTIONS = '1';
-
 const assert = require('assert');
-const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
-
-const User = require('../models/User');
-const Tenant = require('../models/Tenant');
-const SaasPlan = require('../models/SaasPlan');
-const SaasPayment = require('../models/SaasPayment');
-const SaasInvoice = require('../models/SaasInvoice');
-const SaasSubscription = require('../models/SaasSubscription');
-const OutboxEvent = require('../models/OutboxEvent');
-const PlatformAuditLog = require('../models/PlatformAuditLog');
-const providers = require('../services/infrastructureProvidersService');
-const ops = require('../services/platformPhase3OpsService');
-const { closeQueueConnections } = require('../jobs/queueRedis');
+const { createTestEnvironment } = require('./testEnvironment');
 
 async function run() {
-  const mongod = await MongoMemoryServer.create();
-  await mongoose.connect(mongod.getUri());
+  const env = await createTestEnvironment({ name: 'platform_phase3' });
+
+  const User = require('../models/User');
+  const Tenant = require('../models/Tenant');
+  const SaasPlan = require('../models/SaasPlan');
+  const SaasPayment = require('../models/SaasPayment');
+  const SaasInvoice = require('../models/SaasInvoice');
+  const SaasSubscription = require('../models/SaasSubscription');
+  const OutboxEvent = require('../models/OutboxEvent');
+  const PlatformAuditLog = require('../models/PlatformAuditLog');
+  const providers = require('../services/infrastructureProvidersService');
+  const ops = require('../services/platformPhase3OpsService');
 
   try {
     const owner = await User.create({
@@ -182,9 +174,7 @@ async function run() {
     console.log('\nPASS: platformPhase3.test.js');
   } finally {
     providers.resetProviderAdaptersForTests();
-    await closeQueueConnections();
-    await mongoose.disconnect();
-    await mongod.stop();
+    await env.cleanup();
   }
 }
 

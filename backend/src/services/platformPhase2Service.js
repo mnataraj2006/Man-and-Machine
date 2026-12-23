@@ -872,7 +872,7 @@ async function retryTenantExportJob({ exportId, actorUser, req = null }) {
   existing.progressPercent = 0;
   await existing.save();
   const { enqueueTenantExportBackground } = require('./platformPhase3OpsService');
-  const enq = await enqueueTenantExportBackground(exportId);
+  const enq = await enqueueTenantExportBackground(exportId, { forceNewJobId: true });
   const job = enq.queued ? await TenantExportJob.findOne({ exportId }) : existing;
   await recordDurablePlatformAudit({
     actorUserId: actorUser._id,

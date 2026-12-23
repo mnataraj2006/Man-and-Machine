@@ -181,8 +181,30 @@ async function downloadEncryptedArchive({ key }) {
   return Buffer.from(arr);
 }
 
+async function deleteEncryptedArchive({ key }) {
+  const cfg = getS3BackupConfig();
+  if (!cfg.configured) {
+    return { deleted: false, reason: 'STORAGE_NOT_CONFIGURED' };
+  }
+  const url = buildTargetUrl(cfg, key);
+  const headers = signS3Request({
+    method: 'DELETE',
+    url,
+    region: cfg.region,
+    accessKeyId: cfg.accessKeyId,
+    secretAccessKey: cfg.secretAccessKey,
+    payloadHash: sha256Hex(''),
+  });
+  const res = await fetch(url.toString(), { method: 'DELETE', headers });
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`S3 object delete failed (${res.status}).`);
+  }
+  return { deleted: true, status: res.status };
+}
+
 module.exports = {
   getS3BackupConfig,
   uploadEncryptedArchive,
   downloadEncryptedArchive,
+  deleteEncryptedArchive,
 };

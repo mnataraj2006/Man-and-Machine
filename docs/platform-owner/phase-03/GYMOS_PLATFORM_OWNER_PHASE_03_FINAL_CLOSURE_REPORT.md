@@ -18,10 +18,15 @@
 3. **Invoice Maintenance Preview Safety (`platformPhase3OpsService.js`):**
    - Operator-bound preview consumption (`createdBy: actorUser._id`).
    - Recomputes live `SaasInvoice` mismatch hash before acknowledging — returns `409` if underlying invoice data changed since preview generation.
-4. **Test Teardown Cleanup (`platformPhase2E2E.test.js`, `platformPhase3.test.js`):**
-   - Replaced nonexistent `closeQueueRedis()` with real `closeQueueConnections()` from `backend/src/jobs/queueRedis.js`.
-   - Updated `platformPhase2E2E.test.js` to assert HTTP create leaves `PENDING`/`QUEUED` and then runs `processTenantExportJob()` to verify atomic worker execution.
-   - **Note:** Both tests print `PASS` across every section; however, they still retain open `TCPSocketWrap` / `Timeout` handles from `MongoMemoryServer` / Mongoose teardown rather than reusing `createTestEnvironment()` (`env.cleanup()`). Migrating both suites onto `createTestEnvironment()` is noted as the follow-up cleanup.
+4. **Export Recovery & Remote Object Cleanup (`s3BackupAdapter.js`, `tenantExportPipeline.js`, `platformPhase3OpsService.js`):**
+   - Added SigV4 `deleteEncryptedArchive()` and wired it into `expireOldTenantExports()` for actual remote object cleanup.
+   - Added `recoverStaleAndPendingExports()` to recover abandoned `PROCESSING`/`UPLOADING`/`VERIFYING` jobs back to `PENDING` and re-enqueue all pending jobs.
+   - Added `{ forceNewJobId: true }` retry option on `enqueueTenantExportBackground()` so failed exports can be requeued even when their previous BullMQ job ID still exists.
+5. **Test Resource Leak RESOLVED (`platformPhase2E2E.test.js`, `platformPhase3.test.js`):**
+   - Migrated both suites onto the repository's standard `createTestEnvironment()` / `env.cleanup()` harness (no `process.exit(0)`).
+   - **Verified natural exit codes:**
+     - `node src/testing/platformPhase2E2E.test.js`: **exit code `0`** in `24s` (`PASS: platformPhase2E2E.test.js`)
+     - `node src/testing/platformPhase3.test.js`: **exit code `0`** in `19s` (`PASS: platformPhase3.test.js`)
 
 ---
 

@@ -5,15 +5,9 @@
  * PO-24 (date-filtered churn, real sandbox exclusion, dunning run & dedupe),
  * and PO-30 (real feature mutation version recording, stale-version check & rollback).
  */
-process.env.NODE_ENV = 'test';
-process.env.MFA_ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-process.env.JWT_SECRET = 'phase2_e2e_test_secret_minimum_32_chars_long';
-process.env.DISABLE_MONGO_TRANSACTIONS = '1';
-
 const assert = require('assert');
 const http = require('http');
-const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestEnvironment } = require('./testEnvironment');
 
 const Tenant = require('../models/Tenant');
 const User = require('../models/User');
@@ -88,7 +82,7 @@ function startMockS3Server() {
 }
 
 async function run() {
-  const mongod = await MongoMemoryServer.create();
+  const env = await createTestEnvironment({ name: 'platform_phase2_e2e' });
   const mockS3 = await startMockS3Server();
   process.env.S3_BACKUP_BUCKET = 'gymos-test-exports';
   process.env.S3_BACKUP_REGION = 'ap-south-1';
@@ -96,8 +90,6 @@ async function run() {
   process.env.S3_BACKUP_SECRET_ACCESS_KEY = 'test-secret-key';
   process.env.S3_BACKUP_ENDPOINT = mockS3.endpoint;
   process.env.S3_BACKUP_PREFIX = 'e2e/';
-
-  await mongoose.connect(mongod.getUri());
 
   try {
     const platformOwner = await User.create({
@@ -469,14 +461,12 @@ async function run() {
     console.log('\nPASS: platformPhase2E2E.test.js');
   } finally {
     emailProviderService.resetEmailProviderAdapter();
-    await closeQueueConnections();
-    await mongoose.disconnect();
-    await mongod.stop();
     if (typeof mockS3.server.closeAllConnections === 'function') {
       mockS3.server.closeAllConnections();
     }
     await new Promise((resolve) => mockS3.server.close(() => resolve()));
     http.globalAgent.destroy();
+    await env.cleanup();
   }
 }
 

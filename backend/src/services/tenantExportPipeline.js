@@ -504,11 +504,54 @@ async function downloadTenantExportArchive({ exportId, actorUser, req = null }) 
 }
 
 async function expireOldTenantExports(now = new Date()) {
+  const s3Cfg = s3BackupAdapter.getS3BackupConfig();
+  const expiredJobs = await TenantExportJob.find({
+    status: { $in: ['READY', 'PENDING', 'QUEUED', 'STORAGE_REQUIRED'] },
+    expiresAt: { $lt: now },
+  }).select('_id exportId remoteKey').lean();
+
+  let remoteDeletedCount = 0;
+  if (s3Cfg.configured) {
+    for (const j of expiredJobs) {
+      if (j.remoteKey) {
+        try {
+          await s3BackupAdapter.deleteEncryptedArchive({ key: j.remoteKey });
+          remoteDeletedCount += 1;
+        } catch (err) {
+          console.warn(`[PO-13] Failed to delete expired export object ${j.remoteKey}:`, err.message);
+        }
+      }
+    }
+  }
+
   const result = await TenantExportJob.updateMany(
-    { status: { $in: ['READY', 'PENDING', 'STORAGE_REQUIRED'] }, expiresAt: { $lt: now } },
-    { $set: { status: 'EXPIRED' } }
+    { _id: { $in: expiredJobs.map((j) => j._id) } },
+    { $set: { status: 'EXPIRED', remoteKey: '' } }
   );
-  return { expiredCount: result.modifiedCount || 0 };
+  return { expiredCount: result.modifiedCount || 0, remoteDeletedCount };
+}
+
+async function recoverStaleAndPendingExports({ staleAfterMs = 15 * 60 * 1000 } = {}) {
+  const cutoff = new Date(Date.now() - staleAfterMs);
+  const recovered = await TenantExportJob.updateMany(
+    { status: { $in: ['PROCESSING', 'UPLOADING', 'VERIFYING'] }, updatedAt: { $lt: cutoff } },
+    { $set: { status: 'PENDING', progressPercent: 0, failureReason: 'Recovered abandoned worker job.' } }
+  );
+  const pendingJobs = await TenantExportJob.find({ status: 'PENDING' })
+    .select('exportId')
+    .limit(50)
+    .lean();
+  const { enqueueTenantExportBackground } = require('./platformPhase3OpsService');
+  let reEnqueuedCount = 0;
+  for (const pj of pendingJobs) {
+    const res = await enqueueTenantExportBackground(pj.exportId, { forceNewJobId: true });
+    if (res.queued) reEnqueuedCount += 1;
+  }
+  return {
+    recoveredStaleCount: recovered.modifiedCount || 0,
+    pendingFound: pendingJobs.length,
+    reEnqueuedCount,
+  };
 }
 
 module.exports = {
@@ -520,4 +563,5 @@ module.exports = {
   processTenantExportJob,
   downloadTenantExportArchive,
   expireOldTenantExports,
+  recoverStaleAndPendingExports,
 };

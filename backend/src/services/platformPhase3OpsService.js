@@ -374,16 +374,19 @@ async function getCommunicationOverview() {
 // ============================================================================
 // ASYNC TENANT EXPORT ENQUEUE (PHASE 2 DEFERRED -> PHASE 3)
 // ============================================================================
-async function enqueueTenantExportBackground(exportId) {
+async function enqueueTenantExportBackground(exportId, { forceNewJobId = false } = {}) {
   try {
+    const jobId = forceNewJobId
+      ? `tenant-export-${exportId}-${Date.now()}`
+      : `tenant-export-${exportId}`;
     const job = await submitJob(
       QUEUE_NAMES.MAINTENANCE,
       'TENANT_EXPORT',
       { operation: 'TENANT_EXPORT', exportId },
-      { jobId: `tenant-export-${exportId}` }
+      { jobId }
     );
     await TenantExportJob.updateOne(
-      { exportId, status: 'PENDING' },
+      { exportId, status: { $in: ['PENDING', 'FAILED'] } },
       { $set: { status: 'QUEUED', bullJobId: String(job.id) } }
     );
     return { queued: true, jobId: String(job.id) };
