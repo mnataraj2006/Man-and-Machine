@@ -227,6 +227,33 @@ async function run() {
     const unsafeRetryErr = await platformService.retryFleetCommand(unsafeCmd._id, owner).catch((e) => e);
     assert.strictEqual(unsafeRetryErr.statusCode, 403, 'DATA_UPDATE_USERINFO must be rejected by strict allowlist');
 
+    // maxRetries: 0 must be respected (not coerced to 3/5)
+    const zeroRetryCmd = await BiometricDeviceCommand.create({
+      tenantId: tenantA._id,
+      branchId: branchA._id,
+      deviceId: onlineDev._id,
+      commandId: 'CMD-ZERO-001',
+      commandType: 'INFO',
+      commandPayload: 'INFO',
+      status: 'FAILED',
+      retryCount: 0,
+      maxRetries: 0,
+    });
+    const zeroRetryErr = await platformService.retryFleetCommand(zeroRetryCmd._id, owner).catch((e) => e);
+    assert.strictEqual(zeroRetryErr.statusCode, 409, 'maxRetries=0 must prevent retry');
+
+    // Verify all RBAC permission strings in platformPhase4Routes.js exist in ALL_PERMISSIONS
+    const fs = require('fs');
+    const path = require('path');
+    const { ALL_PERMISSIONS } = require('../utils/platformPermissions');
+    const routeSrc = fs.readFileSync(path.join(__dirname, '../routes/platformPhase4Routes.js'), 'utf8');
+    const usedPerms = [...routeSrc.matchAll(/requirePlatformPermission\('([^']+)'\)/g)].map((m) => m[1]);
+    assert.ok(usedPerms.length >= 6);
+    for (const perm of usedPerms) {
+      assert.ok(ALL_PERMISSIONS.includes(perm), `Invalid RBAC permission in platformPhase4Routes.js: ${perm}`);
+    }
+    console.log('   ✓ RBAC permission registry & maxRetries=0 verified.');
+
     console.log('\nPASS: platformPhase4.test.js');
   } finally {
     await env.cleanup();

@@ -16,7 +16,7 @@ router.use(
 );
 
 // 4A — Fleet Overview
-router.get('/fleet/overview', requirePlatformPermission('VIEW_DEVICES'), async (req, res, next) => {
+router.get('/fleet/overview', requirePlatformPermission('VIEW_DEVICE_FLEET'), async (req, res, next) => {
   try {
     const data = await p4.getFleetOverview();
     res.status(200).json({ success: true, ...data });
@@ -26,7 +26,7 @@ router.get('/fleet/overview', requirePlatformPermission('VIEW_DEVICES'), async (
 });
 
 // 4B — GymOS Connect Fleet & Association Governance (PO-50)
-router.get('/connect/overview', requirePlatformPermission('VIEW_DEVICES'), async (req, res, next) => {
+router.get('/connect/overview', requirePlatformPermission('VIEW_DEVICE_FLEET'), async (req, res, next) => {
   try {
     const data = await p4.getConnectFleetOverview({
       page: Number(req.query.page) || 1,
@@ -39,7 +39,7 @@ router.get('/connect/overview', requirePlatformPermission('VIEW_DEVICES'), async
 });
 
 // 4C — Enrollment Reconciliation (privacy-preserving)
-router.get('/enrollments/reconciliation', requirePlatformPermission('VIEW_DEVICES'), async (req, res, next) => {
+router.get('/enrollments/reconciliation', requirePlatformPermission('VIEW_DEVICE_FLEET'), async (req, res, next) => {
   try {
     const data = await p4.getEnrollmentReconciliation({
       tenantId: req.query.tenantId || null,
@@ -67,7 +67,7 @@ router.get('/migrations', requirePlatformPermission('VIEW_DASHBOARD'), async (re
   }
 });
 
-router.get('/tenants/:tenantId/storage', requirePlatformPermission('VIEW_TENANTS'), async (req, res, next) => {
+router.get('/tenants/:tenantId/storage', requirePlatformPermission('MANAGE_TENANTS'), async (req, res, next) => {
   try {
     const data = await p4.getTenantStorageAndLifecycleSummary(req.params.tenantId);
     res.status(200).json({ success: true, ...data });
@@ -76,8 +76,8 @@ router.get('/tenants/:tenantId/storage', requirePlatformPermission('VIEW_TENANTS
   }
 });
 
-// 4E — Device Incidents Summary & Acknowledgment
-router.get('/incidents', requirePlatformPermission('VIEW_DEVICES'), async (req, res, next) => {
+// 4E — Read-only Device Incidents Summary
+router.get('/incidents', requirePlatformPermission('VIEW_DEVICE_FLEET'), async (req, res, next) => {
   try {
     const data = await p4.getDeviceIncidentsSummary();
     res.status(200).json({ success: true, ...data });
@@ -86,18 +86,12 @@ router.get('/incidents', requirePlatformPermission('VIEW_DEVICES'), async (req, 
   }
 });
 
-router.post('/incidents/:incidentId/acknowledge', requirePlatformPermission('MANAGE_DEVICES'), async (req, res, next) => {
-  try {
-    const data = await p4.acknowledgeDeviceIncident({
-      incidentId: req.params.incidentId,
-      reason: req.body?.reason || 'Acknowledged via Device Fleet',
-      actorUser: req.user,
-      req,
-    });
-    res.status(200).json({ success: true, ...data });
-  } catch (err) {
-    next(err);
-  }
+// Persistent incident acknowledgment disabled until bound to authoritative PlatformIncident model
+router.post('/incidents/:incidentId/acknowledge', requirePlatformPermission('MANAGE_DEVICE_FLEET'), (req, res) => {
+  res.status(501).json({
+    success: false,
+    message: 'Fleet incident monitoring is currently read-only until persistent incident integration is enabled.',
+  });
 });
 
 module.exports = router;

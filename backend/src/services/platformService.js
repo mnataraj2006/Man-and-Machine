@@ -3393,16 +3393,27 @@ async function retryFleetCommand(commandId, actor, req = null) {
     err.statusCode = 409;
     throw err;
   }
-  const maxRetries = Number(existing.maxRetries || 5);
+  const maxRetries =
+    existing.maxRetries !== undefined && existing.maxRetries !== null ? Number(existing.maxRetries) : 3;
   if (Number(existing.retryCount || 0) >= maxRetries) {
     const err = new Error(`Command has reached maximum retry limit (${maxRetries}).`);
     err.statusCode = 409;
     throw err;
   }
-  const device = await BiometricDevice.findById(existing.deviceId).select('status isActive isDeleted').lean();
-  if (!device || device.isDeleted || device.status === 'DISABLED' || device.isActive === false) {
-    const err = new Error('Target device is missing or disabled.');
+  const device = await BiometricDevice.findById(existing.deviceId).select('status isActive isDeleted tenantId bridgeId').lean();
+  if (
+    !device ||
+    device.isDeleted ||
+    ['DISABLED', 'DELETED', 'REPLACED'].includes(device.status) ||
+    device.isActive === false
+  ) {
+    const err = new Error('Target device is missing, deleted, replaced, or disabled.');
     err.statusCode = 409;
+    throw err;
+  }
+  if (existing.tenantId && device.tenantId && String(existing.tenantId) !== String(device.tenantId)) {
+    const err = new Error('Command tenant does not match target device tenant.');
+    err.statusCode = 403;
     throw err;
   }
 
@@ -3425,7 +3436,7 @@ async function retryFleetCommand(commandId, actor, req = null) {
   // Atomic retry claim to prevent duplicate concurrent retries
   const cmd = await BiometricDeviceCommand.findOneAndUpdate(
     { _id: commandId, status: 'FAILED' },
-    { $set: { status: 'PENDING', errorMessage: '', lastError: '' }, $inc: { retryCount: 1 } },
+    { $set: { status: 'PENDING', error: '' }, $inc: { retryCount: 1 } },
     { returnDocument: 'after' }
   );
   if (!cmd) {

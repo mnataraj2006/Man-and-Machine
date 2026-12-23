@@ -35,27 +35,27 @@ export function BiometricFleetGovernancePanel() {
   const [recon, setRecon] = useState(null);
   const [migrations, setMigrations] = useState(null);
   const [incidents, setIncidents] = useState(null);
+  const [connectPage, setConnectPage] = useState(1);
+  const [migPage, setMigPage] = useState(1);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     setError('');
-    try {
-      const [fl, cn, rc, mg, inc] = await Promise.all([
-        p4.getFleetOverview(),
-        p4.getConnectOverview(),
-        p4.getEnrollmentReconciliation(),
-        p4.listMigrations({ limit: 20 }),
-        p4.getIncidents(),
-      ]);
-      setFleet(fl);
-      setConnect(cn);
-      setRecon(rc);
-      setMigrations(mg);
-      setIncidents(inc);
-    } catch (err) {
-      setError(err.message || 'Unable to load biometric fleet governance data.');
-    }
-  }, []);
+    const results = await Promise.allSettled([
+      p4.getFleetOverview(),
+      p4.getConnectOverview({ page: connectPage, limit: 25 }),
+      p4.getEnrollmentReconciliation({ page: 1, limit: 25 }),
+      p4.listMigrations({ page: migPage, limit: 10 }),
+      p4.getIncidents(),
+    ]);
+    const errors = [];
+    if (results[0].status === 'fulfilled') setFleet(results[0].value); else errors.push(results[0].reason?.message);
+    if (results[1].status === 'fulfilled') setConnect(results[1].value); else errors.push(results[1].reason?.message);
+    if (results[2].status === 'fulfilled') setRecon(results[2].value); else errors.push(results[2].reason?.message);
+    if (results[3].status === 'fulfilled') setMigrations(results[3].value); else errors.push(results[3].reason?.message);
+    if (results[4].status === 'fulfilled') setIncidents(results[4].value); else errors.push(results[4].reason?.message);
+    if (errors.length) setError(errors.filter(Boolean).join(' · '));
+  }, [connectPage, migPage]);
 
   useEffect(() => {
     load();
@@ -132,6 +132,15 @@ export function BiometricFleetGovernancePanel() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+        {(connect?.totalPages || 1) > 1 && (
+          <div className="px-4 py-2 border-t border-[var(--border-secondary)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+            <span>Page {connectPage} of {connect.totalPages}</span>
+            <div className="flex gap-1.5">
+              <button type="button" disabled={connectPage <= 1} onClick={() => setConnectPage((p) => p - 1)} className="px-2 py-0.5 rounded border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer">Prev</button>
+              <button type="button" disabled={connectPage >= connect.totalPages} onClick={() => setConnectPage((p) => p + 1)} className="px-2 py-0.5 rounded border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer">Next</button>
+            </div>
           </div>
         )}
       </div>
@@ -233,6 +242,15 @@ export function BiometricFleetGovernancePanel() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {(migrations?.totalPages || 1) > 1 && (
+          <div className="px-4 py-2 border-t border-[var(--border-secondary)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+            <span>Page {migPage} of {migrations.totalPages}</span>
+            <div className="flex gap-1.5">
+              <button type="button" disabled={migPage <= 1} onClick={() => setMigPage((p) => p - 1)} className="px-2 py-0.5 rounded border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer">Prev</button>
+              <button type="button" disabled={migPage >= migrations.totalPages} onClick={() => setMigPage((p) => p + 1)} className="px-2 py-0.5 rounded border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer">Next</button>
+            </div>
           </div>
         )}
       </div>
