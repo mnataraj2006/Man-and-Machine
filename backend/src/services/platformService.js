@@ -285,7 +285,7 @@ async function getPlatformDashboard({
       : envMode === 'SANDBOX'
       ? { isTestTenant: true }
       : {};
-  const matchingTenants = await Tenant.find(tenantEnvFilter)
+  const matchingTenants = await Tenant.find({ ...tenantEnvFilter, isDeleted: { $ne: true } })
     .select('_id name slug city status isTestTenant createdAt updatedAt')
     .lean();
   const scopedTenantIds = matchingTenants.map((t) => t._id);
@@ -611,8 +611,8 @@ async function getPlatformDashboard({
       },
       { $group: { _id: null, total: { $sum: '$amount' } } },
     ]),
-    Tenant.countDocuments({ ...tenantEnvFilter, createdAt: { $gte: periodStart, $lte: periodEnd } }),
-    Tenant.countDocuments({ ...tenantEnvFilter, createdAt: { $gte: previousPeriodStart, $lte: previousPeriodEnd } }),
+    Tenant.countDocuments({ ...tenantEnvFilter, isDeleted: { $ne: true }, createdAt: { $gte: periodStart, $lte: periodEnd } }),
+    Tenant.countDocuments({ ...tenantEnvFilter, isDeleted: { $ne: true }, createdAt: { $gte: previousPeriodStart, $lte: previousPeriodEnd } }),
     Tenant.aggregate([
       { $match: { ...tenantEnvFilter, createdAt: { $gte: periodStart, $lte: periodEnd } } },
       { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } },

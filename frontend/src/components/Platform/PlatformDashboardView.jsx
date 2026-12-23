@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -16,17 +16,20 @@ import {
   Database,
   Download,
   FlaskConical,
+  GitMerge,
   IndianRupee,
   Info,
   LifeBuoy,
   RefreshCw,
   Search,
+  Server,
   Settings,
   TrendingDown,
   TrendingUp,
   Wifi,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
+import platformPhase4Service from '../../services/platformPhase4Service.js';
 
 const formatCurrency = (val, currency = 'INR') => {
   if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';
@@ -242,6 +245,23 @@ export default function PlatformDashboardView({
   const [analyticsTab, setAnalyticsTab] = useState('saas');
   const [alertSeverityFilter, setAlertSeverityFilter] = useState('all');
   const [searchDraft, setSearchDraft] = useState(gymQuery.gymSearch || '');
+  const [fleetSummary, setFleetSummary] = useState({ status: 'loading', data: null });
+  const [migrationSummary, setMigrationSummary] = useState({ status: 'loading', data: null });
+
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([
+      platformPhase4Service.getFleetOverview(),
+      platformPhase4Service.listMigrations({ limit: 5 }),
+    ]).then(([fl, mg]) => {
+      if (!active) return;
+      if (fl.status === 'fulfilled') setFleetSummary({ status: 'ok', data: fl.value });
+      else setFleetSummary({ status: 'error', data: null });
+      if (mg.status === 'fulfilled') setMigrationSummary({ status: 'ok', data: mg.value });
+      else setMigrationSummary({ status: 'error', data: null });
+    });
+    return () => { active = false; };
+  }, [lastRefreshedAt]);
 
   const health = dashboard?.platformHealth || { status: 'UNKNOWN', label: 'Unknown', criticalIncidents: 0, degradedReasons: [] };
   const healthMeta = getHealthMeta(health.status, isLight);
@@ -344,8 +364,8 @@ export default function PlatformDashboardView({
 
   return (
     <div className="space-y-6">
-      {/* 1. Compact Single-Row Desktop Header */}
-      <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-[var(--border-primary)]">
+      {/* 1. Compact Sticky Single-Row Desktop Header with Opaque Background */}
+      <header className="sticky top-0 z-20 bg-[var(--bg-primary)] pt-1 flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[var(--border-primary)]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-[var(--text-primary)]">
@@ -447,24 +467,24 @@ export default function PlatformDashboardView({
         </div>
       </header>
 
-      {/* Accessible Sandbox / All-Environments Banner */}
+      {/* Compact Persistent Environment Indicator */}
       {environment !== 'LIVE' && (
         <div
-          className="rounded-lg border px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[13px] bg-[var(--banner-warning-bg)] border-[var(--banner-warning-border)] text-[var(--banner-warning-text)]"
+          className="rounded-md border px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[12px] bg-[var(--banner-warning-bg)] border-[var(--banner-warning-border)] text-[var(--banner-warning-text)]"
         >
-          <span className="flex items-center gap-2 font-medium">
+          <span className="flex items-center gap-1.5 font-medium">
             <FlaskConical
-              className="h-4 w-4 shrink-0 text-[var(--warning)]"
+              className="h-3.5 w-3.5 shrink-0 text-[var(--warning)]"
               aria-hidden="true"
             />
             {isSandbox
-              ? 'Sandbox environment — Viewing test gyms and simulated financial activity.'
-              : 'All gyms view — Production and sandbox SaaS metrics are reported separately.'}
+              ? 'Sandbox mode — Test gyms and simulated revenue only.'
+              : 'All gyms view — Production and sandbox metrics separated.'}
           </span>
           <button
             type="button"
             onClick={() => onChangeEnvironment('LIVE')}
-            className="rounded-md border border-[var(--banner-warning-border)] bg-[var(--bg-card)] px-2.5 py-1 text-[12px] font-semibold text-[var(--banner-warning-text)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0 transition-colors"
+            className="rounded border border-[var(--banner-warning-border)] bg-[var(--bg-card)] px-2 py-0.5 text-[11px] font-semibold text-[var(--banner-warning-text)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0 transition-colors"
           >
             Switch to Production
           </button>
@@ -531,6 +551,61 @@ export default function PlatformDashboardView({
             >
               View system health <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
+          </div>
+
+          {/* 2b. Compact Phase 4 Biometric Fleet & Migration Overview Strip (non-blocking, error-isolated) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[12px]">
+            <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                  <Server className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <span>Biometric Fleet &amp; Connect</span>
+                </div>
+                {fleetSummary.status === 'loading' ? (
+                  <div className="text-[var(--text-muted)] mt-0.5">Loading fleet telemetry…</div>
+                ) : fleetSummary.status === 'error' ? (
+                  <div className="text-[var(--danger)] mt-0.5">Fleet summary unavailable</div>
+                ) : (
+                  <div className="text-[var(--text-muted)] mt-0.5 mm-tabular">
+                    Devices: <strong className="text-[var(--text-primary)]">{formatNumber(fleetSummary.data?.counts?.online)}</strong> online / {formatNumber(fleetSummary.data?.counts?.totalDevices)} total
+                    {' · '}Bridges: <strong className="text-[var(--text-primary)]">{formatNumber(fleetSummary.data?.counts?.onlineBridges)}</strong> online
+                    {' · '}Outdated: <strong className={fleetSummary.data?.counts?.outdatedBridges > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-primary)]'}>{formatNumber(fleetSummary.data?.counts?.outdatedBridges)}</strong>
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectSection('devices')}
+                className="text-[12px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer shrink-0"
+              >
+                Fleet
+              </button>
+            </div>
+            <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                  <GitMerge className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                  <span>Migration Oversight</span>
+                </div>
+                {migrationSummary.status === 'loading' ? (
+                  <div className="text-[var(--text-muted)] mt-0.5">Loading migration sessions…</div>
+                ) : migrationSummary.status === 'error' ? (
+                  <div className="text-[var(--danger)] mt-0.5">Migration summary unavailable</div>
+                ) : (
+                  <div className="text-[var(--text-muted)] mt-0.5 mm-tabular">
+                    Sessions tracked: <strong className="text-[var(--text-primary)]">{formatNumber(migrationSummary.data?.total)}</strong>
+                    {' · '}Pending enrollments: <strong className="text-[var(--text-primary)]">{fleetSummary.status === 'ok' ? formatNumber(fleetSummary.data?.counts?.pendingEnrollments) : '—'}</strong>
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectSection('operations')}
+                className="text-[12px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer shrink-0"
+              >
+                Operations
+              </button>
+            </div>
           </div>
 
           {/* 3. SaaS Performance */}
