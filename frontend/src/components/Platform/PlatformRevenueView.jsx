@@ -44,6 +44,8 @@ function RevenueSkeleton() {
   );
 }
 
+import { ChurnAndDunningPanel } from './PlatformPhase2Panels.jsx';
+
 export default function PlatformRevenueView({
   report,
   paymentsData,
@@ -799,6 +801,11 @@ export default function PlatformRevenueView({
           </form>
         </div>
       )}
+
+      {/* Phase 2: Churn Analytics & Failed-Payment Follow-Up */}
+      <div className="pt-4 border-t border-[var(--border-secondary)]">
+        <ChurnAndDunningPanel />
+      </div>
     </div>
   );
 }

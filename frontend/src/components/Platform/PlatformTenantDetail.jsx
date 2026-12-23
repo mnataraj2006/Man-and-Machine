@@ -16,6 +16,11 @@ import {
 } from 'lucide-react';
 import saasBillingService from '../../services/saasBillingService';
 import platformService from '../../services/platformService';
+import {
+  OwnershipTransferPanel,
+  CustomerOffboardingPanel,
+  TenantDataExportPanel,
+} from './PlatformPhase2Panels.jsx';
 
 const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 const formatDate = (val) =>
@@ -771,6 +776,20 @@ export default function PlatformTenantDetail({
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Phase 2: Customer Lifecycle & Data Portability */}
+      {t?._id && (
+        <div className="space-y-4 pt-4 border-t border-[var(--border-secondary)]">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            Customer Lifecycle &amp; Data Portability
+          </h3>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+            <OwnershipTransferPanel tenantId={t._id} />
+            <CustomerOffboardingPanel tenantId={t._id} />
+          </div>
+          <TenantDataExportPanel tenantId={t._id} />
         </div>
       )}
 

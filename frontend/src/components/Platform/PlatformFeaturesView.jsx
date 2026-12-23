@@ -74,6 +74,8 @@ function FeaturesSkeleton() {
   );
 }
 
+import { FeatureHistoryRollbackPanel } from './PlatformPhase2Panels.jsx';
+
 export default function PlatformFeaturesView({
   features = [],
   plans = [],
@@ -1852,6 +1854,11 @@ export default function PlatformFeaturesView({
           </form>
         </div>
       )}
+
+      {/* Phase 2: Feature Configuration History & Rollback */}
+      <div className="pt-4 border-t border-[var(--border-secondary)]">
+        <FeatureHistoryRollbackPanel />
+      </div>
     </div>
   );
 }

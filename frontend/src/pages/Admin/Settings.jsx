@@ -27,6 +27,7 @@ import {
   HelpSupportSection,
   SubscriptionBillingSection,
 } from '../../components/Settings/sections/SystemSupportSections.jsx';
+import { MyPendingOwnershipTransfersWidget } from '../../components/Platform/PlatformPhase2Panels.jsx';
 
 export default function Settings({ onNavigate }) {
   const user = authService.getUser();
@@ -218,6 +219,7 @@ export default function Settings({ onNavigate }) {
       </div>
 
       {/* ── DESKTOP TWO-COLUMN LAYOUT ── */}
+      <MyPendingOwnershipTransfersWidget currentUser={user} />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <aside className="hidden lg:block lg:col-span-3 sticky top-4 space-y-5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
           {categories.map((cat) => (

@@ -424,6 +424,7 @@ const getPublicRegistrationQuote = async (req, res, next) => {
       planId: req.body?.planId || req.query?.planId,
       planCode: req.body?.planCode || req.query?.planCode,
       billingInterval: req.body?.billingInterval || req.query?.billingInterval || 'MONTHLY',
+      couponCode: req.body?.couponCode || req.query?.couponCode || '',
     });
     res.status(200).json({ success: true, ...quote });
   } catch (err) {

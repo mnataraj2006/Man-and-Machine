@@ -83,6 +83,9 @@ const pendingGymRegistrationSchema = new mongoose.Schema(
     },
     pricing: {
       baseAmount: { type: Number, required: true, min: 0 },
+      couponCode: { type: String, trim: true, uppercase: true, default: '' },
+      couponDiscountAmount: { type: Number, default: 0, min: 0 },
+      couponRedemptionId: { type: mongoose.Schema.Types.ObjectId, ref: 'SaasCouponRedemption', default: null },
       taxRate: { type: Number, default: 0 },
       taxAmount: { type: Number, default: 0 },
       totalAmount: { type: Number, required: true, min: 0 },

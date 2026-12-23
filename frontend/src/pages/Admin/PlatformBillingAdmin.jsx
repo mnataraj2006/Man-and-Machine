@@ -72,6 +72,8 @@ function PlansSkeleton() {
   );
 }
 
+import { CouponsManagerPanel } from '../../components/Platform/PlatformPhase2Panels.jsx';
+
 export default function PlatformBillingAdmin({ activePath = '/platform/plans', onNavigate }) {
   const editorRoute = useMemo(() => {
     const clean = String(activePath || '').replace(/\/+$/, '');
@@ -1042,6 +1044,14 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
           </div>
         </div>
       )}
+
+      {/* Phase 2: SaaS Discount & Coupon Management */}
+      <div className="pt-4 border-t border-[var(--border-secondary)] space-y-2">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+          Coupons &amp; Promotional Offers
+        </h3>
+        <CouponsManagerPanel />
+      </div>
     </div>
   );
 }

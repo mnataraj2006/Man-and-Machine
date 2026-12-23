@@ -7,13 +7,21 @@ export default function SubscriptionSummary({
   billingInterval,
   quote,
   quoteLoading,
+  couponCode = '',
+  appliedCouponCode = '',
+  couponError = '',
+  onCouponCodeChange,
+  onApplyCoupon,
+  onRemoveCoupon,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const intervalMeta = BILLING_INTERVALS.find((i) => i.key === billingInterval) || BILLING_INTERVALS[0];
   const currency = quote?.pricing?.currency || plan?.currency || 'INR';
+  const originalBase = quote?.pricing?.baseAmountBeforeCoupon ?? quote?.pricing?.baseAmount ?? plan?.pricing?.[intervalMeta.priceField] ?? 0;
   const baseAmount = quote?.pricing?.baseAmount ?? plan?.pricing?.[intervalMeta.priceField] ?? 0;
-  const discountAmount = quote?.pricing?.discountAmount ?? 0;
+  const planDiscountAmount = quote?.pricing?.discountAmount ?? 0;
+  const couponDiscountAmount = quote?.pricing?.couponDiscountAmount ?? 0;
   const taxAmount = quote?.pricing?.taxAmount ?? 0;
   const taxRate = quote?.pricing?.taxRate ?? 0;
   const totalAmount = quote?.pricing?.totalAmount ?? baseAmount;
@@ -61,18 +69,56 @@ export default function SubscriptionSummary({
       <div className="border-t border-[#E4E7EC] pt-3 space-y-2 text-[13px]">
         <div className="flex justify-between text-[#475467]">
           <span>Subscription fee</span>
-          <span>{formatMoney(baseAmount, currency)}</span>
+          <span>{formatMoney(originalBase, currency)}</span>
         </div>
-        {discountAmount > 0 && (
+        {planDiscountAmount > 0 && (
           <div className="flex justify-between text-[#15803D]">
-            <span>Discount</span>
-            <span>-{formatMoney(discountAmount, currency)}</span>
+            <span>Plan discount</span>
+            <span>-{formatMoney(planDiscountAmount, currency)}</span>
+          </div>
+        )}
+        {couponDiscountAmount > 0 && (
+          <div className="flex justify-between text-[#15803D]">
+            <span>Coupon ({appliedCouponCode || quote?.pricing?.couponCode})</span>
+            <span>-{formatMoney(couponDiscountAmount, currency)}</span>
           </div>
         )}
         <div className="flex justify-between text-[#475467]">
           <span>{taxAmount > 0 ? `GST (${taxRate}%)` : 'Taxes'}</span>
           <span>{taxAmount > 0 ? formatMoney(taxAmount, currency) : 'Included / ₹0'}</span>
         </div>
+        {onApplyCoupon && (
+          <div className="pt-2 space-y-1.5">
+            {appliedCouponCode ? (
+              <div className="flex items-center justify-between rounded border border-[#ABEFC6] bg-[#ECFDF3] px-2.5 py-1.5 text-[12px] text-[#067647]">
+                <span className="font-mono font-semibold">{appliedCouponCode} applied</span>
+                <button type="button" onClick={onRemoveCoupon} className="underline font-medium cursor-pointer">
+                  Remove
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={couponCode}
+                  onChange={(e) => onCouponCodeChange?.(e.target.value.toUpperCase())}
+                  placeholder="Coupon code"
+                  aria-label="Coupon code"
+                  className="flex-1 min-w-0 rounded border border-[#D0D5DD] px-2.5 py-1.5 text-[12px] font-mono text-[#101828]"
+                />
+                <button
+                  type="button"
+                  disabled={quoteLoading || !couponCode.trim()}
+                  onClick={onApplyCoupon}
+                  className="rounded border border-[#D0D5DD] bg-[#F9FAFB] px-3 py-1.5 text-[12px] font-semibold text-[#344054] cursor-pointer disabled:opacity-50"
+                >
+                  Apply
+                </button>
+              </div>
+            )}
+            {couponError && <div className="text-[11px] text-[#B42318]">{couponError}</div>}
+          </div>
+        )}
         <div className="border-t border-[#E4E7EC] pt-2.5 flex items-baseline justify-between">
           <span className="text-[14px] font-semibold text-[#101828]">Subscription total</span>
           <span className="text-[20px] font-semibold text-[#101828]">
