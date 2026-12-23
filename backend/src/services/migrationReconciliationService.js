@@ -35,6 +35,53 @@ const { isValidNumericMemberId, isReservedMemberId } = require('./memberIdServic
  * Never auto-merges individuals based solely on names.
  */
 
+const BLOCKING_MATCH_STATUSES = [
+  'EXISTING_CONFLICT',
+  'PIN_CONFLICT',
+  'DEVICE_CONFLICT',
+  'DEVICE_PIN_INCOMPATIBLE',
+  'DEVICE_PIN_ALREADY_EXISTS',
+  'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+  'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+  'STALE_DEVICE_ASSOCIATION',
+  'SHARED_CONTACT_MATCH',
+  'PLAN_CONFLICT',
+  'MANUAL_REVIEW',
+  'UNMATCHED_BIOMETRIC',
+  'ARCHIVED_MATCH',
+];
+
+const NON_AUTO_MERGE_STATUSES = [
+  'EXISTING_CONFLICT',
+  'PIN_CONFLICT',
+  'DEVICE_CONFLICT',
+  'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+  'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+  'DEVICE_PIN_ALREADY_EXISTS',
+  'SHARED_CONTACT_MATCH',
+  'MANUAL_REVIEW',
+];
+
+const normalizeNameTokens = (name) =>
+  String(name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 2);
+
+const areNamesLikelySamePerson = (nameA, nameB) => {
+  const a = String(nameA || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  const b = String(nameB || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length >= 4 && b.length >= 4 && (a.includes(b) || b.includes(a))) return true;
+  const tokensA = normalizeNameTokens(nameA);
+  const tokensB = new Set(normalizeNameTokens(nameB));
+  if (tokensA.length === 0 || tokensB.size === 0) return false;
+  const overlap = tokensA.filter((t) => tokensB.has(t)).length;
+  return overlap >= Math.min(tokensA.length, tokensB.size) && overlap >= 1;
+};
+
 const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, sourceId = '', rowIndex = 0 }) => {
   const memberKey = String(
     normalized.legacyMemberId || normalized.biometricPin || normalized.memberRef || normalized.phone || normalized.email || normalized.fullName || ''
@@ -691,23 +738,35 @@ const stageAndReconcileSourceRows = async ({
             }
           }
         } else if (phoneMatches.length === 1 && emailMatches.length <= 1 && (!emailMatches[0] || String(emailMatches[0]._id) === String(phoneMatches[0]._id))) {
-          matchedClientProfileId = phoneMatches[0]._id;
-          if (phoneMatches[0].isDeleted) {
+          const matchedExisting = phoneMatches[0];
+          matchedClientProfileId = matchedExisting._id;
+          const existingIdStr = String(matchedExisting.clientId || '').trim();
+          const existingLegStr = String(matchedExisting.legacyMemberId || '').trim().toUpperCase();
+          const incomingIdDiffers =
+            (legId && existingIdStr && legId !== existingIdStr && legId.toUpperCase() !== existingLegStr) ||
+            (pin && existingIdStr && pin !== existingIdStr && pin.toUpperCase() !== existingLegStr);
+          const sameName = areNamesLikelySamePerson(normalized.fullName, matchedExisting.name);
+
+          if (matchedExisting.isDeleted) {
             matchStatus = 'ARCHIVED_MATCH';
             resolutionAction = 'PENDING';
-            matchEvidence.push(`Deleted Member — Recoverable member exists in Deleted Members via phone (${phone}).`);
-          } else if (
-            (legId && phoneMatches[0].clientId && legId !== String(phoneMatches[0].clientId).trim()) ||
-            (pin && phoneMatches[0].clientId && pin !== String(phoneMatches[0].clientId).trim())
-          ) {
+            matchEvidence.push(`Deleted Member — Recoverable member (${matchedExisting.name}, ID ${existingIdStr || '—'}) exists in Deleted Members via phone (${phone}).`);
+          } else if (incomingIdDiffers && !sameName) {
+            matchStatus = 'SHARED_CONTACT_MATCH';
+            resolutionAction = 'PENDING';
+            matchEvidence.push(
+              `Shared Phone Number — Phone ${phone} belongs to existing member ${matchedExisting.name} (GymOS ID: ${existingIdStr || '—'}), but incoming record "${normalized.fullName || 'Unknown'}" has a different name and Member ID (${legId || pin}). Confirm whether this is a different person (shared family/friend phone) or the same member.`
+            );
+          } else if (incomingIdDiffers && sameName) {
             matchStatus = 'MANUAL_REVIEW';
             resolutionAction = 'PENDING';
             matchEvidence.push(
-              `Matches ${phoneMatches[0].name} (current GymOS ID: ${phoneMatches[0].clientId}), but imported ID is ${legId || pin}. Review to restore external ID or keep current.`
+              `Possible Existing Member — "${normalized.fullName}" shares phone ${phone} and similar name with ${matchedExisting.name} (GymOS ID: ${existingIdStr}), but imported ID is ${legId || pin}. Review to link, update, or import separately.`
             );
           } else {
             matchStatus = 'SUGGESTED_MATCH';
-            matchEvidence.push(`Existing Match — Unique phone match (${phone}).`);
+            resolutionAction = 'PENDING';
+            matchEvidence.push(`Existing Match — Unique phone match (${phone}) with ${matchedExisting.name}.`);
           }
         } else if (phoneMatches.length > 1 || emailMatches.length > 1) {
           matchStatus = 'EXISTING_CONFLICT';
@@ -892,6 +951,10 @@ const stageAndReconcileSourceRows = async ({
       normalized.proposedBiometricPin = String(normalized.biometricPin || preservedId || '').trim();
     }
 
+    if (validationStatus === 'DUPLICATE' && resolutionAction === 'CREATE_NEW') {
+      resolutionAction = 'PENDING';
+    }
+
     stagingDocs.push({
       tenantId,
       sessionId: session._id,
@@ -910,6 +973,10 @@ const stageAndReconcileSourceRows = async ({
       matchedEmployeeId,
       matchedBiometricPin,
       resolutionAction,
+      originalMatchStatus: matchStatus,
+      originalMatchEvidence: matchEvidence,
+      originalMatchedClientProfileId: matchedClientProfileId,
+      originalMatchedEmployeeId: matchedEmployeeId,
       batchNumber: Math.floor(i / BATCH_SIZE) + 1,
     });
   }
@@ -952,23 +1019,550 @@ const stageAndReconcileSourceRows = async ({
   };
 };
 
-const resolveStagingConflict = async ({ sessionId, recordId, tenantId, action, targetClientProfileId = null, correctedData = null, actorUserId }) => {
-  const record = await MigrationStagingRecord.findOne({ _id: recordId, sessionId, tenantId });
+const ALLOWED_RESOLUTION_ACTIONS = [
+  'CREATE_NEW',
+  'LINK_EXISTING',
+  'UPDATE_EXISTING',
+  'MERGE_EXISTING',
+  'CONFIRM_MATCH',
+  'REJECT_MATCH',
+  'PRESERVE_LEGACY',
+  'RESTORE_ARCHIVED',
+  'RESOLVE_IDENTIFIER',
+  'ASSOCIATE_DEVICE_USER',
+  'EDIT_RECORD',
+  'SKIP',
+  'DEFER',
+];
+
+const validateCandidateIdentifier = async ({
+  tenantId,
+  sessionId,
+  excludeRecordId = null,
+  excludeClientProfileId = null,
+  excludeEmployeeId = null,
+  candidateId = '',
+  candidatePin = '',
+  category = 'MEMBERS',
+  selectedDeviceIds = [],
+}) => {
+  const issues = [];
+  const BiometricDevice = require('../models/BiometricDevice');
+  const { deviceSupportsAlphanumericPin } = require('./biometricDeviceService');
+  const { findTenantIdCollisions, getBlockingBiometricDeleteCommands } = require('./memberIdService');
+
+  const checkId = String(candidateId || '').trim();
+  const checkPin = String(candidatePin || '').trim();
+
+  if (category === 'MEMBERS') {
+    if (checkId) {
+      if (!isValidNumericMemberId(checkId)) {
+        issues.push({
+          field: 'gymosMemberId',
+          code: 'INVALID_FORMAT',
+          message: `GymOS Member ID "${checkId}" must be a positive 1–9 digit integer without leading zeros.`,
+        });
+      } else if (isReservedMemberId(checkId)) {
+        issues.push({
+          field: 'gymosMemberId',
+          code: 'RESERVED_ID',
+          message: `GymOS Member ID "${checkId}" is a reserved system identifier.`,
+        });
+      } else {
+        const collisions = await findTenantIdCollisions({
+          tenantId,
+          candidateId: checkId,
+          excludeClientProfileId: excludeClientProfileId || null,
+        });
+        for (const c of collisions) {
+          issues.push({
+            field: 'gymosMemberId',
+            code: `COLLISION_${c.type}`,
+            message: `Member ID "${checkId}" is already used by ${c.type.toLowerCase().replace(/_/g, ' ')}${c.label ? ` (${c.label})` : ''}.`,
+          });
+        }
+        const batchFilter = {
+          sessionId,
+          tenantId,
+          category: 'MEMBERS',
+          resolutionAction: { $nin: ['SKIP', 'DEFER'] },
+          $or: [
+            { 'normalizedData.proposedGymosId': checkId },
+            { 'normalizedData.legacyMemberId': checkId },
+          ],
+        };
+        if (excludeRecordId && mongoose.Types.ObjectId.isValid(excludeRecordId)) {
+          batchFilter._id = { $ne: new mongoose.Types.ObjectId(String(excludeRecordId)) };
+        }
+        const batchDup = await MigrationStagingRecord.findOne(batchFilter)
+          .select('rowIndex normalizedData.fullName')
+          .lean();
+        if (batchDup) {
+          issues.push({
+            field: 'gymosMemberId',
+            code: 'BATCH_DUPLICATE',
+            message: `Member ID "${checkId}" is already used by row #${batchDup.rowIndex + 1} (${batchDup.normalizedData?.fullName || 'Unknown'}) in this migration batch.`,
+          });
+        }
+      }
+    }
+
+    if (checkPin) {
+      if (!/^\d{1,9}$/.test(checkPin) || Number(checkPin) <= 0) {
+        issues.push({
+          field: 'biometricPin',
+          code: 'INVALID_PIN_FORMAT',
+          message: `Biometric PIN "${checkPin}" must be 1–9 numeric digits (greater than 0).`,
+        });
+      } else if (isReservedMemberId(checkPin)) {
+        issues.push({
+          field: 'biometricPin',
+          code: 'RESERVED_PIN',
+          message: `Biometric PIN "${checkPin}" is a reserved system PIN.`,
+        });
+      } else {
+        const [pinCollisions, bioDeleteCheck] = await Promise.all([
+          findTenantIdCollisions({
+            tenantId,
+            candidateId: checkPin,
+            excludeClientProfileId: excludeClientProfileId || null,
+          }),
+          getBlockingBiometricDeleteCommands({ tenantId, targetPin: checkPin }),
+        ]);
+        for (const c of pinCollisions) {
+          issues.push({
+            field: 'biometricPin',
+            code: `PIN_COLLISION_${c.type}`,
+            message: `Biometric PIN "${checkPin}" conflicts with existing ${c.type.toLowerCase().replace(/_/g, ' ')}${c.label ? ` (${c.label})` : ''}.`,
+          });
+        }
+        if (bioDeleteCheck.blocked) {
+          issues.push({
+            field: 'biometricPin',
+            code: 'PENDING_DEVICE_DELETE',
+            message: bioDeleteCheck.reason || `PIN "${checkPin}" has a pending deletion on a biometric device.`,
+          });
+        }
+        const batchPinFilter = {
+          sessionId,
+          tenantId,
+          resolutionAction: { $nin: ['SKIP', 'DEFER'] },
+          $or: [
+            { 'normalizedData.biometricPin': checkPin },
+            { 'normalizedData.proposedBiometricPin': checkPin },
+          ],
+        };
+        if (excludeRecordId && mongoose.Types.ObjectId.isValid(excludeRecordId)) {
+          batchPinFilter._id = { $ne: new mongoose.Types.ObjectId(String(excludeRecordId)) };
+        }
+        const batchPinDup = await MigrationStagingRecord.findOne(batchPinFilter)
+          .select('rowIndex normalizedData.fullName')
+          .lean();
+        if (batchPinDup) {
+          issues.push({
+            field: 'biometricPin',
+            code: 'BATCH_PIN_DUPLICATE',
+            message: `Biometric PIN "${checkPin}" is already used by row #${batchPinDup.rowIndex + 1} (${batchPinDup.normalizedData?.fullName || 'Unknown'}) in this batch.`,
+          });
+        }
+      }
+    }
+  } else if (category === 'EMPLOYEES' && checkPin) {
+    if (!/^[A-Za-z0-9_-]{1,32}$/.test(checkPin)) {
+      issues.push({
+        field: 'biometricPin',
+        code: 'INVALID_EMP_PIN_FORMAT',
+        message: `Employee PIN "${checkPin}" must be 1–32 letters, numbers, _ or -.`,
+      });
+    } else {
+      const [memberHit, empHit, trainerHit] = await Promise.all([
+        ClientProfile.findOne({ tenantId, clientId: checkPin, isDeleted: { $ne: true } })
+          .select('name clientId')
+          .lean(),
+        Employee.findOne({
+          tenantId,
+          biometricUserId: checkPin,
+          isDeleted: { $ne: true },
+          ...(excludeEmployeeId ? { _id: { $ne: excludeEmployeeId } } : {}),
+        })
+          .select('fullName employeeId')
+          .lean(),
+        TrainerProfile.findOne({ tenantId, biometricUserId: checkPin }).select('_id').lean(),
+      ]);
+      if (memberHit) {
+        issues.push({
+          field: 'biometricPin',
+          code: 'PIN_ASSIGNED_TO_MEMBER',
+          message: `PIN "${checkPin}" is already assigned to active member ${memberHit.name} (${memberHit.clientId}).`,
+        });
+      }
+      if (empHit) {
+        issues.push({
+          field: 'biometricPin',
+          code: 'PIN_ASSIGNED_TO_EMPLOYEE',
+          message: `PIN "${checkPin}" is already assigned to employee ${empHit.fullName} (${empHit.employeeId}).`,
+        });
+      }
+      if (trainerHit) {
+        issues.push({
+          field: 'biometricPin',
+          code: 'PIN_ASSIGNED_TO_TRAINER',
+          message: `PIN "${checkPin}" is already assigned to a trainer.`,
+        });
+      }
+      if (/[A-Za-z]/.test(checkPin) && Array.isArray(selectedDeviceIds) && selectedDeviceIds.length > 0) {
+        const devices = await BiometricDevice.find({
+          _id: { $in: selectedDeviceIds },
+          tenantId,
+          isDeleted: { $ne: true },
+        })
+          .select('deviceName model manufacturer supportsAlphanumericPin')
+          .lean();
+        for (const dev of devices) {
+          if (!deviceSupportsAlphanumericPin(dev)) {
+            issues.push({
+              field: 'biometricPin',
+              code: 'DEVICE_PIN_INCOMPATIBLE',
+              message: `Alphanumeric PIN "${checkPin}" is incompatible with numeric-only device "${dev.deviceName || dev.model}".`,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    valid: issues.length === 0,
+    issues,
+  };
+};
+
+const getStagingConflictDetail = async ({ sessionId, recordId, tenantId }) => {
+  const Branch = require('../models/Branch');
+  const BiometricDevice = require('../models/BiometricDevice');
+
+  const [session, record] = await Promise.all([
+    MigrationSession.findOne({ _id: sessionId, tenantId }).select('name migrationType config sources').lean(),
+    MigrationStagingRecord.findOne({ _id: recordId, sessionId, tenantId })
+      .populate('resolvedBy', 'name email')
+      .lean(),
+  ]);
+  if (!session || !record) {
+    const err = new Error('Staging record not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const d = record.normalizedData || {};
+  const isEmployee = record.category === 'EMPLOYEES';
+
+  let existingRecord = null;
+  let assignedDevices = [];
+  let priorMigrationHistory = [];
+  let membershipStatus = '';
+
+  const targetClientId = record.matchedClientProfileId || record.originalMatchedClientProfileId || null;
+  const targetEmpId = record.matchedEmployeeId || record.originalMatchedEmployeeId || null;
+
+  if (!isEmployee && targetClientId) {
+    const profile = await ClientProfile.findOne({ _id: targetClientId, tenantId })
+      .populate('branchId', 'name city code')
+      .lean();
+    if (profile) {
+      const [mappings, memberships, prevMigrations] = await Promise.all([
+        BiometricUserMapping.find({ tenantId, clientProfileId: profile._id, status: 'ACTIVE' })
+          .populate('deviceId', 'deviceName serialNumber model')
+          .lean(),
+        Membership.find({ tenantId, clientProfileId: profile._id })
+          .sort({ endDate: -1, createdAt: -1 })
+          .limit(3)
+          .populate('planId', 'name')
+          .lean(),
+        MigrationStagingRecord.find({
+          tenantId,
+          createdTargetId: profile._id,
+          createdTargetModel: 'ClientProfile',
+          executionStatus: 'PROCESSED',
+        })
+          .sort({ updatedAt: -1 })
+          .limit(5)
+          .populate('sessionId', 'name createdAt')
+          .lean(),
+      ]);
+
+      assignedDevices = mappings.map((m) => ({
+        deviceId: m.deviceId?._id ? String(m.deviceId._id) : '',
+        deviceName: m.deviceId?.deviceName || 'Biometric Device',
+        serialNumber: m.deviceId?.serialNumber || '',
+        biometricPin: m.biometricUserId || '',
+      }));
+
+      const latestMembership = memberships[0] || null;
+      membershipStatus = latestMembership
+        ? `${latestMembership.status}${latestMembership.planId?.name ? ` · ${latestMembership.planId.name}` : ''}`
+        : profile.isDeleted
+          ? 'DELETED'
+          : profile.status || 'NO_MEMBERSHIP';
+
+      priorMigrationHistory = prevMigrations.map((pm) => ({
+        sessionId: pm.sessionId?._id ? String(pm.sessionId._id) : '',
+        sessionName: pm.sessionId?.name || 'Previous Migration',
+        importedAt: pm.sessionId?.createdAt || pm.updatedAt,
+      }));
+
+      existingRecord = {
+        _id: String(profile._id),
+        recordType: 'MEMBER',
+        name: profile.name || profile.fullName || '',
+        gymosId: profile.clientId || '',
+        legacyId: profile.legacyMemberId || '',
+        biometricPin: assignedDevices[0]?.biometricPin || profile.biometricUserId || profile.clientId || '',
+        phone: profile.phone || '',
+        email: profile.email || '',
+        branchName: profile.branchId?.name || '',
+        branchId: profile.branchId?._id ? String(profile.branchId._id) : '',
+        status: profile.isDeleted ? 'DELETED' : (profile.status || 'ACTIVE'),
+        isDeleted: Boolean(profile.isDeleted),
+        deletedAt: profile.deletedAt || null,
+        membershipStatus,
+        planName: latestMembership?.planId?.name || '',
+        startDate: latestMembership?.startDate || null,
+        expiryDate: latestMembership?.endDate || latestMembership?.expiryDate || null,
+        assignedDevices,
+        createdAt: profile.createdAt || null,
+        priorMigrationHistory,
+      };
+    }
+  } else if (isEmployee && targetEmpId) {
+    const emp = await Employee.findOne({ _id: targetEmpId, tenantId })
+      .populate('branchId', 'name city code')
+      .lean();
+    if (emp) {
+      const mappings = await BiometricUserMapping.find({ tenantId, employeeId: emp._id, status: 'ACTIVE' })
+        .populate('deviceId', 'deviceName serialNumber model')
+        .lean();
+      assignedDevices = mappings.map((m) => ({
+        deviceId: m.deviceId?._id ? String(m.deviceId._id) : '',
+        deviceName: m.deviceId?.deviceName || 'Biometric Device',
+        serialNumber: m.deviceId?.serialNumber || '',
+        biometricPin: m.biometricUserId || '',
+      }));
+      existingRecord = {
+        _id: String(emp._id),
+        recordType: 'EMPLOYEE',
+        name: emp.fullName || '',
+        gymosId: emp.employeeId || '',
+        legacyId: emp.legacyEmployeeId || '',
+        biometricPin: emp.biometricUserId || assignedDevices[0]?.biometricPin || '',
+        phone: emp.phone || '',
+        email: emp.email || '',
+        branchName: emp.branchId?.name || '',
+        branchId: emp.branchId?._id ? String(emp.branchId._id) : '',
+        department: emp.department || '',
+        designation: emp.designation || '',
+        status: emp.isDeleted ? 'DELETED' : (emp.employmentStatus || 'ACTIVE'),
+        isDeleted: Boolean(emp.isDeleted),
+        deletedAt: emp.deletedAt || null,
+        membershipStatus: emp.employmentStatus || 'ACTIVE',
+        assignedDevices,
+        createdAt: emp.createdAt || null,
+        priorMigrationHistory: [],
+      };
+    }
+  }
+
+  // Discovered device users for the incoming biometric PIN
+  const pinToCheck = String(d.biometricPin || d.proposedBiometricPin || '').trim();
+  const selectedDevIds = Array.isArray(session.config?.selectedDeviceIds) ? session.config.selectedDeviceIds : [];
+  let deviceUserMatches = [];
+  if (pinToCheck && selectedDevIds.length > 0) {
+    const devs = await BiometricDevice.find({ _id: { $in: selectedDevIds }, tenantId, isDeleted: { $ne: true } })
+      .select('deviceName serialNumber model discoveredUsers')
+      .lean();
+    for (const dev of devs) {
+      for (const u of dev.discoveredUsers || []) {
+        if (String(u?.pin || '').trim() === pinToCheck) {
+          deviceUserMatches.push({
+            deviceId: String(dev._id),
+            deviceName: dev.deviceName || dev.model || 'Biometric Device',
+            serialNumber: dev.serialNumber || '',
+            pin: String(u.pin).trim(),
+            name: String(u.name || '').trim(),
+          });
+        }
+      }
+    }
+  }
+
+  const destBranch = session.config?.destinationBranchId
+    ? await Branch.findOne({ _id: session.config.destinationBranchId, tenantId }).select('name').lean()
+    : null;
+
+  const incomingRecord = {
+    rowNumber: Number(record.rowIndex || 0) + 1,
+    name: d.fullName || [d.firstName, d.lastName].filter(Boolean).join(' ').trim() || '',
+    originalId: d.legacyMemberId || d.legacyEmployeeId || d.memberRef || '',
+    proposedGymosId: record.resolvedIdentifiers?.gymosMemberId || d.proposedGymosId || '',
+    biometricPin: record.resolvedIdentifiers?.biometricPin || d.biometricPin || d.proposedBiometricPin || '',
+    phone: d.phone || '',
+    email: d.email || '',
+    branchName: d.branchName || destBranch?.name || '',
+    planName: d.planName || '',
+    department: d.department || '',
+    designation: d.designation || '',
+    startDate: d.startDate || null,
+    expiryDate: d.expiryDate || null,
+    status: d.status || d.employmentStatus || 'ACTIVE',
+  };
+
+  // Compute field comparison for side-by-side display
+  const normCmp = (v) => String(v ?? '').trim().toLowerCase();
+  const fieldComparisons = [];
+  const compareDefs = isEmployee
+    ? [
+        { key: 'name', label: 'Employee Name', inVal: incomingRecord.name, exVal: existingRecord?.name },
+        { key: 'originalId', label: 'Employee ID / Source ID', inVal: incomingRecord.originalId, exVal: existingRecord?.legacyId || existingRecord?.gymosId },
+        { key: 'biometricPin', label: 'Biometric PIN', inVal: incomingRecord.biometricPin, exVal: existingRecord?.biometricPin },
+        { key: 'phone', label: 'Phone Number', inVal: incomingRecord.phone, exVal: existingRecord?.phone },
+        { key: 'email', label: 'Email Address', inVal: incomingRecord.email, exVal: existingRecord?.email },
+        { key: 'department', label: 'Department', inVal: incomingRecord.department, exVal: existingRecord?.department },
+        { key: 'designation', label: 'Designation', inVal: incomingRecord.designation, exVal: existingRecord?.designation },
+        { key: 'branchName', label: 'Branch', inVal: incomingRecord.branchName, exVal: existingRecord?.branchName },
+      ]
+    : [
+        { key: 'name', label: 'Member Name', inVal: incomingRecord.name, exVal: existingRecord?.name },
+        { key: 'originalId', label: 'Member ID (Source vs GymOS)', inVal: incomingRecord.originalId, exVal: existingRecord?.gymosId },
+        { key: 'biometricPin', label: 'Biometric PIN', inVal: incomingRecord.biometricPin, exVal: existingRecord?.biometricPin },
+        { key: 'phone', label: 'Phone Number', inVal: incomingRecord.phone, exVal: existingRecord?.phone },
+        { key: 'email', label: 'Email Address', inVal: incomingRecord.email, exVal: existingRecord?.email },
+        { key: 'branchName', label: 'Branch', inVal: incomingRecord.branchName, exVal: existingRecord?.branchName },
+        { key: 'planName', label: 'Membership Plan', inVal: incomingRecord.planName, exVal: existingRecord?.planName },
+      ];
+
+  for (const c of compareDefs) {
+    let state = 'INFO';
+    if (existingRecord) {
+      if (c.inVal && c.exVal) {
+        state = normCmp(c.inVal) === normCmp(c.exVal) ? 'MATCH' : 'CONFLICT';
+      } else if (c.inVal && !c.exVal) {
+        state = 'INCOMING_ONLY';
+      } else if (!c.inVal && c.exVal) {
+        state = 'EXISTING_ONLY';
+      }
+    }
+    fieldComparisons.push({
+      key: c.key,
+      label: c.label,
+      incoming: c.inVal || '',
+      existing: c.exVal || '',
+      state,
+    });
+  }
+
+  // Determine applicable resolution options intelligently
+  const ms = record.originalMatchStatus || record.matchStatus;
+  const applicableOptions = [];
+  if (ms === 'ARCHIVED_MATCH') {
+    applicableOptions.push('RESTORE_ARCHIVED', 'CREATE_NEW', 'SKIP');
+  } else if (['UNMATCHED_BIOMETRIC', 'DEVICE_PIN_ALREADY_EXISTS', 'EXISTING_DEVICE_USER_MATCH'].includes(ms)) {
+    applicableOptions.push('ASSOCIATE_DEVICE_USER', 'RESOLVE_IDENTIFIER', 'CREATE_NEW', 'SKIP');
+  } else if (
+    ['PIN_CONFLICT', 'DEVICE_CONFLICT', 'DEVICE_PIN_INCOMPATIBLE', 'PIN_ASSIGNED_TO_ACTIVE_MEMBER', 'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE', 'STALE_DEVICE_ASSOCIATION'].includes(ms)
+  ) {
+    applicableOptions.push('RESOLVE_IDENTIFIER', 'EDIT_RECORD', 'SKIP');
+    if (existingRecord && !existingRecord.isDeleted) applicableOptions.push('LINK_EXISTING');
+  } else if (record.validationStatus === 'INVALID') {
+    applicableOptions.push('EDIT_RECORD', 'RESOLVE_IDENTIFIER', 'SKIP');
+  } else if (record.validationStatus === 'DUPLICATE') {
+    applicableOptions.push('SKIP', 'CREATE_NEW', 'EDIT_RECORD');
+  } else if (existingRecord && ['SHARED_CONTACT_MATCH', 'EXISTING_CONFLICT', 'MANUAL_REVIEW', 'SUGGESTED_MATCH', 'VERIFIED_MATCH'].includes(ms)) {
+    applicableOptions.push('CREATE_NEW', 'MERGE_EXISTING', 'UPDATE_EXISTING', 'LINK_EXISTING', 'EDIT_RECORD', 'RESOLVE_IDENTIFIER', 'SKIP');
+  } else {
+    applicableOptions.push('CREATE_NEW', 'EDIT_RECORD', 'RESOLVE_IDENTIFIER', 'SKIP');
+  }
+
+  // Adjacent conflict IDs for Previous / Next navigation
+  const conflictFilter = {
+    sessionId,
+    tenantId,
+    category: record.category,
+    resolutionAction: 'PENDING',
+    $or: [
+      { validationStatus: { $in: ['INVALID', 'DUPLICATE'] } },
+      { matchStatus: { $in: [...BLOCKING_MATCH_STATUSES, 'SUGGESTED_MATCH'] } },
+    ],
+  };
+  const [prevConflict, nextConflict, remainingConflicts] = await Promise.all([
+    MigrationStagingRecord.findOne({ ...conflictFilter, rowIndex: { $lt: record.rowIndex } })
+      .sort({ rowIndex: -1 })
+      .select('_id rowIndex')
+      .lean(),
+    MigrationStagingRecord.findOne({ ...conflictFilter, rowIndex: { $gt: record.rowIndex } })
+      .sort({ rowIndex: 1 })
+      .select('_id rowIndex')
+      .lean(),
+    MigrationStagingRecord.countDocuments(conflictFilter),
+  ]);
+
+  return {
+    record: {
+      ...record,
+      _id: String(record._id),
+      rowNumber: Number(record.rowIndex || 0) + 1,
+    },
+    incomingRecord,
+    existingRecord,
+    deviceUserMatches,
+    fieldComparisons,
+    applicableOptions: Array.from(new Set(applicableOptions)),
+    navigation: {
+      prevId: prevConflict ? String(prevConflict._id) : null,
+      nextId: nextConflict ? String(nextConflict._id) : null,
+      remainingConflicts,
+    },
+  };
+};
+
+const resolveStagingConflict = async ({
+  sessionId,
+  recordId,
+  tenantId,
+  action,
+  targetClientProfileId = null,
+  targetEmployeeId = null,
+  correctedData = null,
+  mergeChoices = null,
+  resolvedIdentifiers = null,
+  resolutionNote = '',
+  deviceConfirmed = false,
+  actorUserId,
+}) => {
+  const [session, record] = await Promise.all([
+    MigrationSession.findOne({ _id: sessionId, tenantId }).select('config scenario').lean(),
+    MigrationStagingRecord.findOne({ _id: recordId, sessionId, tenantId }),
+  ]);
   if (!record) {
     const err = new Error('Staging record not found.');
     err.statusCode = 404;
     throw err;
   }
 
-  const allowed = ['CREATE_NEW', 'LINK_EXISTING', 'CONFIRM_MATCH', 'REJECT_MATCH', 'PRESERVE_LEGACY', 'RESTORE_ARCHIVED', 'SKIP', 'DEFER'];
-  if (!allowed.includes(action)) {
+  if (!ALLOWED_RESOLUTION_ACTIONS.includes(action)) {
     const err = new Error(`Invalid resolution action: ${action}`);
     err.statusCode = 400;
     throw err;
   }
 
+  // Snapshot original conflict metadata on first resolution so Undo can restore faithfully
+  if (!record.originalMatchStatus) {
+    record.originalMatchStatus = record.matchStatus;
+    record.originalMatchEvidence = Array.isArray(record.matchEvidence) ? [...record.matchEvidence] : [];
+    record.originalMatchedClientProfileId = record.matchedClientProfileId || null;
+    record.originalMatchedEmployeeId = record.matchedEmployeeId || null;
+  }
+
   if (targetClientProfileId && mongoose.Types.ObjectId.isValid(targetClientProfileId)) {
-    const target = await ClientProfile.findOne({ _id: targetClientProfileId, tenantId }).select('_id').lean();
+    const target = await ClientProfile.findOne({ _id: targetClientProfileId, tenantId }).select('_id isDeleted').lean();
     if (!target) {
       const err = new Error('Target member profile not found in this tenant.');
       err.statusCode = 404;
@@ -977,26 +1571,192 @@ const resolveStagingConflict = async ({ sessionId, recordId, tenantId, action, t
     record.matchedClientProfileId = target._id;
   }
 
+  if (targetEmployeeId && mongoose.Types.ObjectId.isValid(targetEmployeeId)) {
+    const targetEmp = await Employee.findOne({ _id: targetEmployeeId, tenantId }).select('_id isDeleted').lean();
+    if (!targetEmp) {
+      const err = new Error('Target employee profile not found in this tenant.');
+      err.statusCode = 404;
+      throw err;
+    }
+    record.matchedEmployeeId = targetEmp._id;
+  }
+
   if (correctedData && typeof correctedData === 'object') {
-    record.normalizedData = { ...(record.normalizedData || {}), ...correctedData };
-    const errs = validateNormalizedRow({ category: record.category, normalized: record.normalizedData });
+    const nextNorm = { ...(record.normalizedData || {}), ...correctedData };
+    if (nextNorm.phone !== undefined) nextNorm.phone = normalizePhone(nextNorm.phone);
+    if (nextNorm.email !== undefined) nextNorm.email = String(nextNorm.email || '').trim().toLowerCase();
+    if (nextNorm.biometricPin !== undefined) nextNorm.biometricPin = String(nextNorm.biometricPin || '').trim();
+    if (nextNorm.legacyMemberId !== undefined) nextNorm.legacyMemberId = String(nextNorm.legacyMemberId || '').trim();
+    if (nextNorm.startDate) nextNorm.startDate = parseFlexibleDate(nextNorm.startDate, session?.config?.dateFormat || 'AUTO') || nextNorm.startDate;
+    if (nextNorm.expiryDate) nextNorm.expiryDate = parseFlexibleDate(nextNorm.expiryDate, session?.config?.dateFormat || 'AUTO') || nextNorm.expiryDate;
+    record.correctedFields = correctedData;
+    record.normalizedData = nextNorm;
+    record.markModified('normalizedData');
+    const errs = validateNormalizedRow({ category: record.category, normalized: record.normalizedData, scenario: session?.scenario });
     record.validationErrors = errs;
     record.validationStatus = errs.length === 0 ? 'VALID' : 'INVALID';
   }
 
-  if (action === 'REJECT_MATCH') {
+  if (action === 'RESOLVE_IDENTIFIER') {
+    const candidateId = String(resolvedIdentifiers?.gymosMemberId ?? record.normalizedData?.proposedGymosId ?? '').trim();
+    const candidatePin = String(resolvedIdentifiers?.biometricPin ?? record.normalizedData?.biometricPin ?? '').trim();
+    if (!candidateId && !candidatePin) {
+      const err = new Error('Please provide a valid GymOS Member ID or Biometric PIN.');
+      err.statusCode = 400;
+      throw err;
+    }
+    const check = await validateCandidateIdentifier({
+      tenantId,
+      sessionId,
+      excludeRecordId: record._id,
+      excludeClientProfileId: record.matchedClientProfileId,
+      excludeEmployeeId: record.matchedEmployeeId,
+      candidateId: record.category === 'MEMBERS' ? candidateId : '',
+      candidatePin,
+      category: record.category,
+      selectedDeviceIds: session?.config?.selectedDeviceIds || [],
+    });
+    if (!check.valid) {
+      const err = new Error(check.issues.map((i) => i.message).join(' '));
+      err.statusCode = 409;
+      err.validationIssues = check.issues;
+      throw err;
+    }
+    const nextNorm = { ...(record.normalizedData || {}) };
+    if (record.category === 'MEMBERS' && candidateId) {
+      nextNorm.proposedGymosId = candidateId;
+    }
+    if (candidatePin) {
+      nextNorm.biometricPin = candidatePin;
+      nextNorm.proposedBiometricPin = candidatePin;
+      record.matchedBiometricPin = candidatePin;
+    }
+    record.normalizedData = nextNorm;
+    record.markModified('normalizedData');
+    record.resolvedIdentifiers = {
+      ...(resolvedIdentifiers || {}),
+      gymosMemberId: candidateId,
+      biometricPin: candidatePin,
+    };
+    record.validationStatus = 'VALID';
+    record.validationErrors = [];
     record.matchedClientProfileId = null;
     record.matchStatus = 'NEW_MEMBER';
     record.resolutionAction = 'CREATE_NEW';
+    record.resolutionValidationStatus = 'VALID';
+    record.resolutionValidationMessage = 'Custom identifier validated successfully.';
+  } else if (action === 'EDIT_RECORD') {
+    if (record.validationStatus === 'INVALID') {
+      const err = new Error(record.validationErrors.join(' ') || 'Record still has validation errors.');
+      err.statusCode = 400;
+      throw err;
+    }
+    record.resolutionAction = record.matchedClientProfileId ? 'LINK_EXISTING' : 'CREATE_NEW';
+    record.resolutionValidationStatus = 'VALID';
+    record.resolutionValidationMessage = 'Incoming record edited and revalidated.';
+  } else if (action === 'ASSOCIATE_DEVICE_USER') {
+    if (!deviceConfirmed) {
+      const err = new Error('Please confirm that the existing biometric device user belongs to this person.');
+      err.statusCode = 400;
+      throw err;
+    }
+    record.resolvedIdentifiers = {
+      ...(record.resolvedIdentifiers || {}),
+      deviceConfirmed: true,
+      biometricPin: String(record.normalizedData?.biometricPin || record.normalizedData?.proposedBiometricPin || '').trim(),
+    };
+    record.resolutionAction = 'ASSOCIATE_DEVICE_USER';
+    record.matchStatus = 'EXISTING_DEVICE_USER_MATCH';
+    record.resolutionValidationStatus = 'VALID';
+    record.resolutionValidationMessage = 'Device user ownership confirmed. Existing biometric templates will be preserved.';
+  } else if (action === 'CREATE_NEW' || action === 'REJECT_MATCH') {
+    // Validate incoming numeric ID / PIN is safe when creating a new member
+    const d = record.normalizedData || {};
+    const targetNewId = String(resolvedIdentifiers?.gymosMemberId || d.proposedGymosId || d.legacyMemberId || '').trim();
+    const targetNewPin = String(resolvedIdentifiers?.biometricPin || d.biometricPin || d.proposedBiometricPin || '').trim();
+    if (record.category === 'MEMBERS' && (targetNewId || targetNewPin)) {
+      const check = await validateCandidateIdentifier({
+        tenantId,
+        sessionId,
+        excludeRecordId: record._id,
+        candidateId: isValidNumericMemberId(targetNewId) ? targetNewId : '',
+        candidatePin: targetNewPin && isValidNumericMemberId(targetNewPin) ? targetNewPin : '',
+        category: record.category,
+        selectedDeviceIds: session?.config?.selectedDeviceIds || [],
+      });
+      if (!check.valid) {
+        const err = new Error(check.issues.map((i) => i.message).join(' '));
+        err.statusCode = 409;
+        err.validationIssues = check.issues;
+        throw err;
+      }
+    }
+    record.matchedClientProfileId = null;
+    record.matchedEmployeeId = null;
+    record.matchStatus = 'NEW_MEMBER';
+    record.resolutionAction = 'CREATE_NEW';
+    if (record.validationStatus === 'DUPLICATE') {
+      record.validationStatus = 'VALID';
+      record.validationErrors = [];
+    }
+    record.resolutionValidationStatus = 'VALID';
+    record.resolutionValidationMessage = 'Will import as a separate new record.';
+  } else if (action === 'MERGE_EXISTING') {
+    if (!record.matchedClientProfileId && !record.matchedEmployeeId) {
+      const err = new Error('Select an existing record to merge with.');
+      err.statusCode = 400;
+      throw err;
+    }
+    record.mergeChoices = mergeChoices || {};
+    record.resolutionAction = 'MERGE_EXISTING';
+    record.matchStatus = 'VERIFIED_MATCH';
+    record.resolutionValidationStatus = 'VALID';
+    record.resolutionValidationMessage = 'Will merge selected fields into existing record.';
+  } else if (action === 'UPDATE_EXISTING') {
+    if (!record.matchedClientProfileId && !record.matchedEmployeeId) {
+      const err = new Error('Select an existing record to update.');
+      err.statusCode = 400;
+      throw err;
+    }
+    record.mergeChoices = mergeChoices || {};
+    record.resolutionAction = 'UPDATE_EXISTING';
+    record.matchStatus = 'VERIFIED_MATCH';
+    record.resolutionValidationStatus = 'VALID';
+    record.resolutionValidationMessage = 'Will update selected fields on existing record.';
+  } else if (action === 'RESTORE_ARCHIVED') {
+    if (!record.matchedClientProfileId && !record.matchedEmployeeId) {
+      const err = new Error('No deleted member/employee profile selected to restore.');
+      err.statusCode = 400;
+      throw err;
+    }
+    record.resolutionAction = 'RESTORE_ARCHIVED';
+    record.resolutionValidationStatus = 'VALID';
+    record.resolutionValidationMessage = 'Deleted record will be restored with history preserved.';
+  } else if (action === 'SKIP' || action === 'DEFER') {
+    record.resolutionAction = action;
+    record.resolutionValidationStatus = 'VALID';
+    record.resolutionValidationMessage = resolutionNote || 'Excluded by administrator.';
   } else {
     record.resolutionAction = action;
     if (action === 'CONFIRM_MATCH' || action === 'LINK_EXISTING') {
       record.matchStatus = 'VERIFIED_MATCH';
     }
+    record.resolutionValidationStatus = 'VALID';
   }
 
+  record.resolutionNote = String(resolutionNote || '').trim();
   record.resolvedBy = actorUserId || null;
   record.resolvedAt = new Date();
+  record.resolvedAgainstVersion = new Date();
+  record.resolutionHistory = [
+    ...(Array.isArray(record.resolutionHistory) ? record.resolutionHistory.slice(-19) : []),
+    {
+      action: record.resolutionAction,
+      actorUserId: actorUserId || null,
+      timestamp: record.resolvedAt,
+      note: record.resolutionNote,
+    },
+  ];
   await record.save();
 
   await MigrationSession.updateOne(
@@ -1007,13 +1767,155 @@ const resolveStagingConflict = async ({ sessionId, recordId, tenantId, action, t
           action: 'CONFLICT_RESOLVED',
           actorUserId: actorUserId || null,
           timestamp: new Date(),
-          details: { recordId: String(record._id), resolutionAction: record.resolutionAction },
+          details: {
+            recordId: String(record._id),
+            rowNumber: record.rowIndex + 1,
+            originalMatchStatus: record.originalMatchStatus,
+            resolutionAction: record.resolutionAction,
+            note: record.resolutionNote,
+          },
         },
       },
     }
   );
 
   return record;
+};
+
+const undoStagingResolution = async ({ sessionId, recordId, tenantId, actorUserId }) => {
+  const record = await MigrationStagingRecord.findOne({ _id: recordId, sessionId, tenantId });
+  if (!record) {
+    const err = new Error('Staging record not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (record.executionStatus === 'PROCESSED') {
+    const err = new Error('Cannot undo resolution for an already imported record.');
+    err.statusCode = 409;
+    throw err;
+  }
+  if (record.originalMatchStatus) {
+    record.matchStatus = record.originalMatchStatus;
+    record.matchEvidence = Array.isArray(record.originalMatchEvidence) ? record.originalMatchEvidence : [];
+    record.matchedClientProfileId = record.originalMatchedClientProfileId || null;
+    record.matchedEmployeeId = record.originalMatchedEmployeeId || null;
+  }
+  record.resolutionAction = 'PENDING';
+  record.resolutionNote = '';
+  record.mergeChoices = null;
+  record.resolvedIdentifiers = null;
+  record.resolutionValidationStatus = 'NONE';
+  record.resolutionValidationMessage = '';
+  record.resolvedBy = null;
+  record.resolvedAt = null;
+  record.resolutionHistory = [
+    ...(Array.isArray(record.resolutionHistory) ? record.resolutionHistory.slice(-19) : []),
+    {
+      action: 'UNDO',
+      actorUserId: actorUserId || null,
+      timestamp: new Date(),
+    },
+  ];
+  await record.save();
+
+  await MigrationSession.updateOne(
+    { _id: sessionId, tenantId },
+    {
+      $push: {
+        auditLogs: {
+          action: 'CONFLICT_RESOLUTION_UNDONE',
+          actorUserId: actorUserId || null,
+          timestamp: new Date(),
+          details: { recordId: String(record._id), rowNumber: record.rowIndex + 1 },
+        },
+      },
+    }
+  );
+
+  return record;
+};
+
+const bulkResolveStagingConflicts = async ({
+  sessionId,
+  tenantId,
+  recordIds = [],
+  action,
+  resolutionNote = '',
+  actorUserId,
+}) => {
+  if (!['SKIP', 'LINK_EXISTING', 'CREATE_NEW'].includes(action)) {
+    const err = new Error('Bulk resolution only supports SKIP or deterministic safe actions.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!Array.isArray(recordIds) || recordIds.length === 0) {
+    const err = new Error('Select at least one record for bulk resolution.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const safeIds = recordIds
+    .filter((id) => mongoose.Types.ObjectId.isValid(id))
+    .map((id) => new mongoose.Types.ObjectId(String(id)));
+  const records = await MigrationStagingRecord.find({
+    _id: { $in: safeIds },
+    sessionId,
+    tenantId,
+    executionStatus: { $ne: 'PROCESSED' },
+  });
+
+  // Never allow bulk merging or auto-resolving ambiguous identity collisions
+  if (action !== 'SKIP') {
+    const ambiguous = records.filter((r) => NON_AUTO_MERGE_STATUSES.includes(r.matchStatus));
+    if (ambiguous.length > 0) {
+      const err = new Error(
+        `${ambiguous.length} selected record(s) require individual human review and cannot be bulk-${action.toLowerCase().replace('_', ' ')}.`
+      );
+      err.statusCode = 409;
+      throw err;
+    }
+  }
+
+  let updated = 0;
+  const now = new Date();
+  const ops = records.map((r) => {
+    updated += 1;
+    const origMs = r.originalMatchStatus || r.matchStatus;
+    return {
+      updateOne: {
+        filter: { _id: r._id, tenantId, sessionId },
+        update: {
+          $set: {
+            originalMatchStatus: origMs,
+            resolutionAction: action,
+            resolutionNote: String(resolutionNote || (action === 'SKIP' ? 'Bulk skipped by administrator.' : '')).trim(),
+            resolutionValidationStatus: 'VALID',
+            resolvedBy: actorUserId || null,
+            resolvedAt: now,
+            resolvedAgainstVersion: now,
+          },
+        },
+      },
+    };
+  });
+  if (ops.length > 0) {
+    await MigrationStagingRecord.bulkWrite(ops, { ordered: false });
+  }
+
+  await MigrationSession.updateOne(
+    { _id: sessionId, tenantId },
+    {
+      $push: {
+        auditLogs: {
+          action: 'BULK_CONFLICT_RESOLVED',
+          actorUserId: actorUserId || null,
+          timestamp: now,
+          details: { action, count: updated, note: resolutionNote },
+        },
+      },
+    }
+  );
+
+  return { updated };
 };
 
 const extractUniquePlansFromStaging = async ({ sessionId, tenantId }) => {
@@ -1169,7 +2071,7 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
     : tenantId;
 
   const rows = await MigrationStagingRecord.find({ sessionId: sid, tenantId: tid })
-    .select('validationStatus matchStatus resolutionAction executionStatus matchedClientProfileId')
+    .select('validationStatus matchStatus originalMatchStatus resolutionAction resolvedAt executionStatus matchedClientProfileId')
     .lean();
 
   const summary = {
@@ -1181,7 +2083,11 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
     newMembers: 0,
     existingMembers: 0,
     archivedMatches: 0,
+    sharedContactMatches: 0,
     needsReview: 0,
+    resolvedConflicts: 0,
+    readyToImport: 0,
+    blockedRecords: 0,
     recordsToMigrate: 0,
     recordsToSkip: 0,
     migratedCount: 0,
@@ -1192,48 +2098,88 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
     if (r.executionStatus === 'PROCESSED') summary.migratedCount += 1;
     if (r.executionStatus === 'FAILED') summary.failedCount += 1;
 
-    // Mutually exclusive primary classification (sums exactly to totalUploaded)
+    if (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER') {
+      summary.recordsToSkip += 1;
+    }
+
+    const wasConflict = Boolean(
+      (r.originalMatchStatus && BLOCKING_MATCH_STATUSES.includes(r.originalMatchStatus)) ||
+      (r.resolvedAt && r.resolutionAction && r.resolutionAction !== 'PENDING')
+    );
+
     if (r.validationStatus === 'INVALID') {
       summary.invalidRecords += 1;
+      if (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER') {
+        summary.resolvedConflicts += 1;
+      } else {
+        summary.blockedRecords += 1;
+        summary.needsReview += 1;
+      }
       continue;
     }
     if (r.validationStatus === 'DUPLICATE') {
       summary.duplicateRows += 1;
+      if (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER') {
+        summary.resolvedConflicts += 1;
+      } else if (r.resolutionAction === 'PENDING') {
+        summary.needsReview += 1;
+      } else if (r.resolvedAt) {
+        summary.resolvedConflicts += 1;
+      }
       continue;
     }
 
     summary.validRecords += 1;
 
-    if (r.matchStatus === 'ARCHIVED_MATCH' && r.resolutionAction !== 'SKIP' && r.resolutionAction !== 'CREATE_NEW') {
+    if (r.matchStatus === 'SHARED_CONTACT_MATCH' && r.resolutionAction === 'PENDING') {
+      summary.sharedContactMatches += 1;
+    }
+
+    if (r.matchStatus === 'ARCHIVED_MATCH' && r.resolutionAction === 'PENDING') {
       summary.archivedMatches += 1;
+      summary.needsReview += 1;
+      summary.blockedRecords += 1;
     } else if (
-      [
-        'EXISTING_CONFLICT',
-        'PIN_CONFLICT',
-        'DEVICE_CONFLICT',
-        'DEVICE_PIN_INCOMPATIBLE',
-        'DEVICE_PIN_ALREADY_EXISTS',
-        'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
-        'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
-        'STALE_DEVICE_ASSOCIATION',
-        'MANUAL_REVIEW',
-        'UNMATCHED_BIOMETRIC',
-      ].includes(r.matchStatus) &&
+      BLOCKING_MATCH_STATUSES.includes(r.matchStatus) &&
       r.resolutionAction === 'PENDING'
     ) {
       summary.needsReview += 1;
-    } else if (r.matchStatus === 'NEW_MEMBER' || r.resolutionAction === 'CREATE_NEW') {
-      summary.newMembers += 1;
-    } else if (['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus) || r.matchedClientProfileId) {
+      summary.blockedRecords += 1;
+    } else if (r.matchStatus === 'SUGGESTED_MATCH' && r.resolutionAction === 'PENDING') {
+      summary.needsReview += 1;
       summary.existingMembers += 1;
     } else {
-      summary.newMembers += 1;
+      if (wasConflict && r.resolutionAction !== 'PENDING') {
+        summary.resolvedConflicts += 1;
+      }
+      if (r.matchStatus === 'NEW_MEMBER' || r.resolutionAction === 'CREATE_NEW') {
+        summary.newMembers += 1;
+      } else if (['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus) || r.matchedClientProfileId) {
+        summary.existingMembers += 1;
+      } else {
+        summary.newMembers += 1;
+      }
     }
 
-    if (r.resolutionAction === 'SKIP') {
-      summary.recordsToSkip += 1;
-    } else if (['CREATE_NEW', 'LINK_EXISTING', 'CONFIRM_MATCH', 'PRESERVE_LEGACY', 'RESTORE_ARCHIVED'].includes(r.resolutionAction)) {
+    if (
+      r.resolutionAction !== 'SKIP' &&
+      r.resolutionAction !== 'DEFER' &&
+      r.resolutionAction !== 'PENDING' &&
+      [
+        'CREATE_NEW',
+        'LINK_EXISTING',
+        'UPDATE_EXISTING',
+        'MERGE_EXISTING',
+        'CONFIRM_MATCH',
+        'PRESERVE_LEGACY',
+        'RESTORE_ARCHIVED',
+        'RESOLVE_IDENTIFIER',
+        'ASSOCIATE_DEVICE_USER',
+        'EDIT_RECORD',
+      ].includes(r.resolutionAction)
+    ) {
       summary.recordsToMigrate += 1;
+      summary.readyToImport += 1;
     }
   }
 
@@ -1361,10 +2307,17 @@ const diagnoseAndRepairStaleMemberReferences = async ({ tenantId, dryRun = true 
 };
 
 module.exports = {
+  BLOCKING_MATCH_STATUSES,
+  NON_AUTO_MERGE_STATUSES,
+  areNamesLikelySamePerson,
   applyMappingToRow,
   validateNormalizedRow,
+  validateCandidateIdentifier,
   stageAndReconcileSourceRows,
+  getStagingConflictDetail,
   resolveStagingConflict,
+  undoStagingResolution,
+  bulkResolveStagingConflicts,
   extractUniquePlansFromStaging,
   extractOrganizationEntitiesFromStaging,
   computeSessionReconciliationSummary,

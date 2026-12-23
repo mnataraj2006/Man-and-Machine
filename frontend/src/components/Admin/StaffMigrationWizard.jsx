@@ -25,6 +25,7 @@ import {
   Square,
 } from 'lucide-react';
 import { migrationService } from '../../services/migrationService.js';
+import ConflictResolutionDrawer from './Migration/ConflictResolutionDrawer.jsx';
 import MigrationResultsPanel from './MigrationResultsPanel.jsx';
 import MigrationHistoryTable from './MigrationHistoryTable.jsx';
 import DeviceConnectivityBadge, { resolveDeviceConnectivity } from './DeviceConnectivityBadge.jsx';
@@ -164,6 +165,7 @@ export default function StaffMigrationWizard({
 
   // Review Employees (Staging) state
   const [stagingRecords, setStagingRecords] = useState([]);
+  const [conflictDrawerRecordId, setConflictDrawerRecordId] = useState(null);
   const [stagingStats, setStagingStats] = useState(null);
   const [stagingFilter, setStagingFilter] = useState('ALL');
   const [stagingSearch, setStagingSearch] = useState('');
@@ -1595,16 +1597,25 @@ export default function StaffMigrationWizard({
                             </div>
                           </td>
                           <td className="py-2.5 px-3 text-right">
-                            <select
-                              value={r.resolutionAction || 'PENDING'}
-                              onChange={(e) => handleResolveRecord(r._id, e.target.value)}
-                              className="h-8 px-2 rounded-md bg-white border border-slate-300 text-xs text-slate-800"
-                            >
-                              <option value="CREATE_NEW">{RESOLUTION_LABELS.CREATE_NEW}</option>
-                              <option value="LINK_EXISTING">{RESOLUTION_LABELS.LINK_EXISTING}</option>
-                              <option value="UPDATE_EXISTING">{RESOLUTION_LABELS.UPDATE_EXISTING}</option>
-                              <option value="SKIP">{RESOLUTION_LABELS.SKIP}</option>
-                            </select>
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setConflictDrawerRecordId(r._id)}
+                                className="h-8 px-2.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium cursor-pointer"
+                              >
+                                {r.resolutionAction === 'PENDING' ? 'Resolve' : 'Details'}
+                              </button>
+                              <select
+                                value={r.resolutionAction || 'PENDING'}
+                                onChange={(e) => handleResolveRecord(r._id, e.target.value)}
+                                className="h-8 px-2 rounded-md bg-white border border-slate-300 text-xs text-slate-800"
+                              >
+                                <option value="CREATE_NEW">{RESOLUTION_LABELS.CREATE_NEW}</option>
+                                <option value="LINK_EXISTING">{RESOLUTION_LABELS.LINK_EXISTING}</option>
+                                <option value="UPDATE_EXISTING">{RESOLUTION_LABELS.UPDATE_EXISTING}</option>
+                                <option value="SKIP">{RESOLUTION_LABELS.SKIP}</option>
+                              </select>
+                            </div>
                           </td>
                         </tr>
                         {isExpanded && hasDetails && (
@@ -2065,6 +2076,18 @@ export default function StaffMigrationWizard({
           </div>
         </div>
       )}
+      <ConflictResolutionDrawer
+        open={Boolean(conflictDrawerRecordId && session?._id)}
+        sessionId={session?._id}
+        recordId={conflictDrawerRecordId}
+        onClose={() => setConflictDrawerRecordId(null)}
+        onNavigate={(nextId) => setConflictDrawerRecordId(nextId)}
+        onResolved={async () => {
+          if (session?._id) {
+            await loadSessionState(session._id, stagingPage);
+          }
+        }}
+      />
     </div>
   );
 }

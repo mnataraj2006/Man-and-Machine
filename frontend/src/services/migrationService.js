@@ -202,8 +202,42 @@ export const migrationService = {
     return handleRes(res);
   },
 
+  getConflictDetail: async (sessionId, recordId) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/staging/${recordId}/detail`, {
+      headers: jsonHeaders(),
+    });
+    return handleRes(res);
+  },
+
+  validateConflictIdentifier: async (sessionId, recordId, payload) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/staging/${recordId}/validate-identifier`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return handleRes(res);
+  },
+
   resolveConflict: async (sessionId, recordId, payload) => {
     const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/staging/${recordId}/resolve`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return handleRes(res);
+  },
+
+  undoConflictResolution: async (sessionId, recordId) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/staging/${recordId}/undo`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify({}),
+    });
+    return handleRes(res);
+  },
+
+  bulkResolveConflicts: async (sessionId, payload) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/staging/bulk-resolve`, {
       method: 'POST',
       headers: jsonHeaders(),
       body: JSON.stringify(payload),

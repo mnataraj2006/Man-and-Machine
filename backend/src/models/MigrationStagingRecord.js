@@ -80,6 +80,8 @@ const migrationStagingRecordSchema = new mongoose.Schema(
         'STALE_DEVICE_ASSOCIATION',
         'DUPLICATE_SOURCE_PIN',
         'DUPLICATE_CONFLICT',
+        'SHARED_CONTACT_MATCH',
+        'PLAN_CONFLICT',
         'RECONCILIATION_MISMATCH',
         'MANUAL_REVIEW',
       ],
@@ -112,8 +114,77 @@ const migrationStagingRecordSchema = new mongoose.Schema(
     },
     resolutionAction: {
       type: String,
-      enum: ['PENDING', 'CREATE_NEW', 'LINK_EXISTING', 'UPDATE_EXISTING', 'CONFIRM_MATCH', 'REJECT_MATCH', 'PRESERVE_LEGACY', 'RESTORE_ARCHIVED', 'SKIP', 'DEFER'],
+      enum: [
+        'PENDING',
+        'CREATE_NEW',
+        'LINK_EXISTING',
+        'UPDATE_EXISTING',
+        'MERGE_EXISTING',
+        'CONFIRM_MATCH',
+        'REJECT_MATCH',
+        'PRESERVE_LEGACY',
+        'RESTORE_ARCHIVED',
+        'RESOLVE_IDENTIFIER',
+        'ASSOCIATE_DEVICE_USER',
+        'EDIT_RECORD',
+        'SKIP',
+        'DEFER',
+      ],
       default: 'PENDING',
+    },
+    originalMatchStatus: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    originalMatchEvidence: {
+      type: [String],
+      default: [],
+    },
+    originalMatchedClientProfileId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ClientProfile',
+      default: null,
+    },
+    originalMatchedEmployeeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Employee',
+      default: null,
+    },
+    resolutionNote: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    mergeChoices: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    resolvedIdentifiers: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    correctedFields: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    resolutionValidationStatus: {
+      type: String,
+      enum: ['NONE', 'VALID', 'STALE', 'INVALID'],
+      default: 'NONE',
+    },
+    resolutionValidationMessage: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    resolvedAgainstVersion: {
+      type: Date,
+      default: null,
+    },
+    resolutionHistory: {
+      type: [mongoose.Schema.Types.Mixed],
+      default: [],
     },
     resolvedBy: {
       type: mongoose.Schema.Types.ObjectId,

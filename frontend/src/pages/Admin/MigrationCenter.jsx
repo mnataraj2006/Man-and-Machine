@@ -34,6 +34,7 @@ import MigrationStepper from '../../components/Admin/Migration/MigrationStepper.
 import MigrationFileDropzone from '../../components/Admin/Migration/MigrationFileDropzone.jsx';
 import UnifiedMigrationHistory, { getReconciledCounts } from '../../components/Admin/Migration/UnifiedMigrationHistory.jsx';
 import MigrationLandingView from '../../components/Admin/Migration/MigrationLandingView.jsx';
+import ConflictResolutionDrawer from '../../components/Admin/Migration/ConflictResolutionDrawer.jsx';
 import DeviceConnectivityBadge, { resolveDeviceConnectivity } from '../../components/Admin/DeviceConnectivityBadge.jsx';
 import { formatMigrationStatus, toneClasses } from '../../utils/migrationStatus.js';
 
@@ -113,6 +114,9 @@ export default function MigrationCenter() {
   const [stagingTotal, setStagingTotal] = useState(0);
   const [stagingTotalPages, setStagingTotalPages] = useState(1);
   const [reconciliationSummary, setReconciliationSummary] = useState(null);
+  const [conflictDrawerRecordId, setConflictDrawerRecordId] = useState(null);
+  const [selectedStagingIds, setSelectedStagingIds] = useState([]);
+  const [bulkActionBusy, setBulkActionBusy] = useState(false);
 
   // Plans & Sync Results
   const [extractedPlans, setExtractedPlans] = useState([]);
@@ -448,6 +452,45 @@ export default function MigrationCenter() {
     }
   };
 
+  const handleBulkSkipSelected = async () => {
+    if (!activeSession?._id || selectedStagingIds.length === 0) return;
+    if (!window.confirm(`Skip ${selectedStagingIds.length} selected record(s)? They will be excluded from this migration and listed in the report.`)) return;
+    setBulkActionBusy(true);
+    try {
+      await migrationService.bulkResolveConflicts(activeSession._id, {
+        recordIds: selectedStagingIds,
+        action: 'SKIP',
+        resolutionNote: 'Bulk skipped by administrator from preview table.',
+      });
+      setSelectedStagingIds([]);
+      await refreshActiveSession(activeSession._id);
+    } catch (err) {
+      setError(err.message || 'Bulk skip failed.');
+    } finally {
+      setBulkActionBusy(false);
+    }
+  };
+
+  const handleOpenNextConflict = async () => {
+    if (!activeSession?._id) return;
+    try {
+      const res = await migrationService.listStagingRecords(activeSession._id, {
+        category: 'MEMBERS',
+        classification: 'NEEDS_REVIEW',
+        page: 1,
+        limit: 1,
+      });
+      const first = (res.records || [])[0];
+      if (first?._id) {
+        setConflictDrawerRecordId(first._id);
+      } else {
+        setNotice('All conflicts have been resolved!');
+      }
+    } catch (err) {
+      setError(err.message || 'Could not load next conflict.');
+    }
+  };
+
   const handleResolveConflict = async (recordId, action) => {
     if (!activeSession) return;
     setBusy(true);
@@ -526,7 +569,12 @@ export default function MigrationCenter() {
         archived: reconciliationSummary.archivedMatches ?? 0,
         duplicates: reconciliationSummary.duplicateRows ?? 0,
         invalid: reconciliationSummary.invalidRecords ?? 0,
-        attention: (reconciliationSummary.needsReview ?? 0) + (reconciliationSummary.archivedMatches ?? 0),
+        resolved: reconciliationSummary.resolvedConflicts ?? 0,
+        readyToImport: reconciliationSummary.readyToImport ?? reconciliationSummary.recordsToMigrate ?? 0,
+        skipped: reconciliationSummary.recordsToSkip ?? 0,
+        blocked: reconciliationSummary.blockedRecords ?? 0,
+        sharedContact: reconciliationSummary.sharedContactMatches ?? 0,
+        attention: reconciliationSummary.needsReview ?? 0,
         needsReview: reconciliationSummary.needsReview ?? 0,
       };
     }
@@ -556,6 +604,11 @@ export default function MigrationCenter() {
       biometricConflicts,
       existingDeviceUsers,
       needsReview,
+      resolved: stagingRecords.filter((r) => r.resolvedAt && r.resolutionAction !== 'PENDING').length,
+      readyToImport: stagingRecords.filter((r) => r.validationStatus === 'VALID' && r.resolutionAction !== 'SKIP' && r.resolutionAction !== 'PENDING').length,
+      skipped: stagingRecords.filter((r) => r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER').length,
+      blocked: needsReview + invalid,
+      sharedContact: stagingRecords.filter((r) => r.matchStatus === 'SHARED_CONTACT_MATCH').length,
       attention: needsReview + archived + invalid,
     };
   }, [reconciliationSummary, stagingRecords, stagingTotal]);
@@ -1469,14 +1522,13 @@ export default function MigrationCenter() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
                 {[
-                  { label: 'Total Uploaded', value: counts.total, key: 'ALL' },
-                  { label: 'New Members', value: counts.newMems, key: 'NEW_MEMBER' },
-                  { label: 'Existing Members', value: counts.existing, key: 'EXISTING_MATCH' },
-                  { label: 'Duplicate Rows', value: counts.duplicates, key: 'DUPLICATE' },
-                  { label: 'Invalid Records', value: counts.invalid, key: 'INVALID' },
-                  { label: 'Needs Review', value: counts.needsReview + counts.archived, key: 'NEEDS_REVIEW' },
+                  { label: 'Total Records', value: counts.total, key: 'ALL', tone: 'text-[#F5F5F7]' },
+                  { label: 'Ready to Import', value: counts.readyToImport ?? counts.newMems, key: 'READY_TO_IMPORT', tone: 'text-emerald-400' },
+                  { label: 'Needs Review', value: counts.needsReview, key: 'NEEDS_REVIEW', tone: counts.needsReview > 0 ? 'text-amber-300' : 'text-[#F5F5F7]' },
+                  { label: 'Resolved', value: counts.resolved ?? 0, key: 'RESOLVED', tone: 'text-sky-400' },
+                  { label: 'Skipped', value: counts.skipped ?? 0, key: 'SKIPPED', tone: 'text-[#9CA0A8]' },
                 ].map((stat) => (
                   <button
                     key={stat.label}
@@ -1485,33 +1537,55 @@ export default function MigrationCenter() {
                       setClassificationFilter(stat.key);
                       setStagingPage(1);
                     }}
-                    className={`text-left bg-[#16161A] border rounded-xl p-3.5 cursor-pointer transition-colors ${
+                    className={`text-left bg-[#16161A] border rounded-lg px-3.5 py-2.5 cursor-pointer transition-colors ${
                       classificationFilter === stat.key ? 'border-[#F03B2E]' : 'border-[#2A2A32] hover:border-[#3A3A44]'
                     }`}
                   >
                     <span className="text-[10px] font-mono uppercase text-[#9CA0A8] block">{stat.label}</span>
-                    <span className="font-mono text-xl font-bold text-[#F5F5F7] mt-1 block">{stat.value}</span>
+                    <span className={`font-mono text-lg font-bold mt-0.5 block ${stat.tone}`}>{stat.value}</span>
                   </button>
                 ))}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#9CA0A8]">
                 <span>
-                  Reconciled <strong className="text-[#F5F5F7]">{counts.total}</strong> uploaded:{' '}
-                  <strong className="text-emerald-400">{counts.newMems}</strong> new +{' '}
-                  <strong className="text-sky-400">{counts.existing}</strong> existing +{' '}
-                  {counts.archived > 0 && <><strong className="text-amber-300">{counts.archived}</strong> archived + </>}
-                  <strong className="text-amber-400">{counts.duplicates}</strong> duplicate +{' '}
-                  <strong className="text-rose-400">{counts.invalid}</strong> invalid +{' '}
-                  <strong className="text-orange-300">{counts.needsReview}</strong> review ·{' '}
+                  <strong className="text-[#F5F5F7]">{counts.total}</strong> total:{' '}
+                  <strong className="text-emerald-400">{counts.newMems}</strong> new ·{' '}
+                  <strong className="text-sky-400">{counts.existing}</strong> existing ·{' '}
+                  {counts.sharedContact > 0 && <><strong className="text-amber-300">{counts.sharedContact}</strong> shared phone · </>}
+                  {counts.archived > 0 && <><strong className="text-orange-300">{counts.archived}</strong> deleted · </>}
+                  <strong className="text-amber-400">{counts.duplicates}</strong> duplicate ·{' '}
+                  <strong className="text-rose-400">{counts.invalid}</strong> invalid ·{' '}
+                  <strong className="text-amber-300">{counts.needsReview}</strong> review ·{' '}
                   <strong className="text-[#F5F5F7]">{extractedPlans.length}</strong> plan(s)
                 </span>
-                <button
-                  type="button"
-                  onClick={handleExportIssuesCsv}
+                <div className="flex items-center gap-2">
+                  {counts.needsReview > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleOpenNextConflict}
+                      className="px-2.5 py-1 rounded bg-[#F03B2E] hover:bg-[#D93226] text-white text-[11px] font-semibold cursor-pointer"
+                    >
+                      Review Next Conflict ({counts.needsReview})
+                    </button>
+                  )}
+                  {selectedStagingIds.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={bulkActionBusy}
+                      onClick={handleBulkSkipSelected}
+                      className="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-amber-200 text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                    >
+                      Skip Selected ({selectedStagingIds.length})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleExportIssuesCsv}
                   className="px-2.5 py-1 rounded bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[11px] font-medium text-[#F5F5F7] cursor-pointer"
                 >
                   Export Issues CSV
                 </button>
+                </div>
               </div>
 
               {/* Membership Plan Reconciliation (Inline) */}
@@ -1700,6 +1774,11 @@ export default function MigrationCenter() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   {[
                     { key: 'ALL', label: 'All Records' },
+                    { key: 'NEEDS_REVIEW', label: 'Needs Review' },
+                    { key: 'READY_TO_IMPORT', label: 'Ready to Import' },
+                    { key: 'RESOLVED', label: 'Resolved' },
+                    { key: 'SKIPPED', label: 'Skipped' },
+                    { key: 'SHARED_CONTACT', label: 'Shared Phone' },
                     { key: 'NEW_MEMBER', label: 'New Members' },
                     { key: 'EXISTING_MATCH', label: 'Existing Matches' },
                     { key: 'ARCHIVED_MATCH', label: 'Deleted Members' },
@@ -1708,7 +1787,7 @@ export default function MigrationCenter() {
                     { key: 'BIOMETRIC_CONFLICT', label: 'Biometric Conflicts' },
                     { key: 'EXISTING_DEVICE_USER', label: 'Existing Device Users' },
                     { key: 'INVALID', label: 'Invalid Records' },
-                    { key: 'NEEDS_REVIEW', label: 'Needs Review' },
+                    { key: 'BLOCKED', label: 'Blocked' },
                   ].map((pill) => (
                     <button
                       key={pill.key}
@@ -1730,28 +1809,43 @@ export default function MigrationCenter() {
 
                 <div className="overflow-auto max-h-[520px] border border-[#2A2A32] rounded-lg">
                   <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 z-10 bg-[#16161A] border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[11px]">
+                    <thead className="sticky top-0 z-10 bg-[#16161A] border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[10px]">
                       <tr>
-                        <th className="py-2.5 px-3">Row #</th>
-                        <th className="py-2.5 px-3">Original Member ID</th>
-                        <th className="py-2.5 px-3">GymOS Member ID</th>
-                        <th className="py-2.5 px-3">Biometric PIN</th>
-                        <th className="py-2.5 px-3">Member Name</th>
-                        <th className="py-2.5 px-3">Phone</th>
-                        <th className="py-2.5 px-3">Membership Plan</th>
-                        <th className="py-2.5 px-3">Start → Expiry</th>
-                        <th className="py-2.5 px-3">Classification</th>
-                        <th className="py-2.5 px-3">Biometric / Action</th>
+                        <th className="py-2.5 px-2 w-8">
+                          <input
+                            type="checkbox"
+                            aria-label="Select visible rows"
+                            checked={stagingRecords.length > 0 && stagingRecords.every((r) => selectedStagingIds.includes(r._id))}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedStagingIds(Array.from(new Set([...selectedStagingIds, ...stagingRecords.map((r) => r._id)])));
+                              } else {
+                                const vis = new Set(stagingRecords.map((r) => r._id));
+                                setSelectedStagingIds(selectedStagingIds.filter((id) => !vis.has(id)));
+                              }
+                            }}
+                          />
+                        </th>
+                        <th className="py-2.5 px-2.5">Row #</th>
+                        <th className="py-2.5 px-2.5">Original ID</th>
+                        <th className="py-2.5 px-2.5">GymOS ID</th>
+                        <th className="py-2.5 px-2.5">Biometric PIN</th>
+                        <th className="py-2.5 px-2.5">Member Name</th>
+                        <th className="py-2.5 px-2.5">Phone</th>
+                        <th className="py-2.5 px-2.5">Plan / Dates</th>
+                        <th className="py-2.5 px-2.5">Classification</th>
+                        <th className="py-2.5 px-2.5">Status</th>
+                        <th className="py-2.5 px-2.5 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#2A2A32]">
                       {stagingLoading ? (
                         <tr>
-                          <td colSpan={10} className="py-8 text-center text-[#9CA0A8]">Loading records...</td>
+                          <td colSpan={11} className="py-8 text-center text-[#9CA0A8]">Loading records...</td>
                         </tr>
                       ) : stagingRecords.length === 0 ? (
                         <tr>
-                          <td colSpan={10} className="py-8 text-center text-[#9CA0A8]">
+                          <td colSpan={11} className="py-8 text-center text-[#9CA0A8]">
                             No records match your search or filter criteria.
                           </td>
                         </tr>
@@ -1760,43 +1854,119 @@ export default function MigrationCenter() {
                         const sDt = d.startDate ? new Date(d.startDate).toLocaleDateString() : '—';
                         const eDt = d.expiryDate ? new Date(d.expiryDate).toLocaleDateString() : '—';
                         const reasonText = [...(r.validationErrors || []), ...(r.matchEvidence || [])].filter(Boolean)[0] || '';
+                        const isLinkedSamePerson =
+                          Boolean(r.matchedClientProfileId?.clientId) &&
+                          (
+                            ['LINK_EXISTING', 'CONFIRM_MATCH', 'UPDATE_EXISTING', 'MERGE_EXISTING', 'RESTORE_ARCHIVED'].includes(r.resolutionAction) ||
+                            r.matchStatus === 'VERIFIED_MATCH'
+                          );
                         const gymosIdDisplay =
-                          r.matchedClientProfileId?.clientId ||
-                          d.proposedGymosId ||
-                          (d.legacyMemberId && /^[1-9]\d{0,8}$/.test(String(d.legacyMemberId).trim())
-                            ? String(d.legacyMemberId).trim()
-                            : 'Auto-Seq');
+                          isLinkedSamePerson
+                            ? r.matchedClientProfileId.clientId
+                            : (r.resolvedIdentifiers?.gymosMemberId ||
+                              d.proposedGymosId ||
+                              (d.legacyMemberId && /^[1-9]\d{0,8}$/.test(String(d.legacyMemberId).trim())
+                                ? String(d.legacyMemberId).trim()
+                                : 'Auto-Seq'));
                         const bioPinDisplay =
-                          d.proposedBiometricPin ||
+                          r.resolvedIdentifiers?.biometricPin ||
                           d.biometricPin ||
+                          d.proposedBiometricPin ||
                           (gymosIdDisplay !== 'Auto-Seq' ? gymosIdDisplay : 'Auto-Seq');
                         const badge =
                           r.validationStatus === 'INVALID'
                             ? { label: 'Invalid Record', cls: 'bg-rose-500/20 text-rose-300' }
                             : r.validationStatus === 'DUPLICATE'
-                              ? { label: 'Duplicate', cls: 'bg-amber-500/20 text-amber-300' }
+                              ? { label: 'Duplicate Member', cls: 'bg-amber-500/20 text-amber-300' }
                               : r.matchStatus === 'ARCHIVED_MATCH'
-                                ? { label: 'Deleted Member — Restore or Resolve', cls: 'bg-orange-500/20 text-orange-300' }
-                                : r.matchStatus === 'UNMATCHED_BIOMETRIC'
-                                  ? { label: 'New Member — Existing Device User', cls: 'bg-cyan-500/20 text-cyan-300' }
-                                  : ['PIN_CONFLICT', 'DEVICE_CONFLICT'].includes(r.matchStatus)
+                                ? { label: 'Deleted Member', cls: 'bg-orange-500/20 text-orange-300' }
+                                : ['UNMATCHED_BIOMETRIC', 'DEVICE_PIN_ALREADY_EXISTS', 'EXISTING_DEVICE_USER_MATCH'].includes(r.matchStatus)
+                                  ? { label: 'Existing Device User', cls: 'bg-cyan-500/20 text-cyan-300' }
+                                  : ['PIN_CONFLICT', 'DEVICE_CONFLICT', 'DEVICE_PIN_INCOMPATIBLE', 'PIN_ASSIGNED_TO_ACTIVE_MEMBER', 'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE', 'STALE_DEVICE_ASSOCIATION'].includes(r.matchStatus)
                                     ? { label: 'Biometric Conflict', cls: 'bg-rose-500/20 text-rose-300' }
-                                    : ['EXISTING_CONFLICT', 'MANUAL_REVIEW'].includes(r.matchStatus)
-                                      ? { label: 'ID Conflict', cls: 'bg-amber-500/20 text-amber-300' }
-                                      : ['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus) || r.matchedClientProfileId
-                                        ? { label: 'Existing Match', cls: 'bg-sky-500/20 text-sky-300' }
-                                        : { label: 'New Member', cls: 'bg-emerald-500/20 text-emerald-300' };
+                                    : r.matchStatus === 'SHARED_CONTACT_MATCH'
+                                      ? { label: 'Shared Phone Match', cls: 'bg-amber-500/20 text-amber-300' }
+                                      : r.matchStatus === 'MANUAL_REVIEW'
+                                        ? { label: 'Possible Match', cls: 'bg-amber-500/20 text-amber-300' }
+                                        : r.matchStatus === 'EXISTING_CONFLICT'
+                                          ? { label: 'ID Conflict', cls: 'bg-rose-500/20 text-rose-300' }
+                                          : r.matchStatus === 'PLAN_CONFLICT'
+                                            ? { label: 'Plan Conflict', cls: 'bg-violet-500/20 text-violet-300' }
+                                            : ['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus) || r.matchedClientProfileId
+                                              ? { label: 'Existing Member Match', cls: 'bg-sky-500/20 text-sky-300' }
+                                              : { label: 'New Member', cls: 'bg-emerald-500/20 text-emerald-300' };
+
+                        const isNeedsReview =
+                          r.resolutionAction === 'PENDING' &&
+                          (
+                            r.validationStatus === 'INVALID' ||
+                            r.validationStatus === 'DUPLICATE' ||
+                            [
+                              'EXISTING_CONFLICT',
+                              'PIN_CONFLICT',
+                              'DEVICE_CONFLICT',
+                              'DEVICE_PIN_INCOMPATIBLE',
+                              'DEVICE_PIN_ALREADY_EXISTS',
+                              'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+                              'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+                              'STALE_DEVICE_ASSOCIATION',
+                              'SHARED_CONTACT_MATCH',
+                              'PLAN_CONFLICT',
+                              'MANUAL_REVIEW',
+                              'UNMATCHED_BIOMETRIC',
+                              'ARCHIVED_MATCH',
+                              'SUGGESTED_MATCH',
+                            ].includes(r.matchStatus)
+                          );
+
+                        const statusBadge =
+                          r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER'
+                            ? { label: 'Skipped', cls: 'bg-[#2A2A32] text-[#9CA0A8]' }
+                            : r.validationStatus === 'INVALID' && r.resolutionAction === 'PENDING'
+                              ? { label: 'Blocked', cls: 'bg-rose-500/20 text-rose-300' }
+                              : isNeedsReview
+                                ? { label: 'Needs Review', cls: 'bg-amber-500/20 text-amber-300' }
+                                : r.resolvedAt && r.resolutionAction !== 'PENDING'
+                                  ? { label: 'Resolved', cls: 'bg-sky-500/20 text-sky-300' }
+                                  : { label: 'Ready to Import', cls: 'bg-emerald-500/20 text-emerald-300' };
+
+                        const actionLabel =
+                          r.validationStatus === 'INVALID' && r.resolutionAction === 'PENDING'
+                            ? 'Fix Record'
+                            : r.matchStatus === 'ARCHIVED_MATCH' && r.resolutionAction === 'PENDING'
+                              ? 'Restore Member'
+                              : ['UNMATCHED_BIOMETRIC', 'DEVICE_PIN_ALREADY_EXISTS'].includes(r.matchStatus) && r.resolutionAction === 'PENDING'
+                                ? 'Review Device User'
+                                : r.matchStatus === 'SUGGESTED_MATCH' && r.resolutionAction === 'PENDING'
+                                  ? 'Review Match'
+                                  : isNeedsReview
+                                    ? 'Resolve Conflict'
+                                    : 'View Details';
+
                         return (
                           <tr key={r._id} className="hover:bg-[#1E1E24]/40">
-                            <td className="py-2 px-3 font-mono text-[#9CA0A8]">{Number(r.rowIndex || 0) + 1}</td>
-                            <td className="py-2 px-3 font-mono text-[#9CA0A8]">{d.legacyMemberId || '—'}</td>
-                            <td className="py-2 px-3 font-mono font-bold text-emerald-400">{gymosIdDisplay}</td>
-                            <td className="py-2 px-3 font-mono text-[#F5F5F7]">{bioPinDisplay}</td>
-                            <td className="py-2 px-3 font-semibold text-[#F5F5F7]">{d.fullName || '—'}</td>
-                            <td className="py-2 px-3 font-mono">{d.phone || '—'}</td>
-                            <td className="py-2 px-3">{d.planName || '—'}</td>
-                            <td className="py-2 px-3 font-mono text-[11px]">{sDt} → {eDt}</td>
-                            <td className="py-2 px-3">
+                            <td className="py-2 px-2">
+                              <input
+                                type="checkbox"
+                                aria-label={`Select row ${Number(r.rowIndex || 0) + 1}`}
+                                checked={selectedStagingIds.includes(r._id)}
+                                onChange={(e) => {
+                                  if (e.target.checked) setSelectedStagingIds((p) => [...p, r._id]);
+                                  else setSelectedStagingIds((p) => p.filter((id) => id !== r._id));
+                                }}
+                              />
+                            </td>
+                            <td className="py-2 px-2.5 font-mono text-[#9CA0A8]">{Number(r.rowIndex || 0) + 1}</td>
+                            <td className="py-2 px-2.5 font-mono text-[#9CA0A8]">{d.legacyMemberId || '—'}</td>
+                            <td className="py-2 px-2.5 font-mono font-bold text-emerald-400">{gymosIdDisplay}</td>
+                            <td className="py-2 px-2.5 font-mono text-[#F5F5F7]">{bioPinDisplay}</td>
+                            <td className="py-2 px-2.5 font-semibold text-[#F5F5F7]">{d.fullName || '—'}</td>
+                            <td className="py-2 px-2.5 font-mono">{d.phone || '—'}</td>
+                            <td className="py-2 px-2.5">
+                              <div className="truncate max-w-[160px]">{d.planName || '—'}</div>
+                              <div className="font-mono text-[10px] text-[#9CA0A8]">{sDt} → {eDt}</div>
+                            </td>
+                            <td className="py-2 px-2.5">
                               <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${badge.cls}`}>
                                 {badge.label}
                               </span>
@@ -1806,25 +1976,44 @@ export default function MigrationCenter() {
                                 </div>
                               )}
                               {reasonText && (
-                                <div className="text-[10px] text-[#9CA0A8] mt-0.5 max-w-[200px] truncate" title={reasonText}>
+                                <div className="text-[10px] text-[#9CA0A8] mt-0.5 max-w-[210px] truncate" title={reasonText}>
                                   {reasonText}
                                 </div>
                               )}
                             </td>
-                            <td className="py-2 px-3 text-[11px] text-[#9CA0A8]">
-                              {bioPinDisplay !== 'Auto-Seq' ? `PIN ${bioPinDisplay}` : 'Auto-assigned on import'}
-                              {r.resolutionAction === 'PENDING' && r.matchStatus === 'ARCHIVED_MATCH' && (
-                                <div className="flex gap-1 mt-1">
-                                  <button type="button" onClick={() => handleResolveConflict(r._id, 'RESTORE_ARCHIVED')} className="px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 text-[10px] cursor-pointer">Restore</button>
-                                  <button type="button" onClick={() => handleResolveConflict(r._id, 'SKIP')} className="px-1.5 py-0.5 rounded bg-[#1E1E24] text-[10px] cursor-pointer">Skip</button>
+                            <td className="py-2 px-2.5">
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap ${statusBadge.cls}`}>
+                                {statusBadge.label}
+                              </span>
+                              {r.resolutionAction && r.resolutionAction !== 'PENDING' && r.resolvedAt && (
+                                <div className="text-[10px] text-[#9CA0A8] mt-0.5 font-mono">
+                                  {r.resolutionAction.replace(/_/g, ' ')}
                                 </div>
                               )}
-                              {r.resolutionAction === 'PENDING' && ['EXISTING_CONFLICT', 'SUGGESTED_MATCH'].includes(r.matchStatus) && (
-                                <div className="flex gap-1 mt-1">
-                                  <button type="button" onClick={() => handleResolveConflict(r._id, 'LINK_EXISTING')} className="px-1.5 py-0.5 rounded bg-[#1E1E24] text-[10px] cursor-pointer">Link</button>
-                                  <button type="button" onClick={() => handleResolveConflict(r._id, 'SKIP')} className="px-1.5 py-0.5 rounded bg-[#1E1E24] text-[10px] cursor-pointer">Skip</button>
-                                </div>
-                              )}
+                            </td>
+                            <td className="py-2 px-2.5 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setConflictDrawerRecordId(r._id)}
+                                  className={`px-2 py-1 rounded text-[11px] font-medium cursor-pointer border ${
+                                    isNeedsReview
+                                      ? 'bg-[#F03B2E] border-[#F03B2E] text-white hover:bg-[#D93226]'
+                                      : 'bg-[#16161A] border-[#2A2A32] text-[#D1D5DB] hover:text-white hover:border-[#3A3A44]'
+                                  }`}
+                                >
+                                  {actionLabel}
+                                </button>
+                                {isNeedsReview && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleResolveConflict(r._id, 'SKIP')}
+                                    className="px-2 py-1 rounded text-[11px] bg-[#1E1E24] border border-[#2A2A32] text-[#9CA0A8] hover:text-white cursor-pointer"
+                                  >
+                                    Skip
+                                  </button>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         );
@@ -2339,6 +2528,18 @@ export default function MigrationCenter() {
           </div>
         </div>
       )}
+      <ConflictResolutionDrawer
+        open={Boolean(conflictDrawerRecordId && activeSession?._id)}
+        sessionId={activeSession?._id}
+        recordId={conflictDrawerRecordId}
+        onClose={() => setConflictDrawerRecordId(null)}
+        onNavigate={(nextId) => setConflictDrawerRecordId(nextId)}
+        onResolved={async () => {
+          if (activeSession?._id) {
+            await refreshActiveSession(activeSession._id);
+          }
+        }}
+      />
     </div>
   );
 }

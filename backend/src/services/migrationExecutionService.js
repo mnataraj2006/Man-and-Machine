@@ -475,6 +475,8 @@ const approveMigrationSession = async ({ sessionId, tenantId, actorUserId, note 
           'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
           'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
           'STALE_DEVICE_ASSOCIATION',
+          'SHARED_CONTACT_MATCH',
+          'PLAN_CONFLICT',
           'SUGGESTED_MATCH',
           'MANUAL_REVIEW',
         ],
@@ -862,14 +864,19 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           if (category === 'MEMBERS') {
             let targetProfile = null;
             const biometricMode = session.config?.biometricMode || 'MEMBER_ONLY';
-            const rawPin = String(d.biometricPin || d.proposedBiometricPin || '').trim();
+            const rawPin = String(
+              rec.resolvedIdentifiers?.biometricPin || d.biometricPin || d.proposedBiometricPin || ''
+            ).trim();
             const effectivePin =
               rawPin ||
               (biometricMode === 'SAME_AS_MEMBER_ID' && d.legacyMemberId && memberIdService.isValidNumericMemberId(d.legacyMemberId)
                 ? String(d.legacyMemberId).trim()
                 : '');
 
-            if (rec.matchedClientProfileId && ['LINK_EXISTING', 'CONFIRM_MATCH', 'RESTORE_ARCHIVED'].includes(rec.resolutionAction)) {
+            if (
+              rec.matchedClientProfileId &&
+              ['LINK_EXISTING', 'CONFIRM_MATCH', 'RESTORE_ARCHIVED', 'UPDATE_EXISTING', 'MERGE_EXISTING'].includes(rec.resolutionAction)
+            ) {
               targetProfile = await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId });
               if (!targetProfile) throw new Error('Matched ClientProfile not found.');
               if (rec.resolutionAction === 'RESTORE_ARCHIVED' && (targetProfile.isDeleted || targetProfile.status === 'INACTIVE')) {
@@ -888,6 +895,32 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                     { $set: { isDeleted: false, deletedAt: null, status: 'ACTIVE' } }
                   );
                 }
+              } else if (rec.resolutionAction === 'UPDATE_EXISTING' || rec.resolutionAction === 'MERGE_EXISTING') {
+                const choices = rec.mergeChoices && typeof rec.mergeChoices === 'object' ? rec.mergeChoices : {};
+                let dirty = false;
+                const pickIncoming = (fieldKey) =>
+                  rec.resolutionAction === 'UPDATE_EXISTING'
+                    ? choices[fieldKey] === 'INCOMING' || choices[fieldKey] === true
+                    : choices[fieldKey] === 'INCOMING';
+                if (pickIncoming('name') && d.fullName && d.fullName !== targetProfile.name) {
+                  targetProfile.name = d.fullName;
+                  dirty = true;
+                }
+                if (pickIncoming('phone') && d.phone && d.phone !== targetProfile.phone) {
+                  targetProfile.phone = d.phone;
+                  dirty = true;
+                }
+                if (pickIncoming('email') && d.email && d.email !== targetProfile.email) {
+                  targetProfile.email = d.email;
+                  dirty = true;
+                }
+                if (!targetProfile.legacyMemberId && d.legacyMemberId) {
+                  targetProfile.legacyMemberId = d.legacyMemberId;
+                  dirty = true;
+                }
+                if (dirty) {
+                  await targetProfile.save();
+                }
               }
             } else {
               // Preserve original imported Member ID & biometric PIN when valid & non-colliding
@@ -900,7 +933,9 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 ...(d.trainerName && !recordTrainerUserId ? { unresolvedTrainerName: d.trainerName } : {}),
               };
 
-              const rawImportedId = String(d.legacyMemberId || d.biometricPin || '').trim();
+              const rawImportedId = String(
+                rec.resolvedIdentifiers?.gymosMemberId || d.proposedGymosId || d.legacyMemberId || d.biometricPin || ''
+              ).trim();
               const isImportedNumeric =
                 memberIdService.isValidNumericMemberId(rawImportedId) &&
                 !memberIdService.isReservedMemberId(rawImportedId);
@@ -1486,7 +1521,10 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
 
             let emp = null;
             let empAction = 'CREATED';
-            if (rec.matchedEmployeeId && ['LINK_EXISTING', 'UPDATE_EXISTING'].includes(rec.resolutionAction)) {
+            if (
+              rec.matchedEmployeeId &&
+              ['LINK_EXISTING', 'UPDATE_EXISTING', 'MERGE_EXISTING', 'RESTORE_ARCHIVED'].includes(rec.resolutionAction)
+            ) {
               emp = await Employee.findOne({ _id: rec.matchedEmployeeId, tenantId });
               if (!emp) throw new Error('Matched Employee profile not found.');
             } else {

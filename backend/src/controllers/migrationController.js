@@ -20,8 +20,13 @@ const {
 } = require('../services/migrationFinancialService');
 const ClientProfile = require('../models/ClientProfile');
 const {
+  BLOCKING_MATCH_STATUSES,
   stageAndReconcileSourceRows,
+  getStagingConflictDetail,
   resolveStagingConflict,
+  undoStagingResolution,
+  bulkResolveStagingConflicts,
+  validateCandidateIdentifier,
   extractUniquePlansFromStaging,
   extractOrganizationEntitiesFromStaging,
   computeSessionReconciliationSummary,
@@ -532,6 +537,14 @@ exports.listStagingRecords = async (req, res) => {
           filter.validationStatus = 'VALID';
           filter.matchStatus = { $in: ['EXISTING_CONFLICT', 'MANUAL_REVIEW'] };
           break;
+        case 'SHARED_CONTACT':
+          filter.validationStatus = 'VALID';
+          filter.matchStatus = 'SHARED_CONTACT_MATCH';
+          break;
+        case 'PLAN_CONFLICT':
+          filter.validationStatus = 'VALID';
+          filter.matchStatus = 'PLAN_CONFLICT';
+          break;
         case 'BIOMETRIC_CONFLICT':
           filter.validationStatus = 'VALID';
           filter.matchStatus = {
@@ -556,24 +569,49 @@ exports.listStagingRecords = async (req, res) => {
         case 'INVALID':
           filter.validationStatus = 'INVALID';
           break;
-        case 'NEEDS_REVIEW':
+        case 'READY_TO_IMPORT':
           filter.validationStatus = 'VALID';
-          filter.matchStatus = {
+          filter.resolutionAction = {
             $in: [
-              'EXISTING_CONFLICT',
-              'PIN_CONFLICT',
-              'DEVICE_CONFLICT',
-              'DEVICE_PIN_INCOMPATIBLE',
-              'DEVICE_PIN_ALREADY_EXISTS',
-              'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
-              'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
-              'STALE_DEVICE_ASSOCIATION',
-              'MANUAL_REVIEW',
-              'UNMATCHED_BIOMETRIC',
-              'ARCHIVED_MATCH',
+              'CREATE_NEW',
+              'LINK_EXISTING',
+              'UPDATE_EXISTING',
+              'MERGE_EXISTING',
+              'CONFIRM_MATCH',
+              'PRESERVE_LEGACY',
+              'RESTORE_ARCHIVED',
+              'RESOLVE_IDENTIFIER',
+              'ASSOCIATE_DEVICE_USER',
+              'EDIT_RECORD',
             ],
           };
-          filter.resolutionAction = 'PENDING';
+          break;
+        case 'RESOLVED':
+          filter.resolvedAt = { $ne: null };
+          filter.resolutionAction = { $ne: 'PENDING' };
+          break;
+        case 'SKIPPED':
+          filter.resolutionAction = { $in: ['SKIP', 'DEFER'] };
+          break;
+        case 'BLOCKED':
+          filter.$or = [
+            { validationStatus: 'INVALID', resolutionAction: { $nin: ['SKIP', 'DEFER'] } },
+            {
+              validationStatus: 'VALID',
+              matchStatus: { $in: BLOCKING_MATCH_STATUSES },
+              resolutionAction: 'PENDING',
+            },
+          ];
+          break;
+        case 'NEEDS_REVIEW':
+          filter.$or = [
+            { validationStatus: { $in: ['INVALID', 'DUPLICATE'] }, resolutionAction: 'PENDING' },
+            {
+              validationStatus: 'VALID',
+              matchStatus: { $in: [...BLOCKING_MATCH_STATUSES, 'SUGGESTED_MATCH'] },
+              resolutionAction: 'PENDING',
+            },
+          ];
           break;
         case 'FAILED':
           filter.executionStatus = 'FAILED';
@@ -643,6 +681,7 @@ exports.listStagingRecords = async (req, res) => {
         .skip(skip)
         .limit(pageSize)
         .populate('matchedClientProfileId', 'clientId legacyMemberId name phone email isDeleted status')
+        .populate('matchedEmployeeId', 'employeeId legacyEmployeeId fullName phone email biometricUserId isDeleted employmentStatus')
         .lean(),
       MigrationStagingRecord.countDocuments(filter),
       computeSessionReconciliationSummary(req.params.id, tenantId),
@@ -665,7 +704,17 @@ exports.listStagingRecords = async (req, res) => {
 exports.resolveConflict = async (req, res) => {
   try {
     const tenantId = getTenantId(req);
-    const { action, resolutionAction, targetClientProfileId = null, correctedData = null } = req.body;
+    const {
+      action,
+      resolutionAction,
+      targetClientProfileId = null,
+      targetEmployeeId = null,
+      correctedData = null,
+      mergeChoices = null,
+      resolvedIdentifiers = null,
+      resolutionNote = '',
+      deviceConfirmed = false,
+    } = req.body;
     const session = await MigrationSession.findOne({ _id: req.params.id, tenantId }).lean();
     if (session && session.migrationType === 'FINANCE') {
       const rec = await MigrationStagingRecord.findOne({
@@ -693,6 +742,7 @@ exports.resolveConflict = async (req, res) => {
       if (chosenAction === 'CREATE_NEW' && rec.validationStatus === 'DUPLICATE') {
         rec.validationStatus = 'VALID';
       }
+      rec.resolutionNote = String(resolutionNote || '').trim();
       rec.resolvedBy = req.user._id;
       rec.resolvedAt = new Date();
       await rec.save();
@@ -704,10 +754,93 @@ exports.resolveConflict = async (req, res) => {
       tenantId,
       action: action || resolutionAction,
       targetClientProfileId,
+      targetEmployeeId,
       correctedData,
+      mergeChoices,
+      resolvedIdentifiers,
+      resolutionNote,
+      deviceConfirmed,
       actorUserId: req.user._id,
     });
     res.json({ success: true, record });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({
+      success: false,
+      message: err.message,
+      validationIssues: err.validationIssues || undefined,
+    });
+  }
+};
+
+exports.getConflictDetail = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const detail = await getStagingConflictDetail({
+      sessionId: req.params.id,
+      recordId: req.params.recordId,
+      tenantId,
+    });
+    res.json({ success: true, ...detail });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.validateConflictIdentifier = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId }).select('config').lean();
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+    const record = await MigrationStagingRecord.findOne({
+      _id: req.params.recordId,
+      sessionId: req.params.id,
+      tenantId,
+    }).select('category matchedClientProfileId matchedEmployeeId').lean();
+    if (!record) return res.status(404).json({ success: false, message: 'Staging record not found.' });
+    const result = await validateCandidateIdentifier({
+      tenantId,
+      sessionId: req.params.id,
+      excludeRecordId: record._id,
+      excludeClientProfileId: req.body?.excludeClientProfileId || null,
+      excludeEmployeeId: req.body?.excludeEmployeeId || null,
+      candidateId: req.body?.gymosMemberId || '',
+      candidatePin: req.body?.biometricPin || '',
+      category: record.category,
+      selectedDeviceIds: session.config?.selectedDeviceIds || [],
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.undoConflictResolution = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const record = await undoStagingResolution({
+      sessionId: req.params.id,
+      recordId: req.params.recordId,
+      tenantId,
+      actorUserId: req.user._id,
+    });
+    res.json({ success: true, record });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.bulkResolveConflicts = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const result = await bulkResolveStagingConflicts({
+      sessionId: req.params.id,
+      tenantId,
+      recordIds: req.body?.recordIds || [],
+      action: req.body?.action,
+      resolutionNote: req.body?.resolutionNote || '',
+      actorUserId: req.user._id,
+    });
+    res.json({ success: true, ...result });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }
