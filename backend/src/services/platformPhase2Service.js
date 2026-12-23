@@ -647,11 +647,21 @@ async function advanceOffboardingStage({ offboardingId, nextStage, note = '', ac
     if (!rec.snapshot.previousTenantStatus && tenantDoc?.status) {
       rec.snapshot.previousTenantStatus = tenantDoc.status;
     }
+    if (
+      ['RESTRICTED', 'ARCHIVED'].includes(nextStage) &&
+      rec.requestedTerminationDate &&
+      new Date(rec.requestedTerminationDate) > new Date()
+    ) {
+      const err = new Error(
+        `Cannot move offboarding to ${nextStage} before scheduled termination date (${new Date(rec.requestedTerminationDate).toISOString().slice(0, 10)}).`
+      );
+      err.statusCode = 409;
+      throw err;
+    }
     rec.stage = nextStage;
     if (nextStage === 'COMPLETED') rec.completedAt = new Date();
     if (nextStage === 'CANCELLED') rec.cancelledAt = new Date();
     if (nextStage === 'RESTORED') rec.restoredAt = new Date();
-    if (nextStage === 'SCHEDULED' && !rec.ownerNotifiedAt) rec.ownerNotifiedAt = new Date();
     rec.timeline.push({ stage: nextStage, actorUserId: actorUser._id, note });
     await rec.save(queryOpts);
 
@@ -1337,6 +1347,7 @@ async function cancelDunningForPaidTenant(tenantId) {
 }
 
 async function executeDunningRun({ dryRun = false, actorUser = null, req = null } = {}) {
+  const emailProviderService = require('./emailProviderService');
   const policy = await getDunningPolicy();
   const atRiskSubs = await SaasSubscription.find({
     status: { $in: ['PAST_DUE', 'GRACE_PERIOD'] },
@@ -1347,14 +1358,17 @@ async function executeDunningRun({ dryRun = false, actorUser = null, req = null 
   const today = new Date().toISOString().slice(0, 10);
   const results = [];
   let sentCount = 0;
+  let failedCount = 0;
+  let unconfiguredCount = 0;
   let skippedCount = 0;
 
   for (const sub of atRiskSubs) {
-    const priorAttempts = await DunningNotification.countDocuments({
+    // Only count actually sent/delivered attempts toward maxFollowUpAttempts
+    const successfulAttempts = await DunningNotification.countDocuments({
       subscriptionId: sub._id,
-      status: { $in: ['QUEUED', 'SENT'] },
+      status: { $in: ['SENT', 'DELIVERED'] },
     });
-    if (priorAttempts >= policy.maxFollowUpAttempts) {
+    if (successfulAttempts >= policy.maxFollowUpAttempts) {
       skippedCount += 1;
       continue;
     }
@@ -1367,14 +1381,22 @@ async function executeDunningRun({ dryRun = false, actorUser = null, req = null 
       continue;
     }
 
-    const attemptNumber = priorAttempts + 1;
+    const attemptNumber = successfulAttempts + 1;
     const summary = `Payment follow-up reminder #${attemptNumber} for ${sub.tenantId?.name || 'Gym'} (${sub.status}).`;
 
     if (dryRun) {
-      results.push({ subscriptionId: sub._id, tenantId: sub.tenantId?._id, channel, attemptNumber, status: 'DRY_RUN', messageSummary: summary });
+      results.push({
+        subscriptionId: sub._id,
+        tenantId: sub.tenantId?._id,
+        channel,
+        attemptNumber,
+        status: 'DRY_RUN',
+        messageSummary: summary,
+      });
       continue;
     }
 
+    // 1. Persist QUEUED before attempting any external provider dispatch
     const rec = await DunningNotification.create({
       tenantId: sub.tenantId?._id || sub.tenantId,
       subscriptionId: sub._id,
@@ -1382,14 +1404,62 @@ async function executeDunningRun({ dryRun = false, actorUser = null, req = null 
       attemptNumber,
       stage: sub.status,
       dedupeKey,
-      status: 'SENT',
+      status: 'QUEUED',
       recipientEmail: sub.tenantId?.contactEmail || '',
       recipientPhone: sub.tenantId?.contactPhone || '',
       messageSummary: summary,
-      sentAt: new Date(),
+      sentAt: null,
       triggeredBy: actorUser?._id || null,
     });
-    sentCount += 1;
+
+    // 2. Attempt real provider dispatch (emailProviderService supports mocked test adapter)
+    if (channel === 'EMAIL' && rec.recipientEmail) {
+      try {
+        const dispatchRes = await emailProviderService.sendEmail({
+          to: rec.recipientEmail,
+          subject: `GymOS Payment Reminder #${attemptNumber}`,
+          text: summary,
+          html: `<p>${summary}</p>`,
+          tenantId: rec.tenantId,
+          notificationKey: 'SAAS_DUNNING_REMINDER',
+        });
+        if (dispatchRes && (dispatchRes.ok === true || dispatchRes.status === 'SENT')) {
+          rec.status = 'SENT';
+          rec.sentAt = new Date();
+          rec.providerMessageId = dispatchRes.providerMessageId || dispatchRes.messageId || '';
+          sentCount += 1;
+        } else if (
+          dispatchRes &&
+          (dispatchRes.status === 'SKIPPED' || dispatchRes.providerResponse === 'EMAIL_PROVIDER_NOT_CONFIGURED')
+        ) {
+          rec.status = 'PROVIDER_NOT_CONFIGURED';
+          rec.errorReason = dispatchRes.failureReason || 'Email provider not configured.';
+          unconfiguredCount += 1;
+        } else {
+          rec.status = 'FAILED';
+          rec.errorReason = String(dispatchRes?.failureReason || dispatchRes?.error || 'Dispatch not accepted by provider.').slice(0, 400);
+          failedCount += 1;
+        }
+      } catch (dispatchErr) {
+        const msg = String(dispatchErr?.message || 'Email dispatch failed.');
+        if (/not configured|missing smtp|credentials/i.test(msg)) {
+          rec.status = 'PROVIDER_NOT_CONFIGURED';
+          unconfiguredCount += 1;
+        } else {
+          rec.status = 'FAILED';
+          failedCount += 1;
+        }
+        rec.errorReason = msg.slice(0, 400);
+      }
+    } else {
+      rec.status = 'PROVIDER_NOT_CONFIGURED';
+      rec.errorReason = channel === 'WHATSAPP'
+        ? 'WhatsApp dunning transport is not configured.'
+        : 'Recipient contact email is missing.';
+      unconfiguredCount += 1;
+    }
+
+    await rec.save();
     results.push(rec);
   }
 
@@ -1401,7 +1471,7 @@ async function executeDunningRun({ dryRun = false, actorUser = null, req = null 
       module: 'DUNNING',
       action: 'DUNNING_RUN_EXECUTED',
       targetEntity: 'DunningPolicy',
-      newState: { evaluatedCount: atRiskSubs.length, sentCount, skippedCount },
+      newState: { evaluatedCount: atRiskSubs.length, sentCount, failedCount, unconfiguredCount, skippedCount },
       stepUpVerified: Boolean(req?.stepUpVerified),
       req,
     });
@@ -1411,6 +1481,8 @@ async function executeDunningRun({ dryRun = false, actorUser = null, req = null 
     dryRun: Boolean(dryRun),
     evaluatedCount: atRiskSubs.length,
     sentCount,
+    failedCount,
+    unconfiguredCount,
     skippedCount,
     results,
   };

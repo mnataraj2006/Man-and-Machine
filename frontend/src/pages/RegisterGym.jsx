@@ -131,6 +131,9 @@ export default function RegisterGym({ currentPath, onNavigate }) {
   const [pendingOrder, setPendingOrder] = useState(null);
   const [activationResult, setActivationResult] = useState(null);
   const [sandboxAccessKey, setSandboxAccessKey] = useState('');
+  const [couponCode, setCouponCode] = useState(draft?.appliedCouponCode || '');
+  const [appliedCouponCode, setAppliedCouponCode] = useState(draft?.appliedCouponCode || '');
+  const [couponError, setCouponError] = useState('');
 
   const go = useCallback(
     (path) => {
@@ -163,12 +166,13 @@ export default function RegisterGym({ currentPath, onNavigate }) {
           owner: { name: owner.name, email: owner.email, phone: owner.phone },
           branch,
           idempotencyKey,
+          appliedCouponCode,
         })
       );
     } catch {
       // ignore storage quota
     }
-  }, [step, selectedPlanId, billingInterval, gym, owner.name, owner.email, owner.phone, branch, idempotencyKey]);
+  }, [step, selectedPlanId, billingInterval, gym, owner.name, owner.email, owner.phone, branch, idempotencyKey, appliedCouponCode]);
 
   const loadPlans = useCallback(async () => {
     setLoadingPlans(true);
@@ -273,18 +277,49 @@ export default function RegisterGym({ currentPath, onNavigate }) {
     loadPlans();
   }, [loadPlans]);
 
-  const refreshQuote = useCallback(async (planId, intv) => {
+  const refreshQuote = useCallback(async (planId, intv, codeOverride = null) => {
     if (!planId) return;
     setQuoteLoading(true);
+    const activeCode = codeOverride !== null ? codeOverride : appliedCouponCode;
     try {
-      const q = await saasBillingService.getRegistrationQuote({ planId, billingInterval: intv });
+      const q = await saasBillingService.getRegistrationQuote({
+        planId,
+        billingInterval: intv,
+        ...(activeCode ? { couponCode: activeCode } : {}),
+      });
       setQuote(q);
+      setCouponError('');
+      return true;
     } catch (err) {
+      if (activeCode && codeOverride !== null) {
+        setCouponError(err.message || 'Invalid coupon code.');
+        return false;
+      }
       setServerError(err.message || 'Unable to calculate subscription quote.');
+      return false;
     } finally {
       setQuoteLoading(false);
     }
-  }, []);
+  }, [appliedCouponCode]);
+
+  const handleApplyCoupon = async () => {
+    const clean = couponCode.trim().toUpperCase();
+    if (!clean || !selectedPlanId) return;
+    const ok = await refreshQuote(selectedPlanId, billingInterval, clean);
+    if (ok) {
+      setAppliedCouponCode(clean);
+      setCouponError('');
+    }
+  };
+
+  const handleRemoveCoupon = async () => {
+    setCouponCode('');
+    setAppliedCouponCode('');
+    setCouponError('');
+    if (selectedPlanId) {
+      await refreshQuote(selectedPlanId, billingInterval, '');
+    }
+  };
 
   useEffect(() => {
     if (selectedPlanId) {
@@ -319,6 +354,7 @@ export default function RegisterGym({ currentPath, onNavigate }) {
         gym,
         owner,
         branch: preparedBranch,
+        ...(appliedCouponCode ? { couponCode: appliedCouponCode } : {}),
         ...(sandboxAccessKey.trim() ? { sandboxAccessKey: sandboxAccessKey.trim() } : {}),
       });
 
@@ -442,6 +478,12 @@ export default function RegisterGym({ currentPath, onNavigate }) {
             billingInterval={billingInterval}
             quote={quote}
             quoteLoading={quoteLoading}
+            couponCode={couponCode}
+            appliedCouponCode={appliedCouponCode}
+            couponError={couponError}
+            onCouponCodeChange={setCouponCode}
+            onApplyCoupon={handleApplyCoupon}
+            onRemoveCoupon={handleRemoveCoupon}
           />
         ) : null
       }

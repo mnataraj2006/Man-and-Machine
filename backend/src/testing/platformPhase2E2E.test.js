@@ -32,6 +32,7 @@ const p2 = require('../services/platformPhase2Service');
 const platformService = require('../services/platformService');
 const publicReg = require('../services/publicGymRegistrationService');
 const entitlementService = require('../services/saasUsageEntitlementService');
+const emailProviderService = require('../services/emailProviderService');
 
 function startMockS3Server() {
   const store = new Map();
@@ -363,12 +364,33 @@ async function run() {
 
     const dunningDry = await p2.executeDunningRun({ dryRun: true, actorUser: platformOwner });
     assert.strictEqual(dunningDry.evaluatedCount, 1);
-    const dunningRun1 = await p2.executeDunningRun({ dryRun: false, actorUser: platformOwner });
-    assert.strictEqual(dunningRun1.sentCount, 1);
-    const dunningRun2 = await p2.executeDunningRun({ dryRun: false, actorUser: platformOwner });
-    assert.strictEqual(dunningRun2.skippedCount, 1, 'Duplicate reminder on same day must be skipped');
-    assert.strictEqual(await DunningNotification.countDocuments({ subscriptionId: sandboxSub._id }), 1);
-    console.log('   ✓ PO-24 E2E verified.');
+
+    // 1) Without configured email provider: must NOT falsely report SENT
+    const dunningUnconf = await p2.executeDunningRun({ dryRun: false, actorUser: platformOwner });
+    assert.strictEqual(dunningUnconf.sentCount, 0, 'Must never mark SENT without provider acceptance');
+    assert.strictEqual(dunningUnconf.unconfiguredCount, 1);
+    const unconfRec = await DunningNotification.findOne({ subscriptionId: sandboxSub._id }).lean();
+    assert.strictEqual(unconfRec.status, 'PROVIDER_NOT_CONFIGURED');
+    assert.strictEqual(unconfRec.sentAt, null);
+
+    // 2) Duplicate same-day run skipped
+    const dunningDup = await p2.executeDunningRun({ dryRun: false, actorUser: platformOwner });
+    assert.strictEqual(dunningDup.skippedCount, 1, 'Duplicate reminder on same day must be skipped');
+
+    // 3) Clear unconfigured record & verify mocked provider marks SENT with sentAt
+    await DunningNotification.deleteMany({ subscriptionId: sandboxSub._id });
+    emailProviderService.setEmailProviderAdapterForTests(async () => ({
+      ok: true,
+      status: 'SENT',
+      providerMessageId: 'mock-dunning-msg-1',
+    }));
+    const dunningSent = await p2.executeDunningRun({ dryRun: false, actorUser: platformOwner });
+    assert.strictEqual(dunningSent.sentCount, 1);
+    const sentRec = await DunningNotification.findOne({ subscriptionId: sandboxSub._id }).lean();
+    assert.strictEqual(sentRec.status, 'SENT');
+    assert.ok(sentRec.sentAt, 'sentAt must be set only after provider acceptance');
+    emailProviderService.resetEmailProviderAdapter();
+    console.log('   ✓ PO-24 E2E verified (unconfigured ≠ SENT, mocked provider → SENT, dedupe).');
 
     // ------------------------------------------------------------------------
     // 6. PO-30: Real feature mutation records version + stale check + rollback
@@ -417,9 +439,22 @@ async function run() {
 
     console.log('\nPASS: platformPhase2E2E.test.js');
   } finally {
-    await mongoose.disconnect();
-    await mongod.stop();
-    mockS3.server.close();
+    emailProviderService.resetEmailProviderAdapter();
+    try {
+      const { closeQueueRedis } = require('../jobs/queueRedis');
+      if (typeof closeQueueRedis === 'function') await closeQueueRedis();
+    } catch {}
+    try {
+      await mongoose.disconnect();
+    } catch {}
+    try {
+      await mongod.stop();
+    } catch {}
+    if (typeof mockS3.server.closeAllConnections === 'function') {
+      mockS3.server.closeAllConnections();
+    }
+    await new Promise((resolve) => mockS3.server.close(() => resolve()));
+    http.globalAgent.destroy();
   }
 }
 

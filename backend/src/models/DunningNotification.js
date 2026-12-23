@@ -10,10 +10,11 @@ const dunningNotificationSchema = new mongoose.Schema(
     dedupeKey: { type: String, required: true, unique: true, index: true },
     status: {
       type: String,
-      enum: ['QUEUED', 'SENT', 'FAILED', 'CANCELLED_PAID', 'DRY_RUN'],
+      enum: ['QUEUED', 'SENT', 'DELIVERED', 'FAILED', 'PROVIDER_NOT_CONFIGURED', 'CANCELLED_PAID', 'DRY_RUN'],
       default: 'QUEUED',
       index: true,
     },
+    providerMessageId: { type: String, trim: true, default: '' },
     recipientEmail: { type: String, trim: true, default: '' },
     recipientPhone: { type: String, trim: true, default: '' },
     messageSummary: { type: String, trim: true, default: '' },

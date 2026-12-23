@@ -474,7 +474,7 @@ export function ChurnAndDunningPanel() {
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={async () => { try { const r = await p2.runDunning(true); setMsg(`Dry run: evaluated ${r.evaluatedCount} at-risk subscriptions, ${r.results.length} reminders eligible.`); } catch (err) { setError(err.message); } }} className="px-2.5 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] cursor-pointer">Preview Dunning</button>
-          <button type="button" onClick={async () => { try { const r = await p2.runDunning(false); setMsg(`Dunning executed: ${r.sentCount} reminders logged, ${r.skippedCount} skipped.`); } catch (err) { setError(err.message); } }} className="inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold text-white cursor-pointer" style={{ backgroundColor: 'var(--accent-solid)' }}>
+          <button type="button" onClick={async () => { try { const r = await p2.runDunning(false); setMsg(`Dunning complete: ${r.sentCount} sent, ${r.unconfiguredCount || 0} provider not configured, ${r.failedCount || 0} failed, ${r.skippedCount} skipped.`); } catch (err) { setError(err.message); } }} className="inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold text-white cursor-pointer" style={{ backgroundColor: 'var(--accent-solid)' }}>
             <Play className="w-3 h-3" />Run Dunning
           </button>
         </div>
@@ -581,6 +581,58 @@ export function FeatureHistoryRollbackPanel() {
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* PO-11: PARTICIPANT ACCEPTANCE / CONFIRMATION UI                            */
+/* -------------------------------------------------------------------------- */
+export function PendingOwnershipTransferActionPanel({ transfer, currentUser, onUpdated }) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  if (!transfer || !currentUser) return null;
+  const isRecipient = String(currentUser.email || '').toLowerCase() === String(transfer.recipientEmail || '').toLowerCase();
+  const isCurrentOwner = String(currentUser._id || currentUser.id) === String(transfer.currentOwnerId?._id || transfer.currentOwnerId);
+  const canAccept = isRecipient && !transfer.recipientAcceptedAt && ['AWAITING_RECIPIENT_ACCEPTANCE', 'AWAITING_CONFIRMATION'].includes(transfer.status);
+  const canConfirm = isCurrentOwner && !transfer.currentOwnerConfirmedAt && ['AWAITING_RECIPIENT_ACCEPTANCE', 'AWAITING_CONFIRMATION'].includes(transfer.status);
+
+  if (!canAccept && !canConfirm) return null;
+
+  const act = async (fn) => {
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+      onUpdated?.();
+    } catch (err) {
+      setError(err.message || 'Action failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 space-y-2.5 text-xs">
+      <div className="font-semibold text-[var(--text-primary)]">Pending Ownership Transfer Action</div>
+      <div className="text-[var(--text-secondary)]">{transfer.reason} · Expires {fmtDate(transfer.expiresAt)}</div>
+      {error && <div className="text-[var(--danger)]">{error}</div>}
+      <div className="flex flex-wrap gap-2">
+        {canAccept && (
+          <button disabled={busy} type="button" onClick={() => act(() => p2.acceptOwnershipTransfer(transfer._id))} className="px-3 py-1.5 rounded bg-emerald-600 text-white font-semibold cursor-pointer disabled:opacity-50">
+            Accept Ownership
+          </button>
+        )}
+        {canConfirm && (
+          <button disabled={busy} type="button" onClick={() => act(() => p2.confirmOwnershipTransfer(transfer._id))} className="px-3 py-1.5 rounded font-semibold text-white cursor-pointer disabled:opacity-50" style={{ backgroundColor: 'var(--accent-solid)' }}>
+            Confirm Transfer
+          </button>
+        )}
+        <button disabled={busy} type="button" onClick={() => act(() => p2.rejectOwnershipTransfer(transfer._id, 'Declined by participant'))} className="px-3 py-1.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--danger)] cursor-pointer disabled:opacity-50">
+          Reject
+        </button>
+      </div>
     </div>
   );
 }

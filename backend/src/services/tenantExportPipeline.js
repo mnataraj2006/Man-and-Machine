@@ -15,6 +15,7 @@ const { recordDurablePlatformAudit } = require('./durablePlatformAuditService');
 
 const BATCH_SIZE = 500;
 const MAX_RECORDS_PER_DATASET = 50000;
+const MAX_ARCHIVE_SIZE_BYTES = Number(process.env.TENANT_EXPORT_MAX_BYTES || 50 * 1024 * 1024); // 50 MB cap
 
 /**
  * Explicit allowlists per dataset. Only these fields may ever leave the database.
@@ -329,6 +330,14 @@ async function generateTenantExportArchive({ tenantId, exportId, datasets, forma
     plainBuffer = Buffer.from(JSON.stringify(payload, null, 2), 'utf8');
     contentType = 'application/json; charset=utf-8';
     fileExtension = 'json';
+  }
+
+  if (plainBuffer.length > MAX_ARCHIVE_SIZE_BYTES) {
+    const err = new Error(
+      `Export archive exceeds maximum allowed size (${Math.round(MAX_ARCHIVE_SIZE_BYTES / (1024 * 1024))} MB). Narrow the date range or datasets.`
+    );
+    err.statusCode = 413;
+    throw err;
   }
 
   const sha256Checksum = crypto.createHash('sha256').update(plainBuffer).digest('hex');

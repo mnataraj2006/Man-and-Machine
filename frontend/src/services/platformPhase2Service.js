@@ -41,6 +41,15 @@ class PlatformPhase2Service {
   executeOwnershipTransfer(transferId, reason = '') {
     return this.request(`/ownership-transfers/${transferId}/execute`, { method: 'POST', body: JSON.stringify({ reason }) });
   }
+  acceptOwnershipTransfer(transferId) {
+    return this.request(`/ownership-transfers/${transferId}/accept`, { method: 'POST' });
+  }
+  confirmOwnershipTransfer(transferId) {
+    return this.request(`/ownership-transfers/${transferId}/confirm`, { method: 'POST' });
+  }
+  rejectOwnershipTransfer(transferId, reason = '') {
+    return this.request(`/ownership-transfers/${transferId}/reject`, { method: 'POST', body: JSON.stringify({ reason }) });
+  }
   cancelOwnershipTransfer(transferId, reason = '') {
     return this.request(`/ownership-transfers/${transferId}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) });
   }
