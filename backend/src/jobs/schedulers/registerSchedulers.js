@@ -37,6 +37,27 @@ const RECURRING_SCHEDULES = [
     everyMs: 30 * 1000,
     data: { schemaVersion: 1, operation: 'RELAY_PENDING_OUTBOX', limit: 20 },
   },
+  {
+    schedulerId: 'sched-tenant-export-expiry',
+    queueName: QUEUE_NAMES.MAINTENANCE,
+    jobName: 'run-tenant-export-expiry',
+    everyMs: 60 * 60 * 1000,
+    data: { schemaVersion: 1, operation: 'TENANT_EXPORT_EXPIRY' },
+  },
+  {
+    schedulerId: 'sched-dunning-follow-up',
+    queueName: QUEUE_NAMES.MAINTENANCE,
+    jobName: 'run-dunning-follow-up',
+    everyMs: 24 * 60 * 60 * 1000,
+    data: { schemaVersion: 1, operation: 'DUNNING_FOLLOW_UP', dryRun: false },
+  },
+  {
+    schedulerId: 'sched-financial-recon-scan',
+    queueName: QUEUE_NAMES.MAINTENANCE,
+    jobName: 'run-financial-recon-scan',
+    everyMs: 24 * 60 * 60 * 1000,
+    data: { schemaVersion: 1, operation: 'FINANCIAL_RECONCILIATION_SCAN' },
+  },
 ];
 
 async function registerDistributedSchedulers() {

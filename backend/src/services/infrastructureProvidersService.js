@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { getQueueConfig, getQueueRedisHealth } = require('../jobs/queueRedis');
 
 const PROVIDER_CACHE = new Map();
+const IN_FLIGHT_REFRESHES = new Map();
 const CACHE_TTL_MS = 60 * 1000;
 const REQUEST_TIMEOUT_MS = 6000;
 
@@ -18,6 +19,7 @@ function setProviderAdapterForTests(provider, fn) {
 function resetProviderAdaptersForTests() {
   testAdapters.clear();
   PROVIDER_CACHE.clear();
+  IN_FLIGHT_REFRESHES.clear();
 }
 
 function sanitizeError(err) {
@@ -62,9 +64,25 @@ function withCache(provider, forceRefresh, fetcher) {
   if (!forceRefresh && cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
     return Promise.resolve({ ...cached.value, dataFreshness: 'CACHED' });
   }
-  return fetcher()
+  if (IN_FLIGHT_REFRESHES.has(provider)) {
+    return IN_FLIGHT_REFRESHES.get(provider);
+  }
+  const promise = fetcher()
     .then((result) => {
-      PROVIDER_CACHE.set(provider, { cachedAt: Date.now(), value: result });
+      // Only overwrite cached successful data when the new check actually succeeded
+      if (result && (result.status === 'HEALTHY' || result.connectionStatus === 'CONNECTED')) {
+        PROVIDER_CACHE.set(provider, { cachedAt: Date.now(), value: result });
+        return result;
+      }
+      if (cached) {
+        return {
+          ...cached.value,
+          status: 'STALE',
+          dataFreshness: 'STALE',
+          lastAttemptedCheck: new Date().toISOString(),
+          sanitizedFailure: result?.sanitizedFailure || `Provider returned ${result?.status || 'UNKNOWN'}.`,
+        };
+      }
       return result;
     })
     .catch((err) => {
@@ -84,7 +102,12 @@ function withCache(provider, forceRefresh, fetcher) {
         status: err?.name === 'AbortError' ? 'UNAVAILABLE' : 'DEGRADED',
         sanitizedFailure: err?.name === 'AbortError' ? 'Provider request timed out.' : sanitized,
       });
+    })
+    .finally(() => {
+      IN_FLIGHT_REFRESHES.delete(provider);
     });
+  IN_FLIGHT_REFRESHES.set(provider, promise);
+  return promise;
 }
 
 // ============================================================================
@@ -226,10 +249,9 @@ async function getVercelStatus({ forceRefresh = false } = {}) {
       readyAt: d.ready ? new Date(d.ready).toISOString() : null,
       url: d.url ? `https://${d.url}` : '',
     }));
-    // Never treat a successful preview deployment as a successful production deployment
+    // Never treat a successful preview deployment or missing prod deployment as healthy production
     const latestProd = deployments.find((d) => d.target === 'production') || null;
-    const prodHealthy = latestProd ? latestProd.state === 'READY' : null;
-    const status = prodHealthy === false ? 'DEGRADED' : 'HEALTHY';
+    const status = !latestProd ? 'UNKNOWN' : latestProd.state === 'READY' ? 'HEALTHY' : 'DEGRADED';
 
     return baseEnvelope('VERCEL', {
       configurationStatus: 'CONFIGURED',
@@ -292,8 +314,10 @@ async function getMongoDbStatus({ forceRefresh = false } = {}) {
         process.env.MONGODB_ATLAS_CLUSTER_NAME
     );
 
+    const monitoringSource = atlasConfigured ? 'ATLAS_CONFIGURED_BUT_UNVERIFIED' : 'APPLICATION_ONLY';
+
     return baseEnvelope('MONGODB', {
-      configurationStatus: atlasConfigured ? 'CONFIGURED' : 'APPLICATION_ONLY',
+      configurationStatus: atlasConfigured ? 'ATLAS_CONFIGURED_BUT_UNVERIFIED' : 'APPLICATION_ONLY',
       connectionStatus: connected ? 'CONNECTED' : 'DISCONNECTED',
       resourceAvailability: connected && !pingErr ? 'AVAILABLE' : 'UNAVAILABLE',
       status: connected && !pingErr ? 'HEALTHY' : 'UNAVAILABLE',
@@ -303,8 +327,9 @@ async function getMongoDbStatus({ forceRefresh = false } = {}) {
         : ['app_ping', 'db_stats'],
       sanitizedFailure: pingErr || (connected ? '' : `Mongoose readyState=${readyState}`),
       metadata: {
-        monitoringSource: atlasConfigured ? 'ATLAS_AND_APPLICATION' : 'APPLICATION_ONLY',
+        monitoringSource,
         atlasApiConfigured: atlasConfigured,
+        atlasApiStatus: atlasConfigured ? 'ATLAS_CONFIGURED_BUT_UNVERIFIED' : 'NOT_CONFIGURED',
         pingLatencyMs,
         readyState,
         dbStats,

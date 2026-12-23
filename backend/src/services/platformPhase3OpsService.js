@@ -10,6 +10,7 @@ const SaasInvoice = require('../models/SaasInvoice');
 const SaasSubscription = require('../models/SaasSubscription');
 const { SaasCouponRedemption } = require('../models/SaasCoupon');
 const TenantExportJob = require('../models/TenantExportJob');
+const InvoiceMaintenancePreview = require('../models/InvoiceMaintenancePreview');
 const { recordDurablePlatformAudit } = require('./durablePlatformAuditService');
 const { expireOldTenantExports } = require('./tenantExportPipeline');
 const { executeDunningRun } = require('./platformPhase2Service');
@@ -147,6 +148,15 @@ async function listFailedJobs({ queueName = null, limit = 50 } = {}) {
   return { total: items.length, failedJobs: items.slice(0, limit) };
 }
 
+const SAFE_RETRYABLE_OPERATIONS = new Set([
+  'TENANT_EXPORT',
+  'TENANT_EXPORT_EXPIRY',
+  'SCHEDULED_SMS_PASS',
+  'RENEWAL_REMINDER',
+  'RETRY_SWEEP',
+  'FINANCIAL_RECONCILIATION_SCAN',
+]);
+
 async function retryEligibleFailedJob({ queueName, jobId, reason = '', actorUser, req = null }) {
   const riskMeta = QUEUE_RISK_MAP[queueName];
   if (!riskMeta) {
@@ -171,6 +181,25 @@ async function retryEligibleFailedJob({ queueName, jobId, reason = '', actorUser
     err.statusCode = 404;
     throw err;
   }
+  const op = String(job.data?.operation || job.name || '').toUpperCase();
+  if (!SAFE_RETRYABLE_OPERATIONS.has(op)) {
+    const err = new Error(`Operation "${op || 'UNKNOWN'}" is not allowlisted for routine blind retry.`);
+    err.statusCode = 403;
+    throw err;
+  }
+  await recordDurablePlatformAudit({
+    actorUserId: actorUser._id,
+    actorName: actorUser.name,
+    actorRole: actorUser.role,
+    module: 'QUEUE_OPS',
+    action: 'FAILED_JOB_RETRY_INTENT',
+    targetEntity: 'BullMQJob',
+    targetId: `${queueName}:${jobId}`,
+    newState: { operation: op },
+    reason,
+    stepUpVerified: Boolean(req?.stepUpVerified),
+    req,
+  });
   await job.retry();
   await recordDurablePlatformAudit({
     actorUserId: actorUser._id,
@@ -180,11 +209,12 @@ async function retryEligibleFailedJob({ queueName, jobId, reason = '', actorUser
     action: 'FAILED_JOB_RETRIED',
     targetEntity: 'BullMQJob',
     targetId: `${queueName}:${jobId}`,
+    newState: { operation: op, retried: true },
     reason,
     stepUpVerified: Boolean(req?.stepUpVerified),
     req,
   });
-  return { queueName, jobId, retried: true };
+  return { queueName, jobId, operation: op, retried: true };
 }
 
 // ============================================================================
@@ -320,8 +350,16 @@ async function getCommunicationOverview() {
 // ============================================================================
 async function enqueueTenantExportBackground(exportId) {
   try {
-    const job = await submitJob(QUEUE_NAMES.MAINTENANCE, 'TENANT_EXPORT', { exportId });
-    await TenantExportJob.updateOne({ exportId, status: 'PENDING' }, { $set: { status: 'QUEUED' } });
+    const job = await submitJob(
+      QUEUE_NAMES.MAINTENANCE,
+      'TENANT_EXPORT',
+      { operation: 'TENANT_EXPORT', exportId },
+      { jobId: `tenant-export-${exportId}` }
+    );
+    await TenantExportJob.updateOne(
+      { exportId, status: 'PENDING' },
+      { $set: { status: 'QUEUED', bullJobId: String(job.id) } }
+    );
     return { queued: true, jobId: String(job.id) };
   } catch (err) {
     return { queued: false, reason: err.message };
@@ -384,16 +422,22 @@ async function runFinancialReconciliation({ environment = null } = {}) {
   const invoiceIds = new Set(invoices.map((i) => String(i._id)));
   for (const red of redemptions) {
     if (red.invoiceId && !invoiceIds.has(String(red.invoiceId))) {
-      findings.push({
-        type: 'COUPON_MISSING_INVOICE',
-        severity: 'LOW',
-        environment: 'UNKNOWN',
-        tenantId: red.tenantId ? String(red.tenantId) : null,
-        reference: red.couponCode,
-        expected: `Invoice ${String(red.invoiceId)} exists`,
-        actual: 'Referenced invoice not found in selected scope',
-        suggestedResolution: 'Check if invoice belongs to another environment or was archived.',
-      });
+      // Check across ALL environments to avoid false missing-invoice flags during filtered scans
+      const existsElsewhere = envFilter.environment
+        ? await SaasInvoice.exists({ _id: red.invoiceId })
+        : false;
+      if (!existsElsewhere) {
+        findings.push({
+          type: 'COUPON_MISSING_INVOICE',
+          severity: 'LOW',
+          environment: envFilter.environment || 'ALL',
+          tenantId: red.tenantId ? String(red.tenantId) : null,
+          reference: red.couponCode,
+          expected: `Invoice ${String(red.invoiceId)} exists`,
+          actual: 'Referenced invoice not found',
+          suggestedResolution: 'Verify invoice archive or linked registration record.',
+        });
+      }
     }
   }
 
@@ -442,10 +486,12 @@ async function getRefundReconciliation() {
 // ============================================================================
 // PO-44 — DRY-RUN INVOICE MAINTENANCE PREVIEW & GUARDED EXECUTION
 // ============================================================================
-const INVOICE_PREVIEW_CACHE = new Map();
-
-async function previewInvoiceMaintenance() {
-  const invoices = await SaasInvoice.find({})
+async function previewInvoiceMaintenance({ environment = 'ALL', actorUser = null } = {}) {
+  const envUpper = ['LIVE', 'SANDBOX'].includes(String(environment || '').toUpperCase())
+    ? String(environment).toUpperCase()
+    : 'ALL';
+  const filter = envUpper === 'ALL' ? {} : { environment: envUpper };
+  const invoices = await SaasInvoice.find(filter)
     .select('invoiceNumber environment subtotal discountAmount taxAmount totalAmount status')
     .lean();
   const candidates = [];
@@ -466,17 +512,27 @@ async function previewInvoiceMaintenance() {
     .createHash('sha256')
     .update(JSON.stringify(candidates))
     .digest('hex');
-  const preview = {
+  const doc = await InvoiceMaintenancePreview.create({
     previewId: `invprev_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
     previewHash,
+    createdBy: actorUser?._id || null,
+    environment: envUpper,
     inspectedCount: invoices.length,
     affectedCount: candidates.length,
     unchangedCount: invoices.length - candidates.length,
     candidates,
-    expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+  });
+  return {
+    previewId: doc.previewId,
+    previewHash: doc.previewHash,
+    environment: doc.environment,
+    inspectedCount: doc.inspectedCount,
+    affectedCount: doc.affectedCount,
+    unchangedCount: doc.unchangedCount,
+    candidates: doc.candidates,
+    expiresAt: doc.expiresAt.toISOString(),
   };
-  INVOICE_PREVIEW_CACHE.set(preview.previewId, preview);
-  return preview;
 }
 
 async function executeInvoiceMaintenance({ previewId, previewHash, reason = '', actorUser, req = null }) {
@@ -485,13 +541,22 @@ async function executeInvoiceMaintenance({ previewId, previewHash, reason = '', 
     err.statusCode = 400;
     throw err;
   }
-  const cached = INVOICE_PREVIEW_CACHE.get(previewId);
-  if (!cached || new Date(cached.expiresAt) < new Date() || cached.previewHash !== previewHash) {
-    const err = new Error('Invoice maintenance preview is missing, expired, or stale. Generate a fresh dry-run preview.');
+  // Atomically consume durable preview to prevent replay/concurrent execution
+  const consumed = await InvoiceMaintenancePreview.findOneAndUpdate(
+    {
+      previewId,
+      previewHash,
+      consumedAt: null,
+      expiresAt: { $gt: new Date() },
+    },
+    { $set: { consumedAt: new Date() } },
+    { returnDocument: 'after' }
+  );
+  if (!consumed) {
+    const err = new Error('Invoice maintenance preview is missing, expired, already used, or stale. Generate a fresh dry-run preview.');
     err.statusCode = 409;
     throw err;
   }
-  INVOICE_PREVIEW_CACHE.delete(previewId);
 
   await recordDurablePlatformAudit({
     actorUserId: actorUser._id,
@@ -501,7 +566,7 @@ async function executeInvoiceMaintenance({ previewId, previewHash, reason = '', 
     action: 'INVOICE_MAINTENANCE_ACKNOWLEDGED',
     targetEntity: 'SaasInvoice',
     targetId: previewId,
-    newState: { inspectedCount: cached.inspectedCount, affectedCount: cached.affectedCount },
+    newState: { inspectedCount: consumed.inspectedCount, affectedCount: consumed.affectedCount, environment: consumed.environment },
     reason,
     severity: 'CRITICAL',
     stepUpVerified: Boolean(req?.stepUpVerified),
@@ -512,7 +577,7 @@ async function executeInvoiceMaintenance({ previewId, previewHash, reason = '', 
     executed: true,
     previewId,
     note: 'Historical financial amounts were preserved unchanged; affected invoices flagged for finance review.',
-    affectedCount: cached.affectedCount,
+    affectedCount: consumed.affectedCount,
   };
 }
 

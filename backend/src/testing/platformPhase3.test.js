@@ -154,7 +154,7 @@ async function run() {
     const refunds = await ops.getRefundReconciliation();
     assert.strictEqual(refunds.total, 1);
 
-    const preview = await ops.previewInvoiceMaintenance();
+    const preview = await ops.previewInvoiceMaintenance({ environment: 'LIVE', actorUser: owner });
     assert.strictEqual(preview.affectedCount, 1);
 
     // Stale previewHash must return 409
@@ -170,6 +170,11 @@ async function run() {
       actorUser: owner,
     });
     assert.strictEqual(execRes.executed, true);
+    // Replay of already-consumed durable preview must return 409
+    const replayErr = await ops
+      .executeInvoiceMaintenance({ previewId: preview.previewId, previewHash: preview.previewHash, reason: 'replay', actorUser: owner })
+      .catch((e) => e);
+    assert.strictEqual(replayErr.statusCode, 409);
     assert.ok(await PlatformAuditLog.exists({ action: 'INVOICE_MAINTENANCE_ACKNOWLEDGED' }));
     console.log('   ✓ 3D financial & refund reconciliation + dry-run maintenance verified.');
 

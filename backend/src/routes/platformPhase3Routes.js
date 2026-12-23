@@ -188,7 +188,10 @@ router.get('/finance/refunds/reconciliation', requirePlatformPermission('VIEW_BI
 
 router.post('/finance/invoices/maintenance/preview', requirePlatformPermission('VIEW_BILLING'), async (req, res, next) => {
   try {
-    const preview = await ops.previewInvoiceMaintenance();
+    const preview = await ops.previewInvoiceMaintenance({
+      environment: req.body?.environment || 'ALL',
+      actorUser: req.user,
+    });
     res.status(200).json({ success: true, preview });
   } catch (err) {
     next(err);

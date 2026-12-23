@@ -117,26 +117,46 @@ function registerAllProcessors() {
     );
   });
 
-  // 7. Controlled Maintenance (Legacy Invoice Backfill & Bulk Member Deletion)
+  // 7. Controlled Maintenance (Tenant Exports, Scheduled Ops, Legacy Invoice Backfill & Bulk Member Deletion)
   registerProcessor(QUEUE_NAMES.MAINTENANCE, async (job) => {
+    const rawOp = job.data?.operation || (job.name === 'TENANT_EXPORT' ? 'TENANT_EXPORT' : 'LEGACY_INVOICE_SYNC');
     const {
-      operation = 'LEGACY_INVOICE_SYNC',
       dryRun = true,
       tenantId = null,
       batchSize = 50,
       bulkDeletionJobId = null,
+      exportId = null,
     } = job.data || {};
-    if (operation === 'BULK_MEMBER_DELETION' && bulkDeletionJobId && tenantId) {
+    if (rawOp === 'TENANT_EXPORT') {
+      if (!exportId) {
+        throw new UnrecoverableError('TENANT_EXPORT job missing exportId.');
+      }
+      const { processTenantExportJob } = require('../../services/tenantExportPipeline');
+      return processTenantExportJob(exportId);
+    }
+    if (rawOp === 'TENANT_EXPORT_EXPIRY') {
+      const { expireOldTenantExports } = require('../../services/tenantExportPipeline');
+      return expireOldTenantExports();
+    }
+    if (rawOp === 'DUNNING_FOLLOW_UP') {
+      const { executeDunningRun } = require('../../services/platformPhase2Service');
+      return executeDunningRun({ dryRun: Boolean(dryRun) });
+    }
+    if (rawOp === 'FINANCIAL_RECONCILIATION_SCAN') {
+      const { runFinancialReconciliation } = require('../../services/platformPhase3OpsService');
+      return runFinancialReconciliation();
+    }
+    if (rawOp === 'BULK_MEMBER_DELETION' && bulkDeletionJobId && tenantId) {
       return runWithSystemTenantContext(tenantId, 'bullmq-bulk-member-deletion', async () => {
         const bulkJobService = require('../../services/bulkMemberDeletionJobService');
         return bulkJobService.claimAndProcessJob(bulkDeletionJobId, `bullmq:${job.id}`);
       });
     }
-    if (operation === 'LEGACY_INVOICE_SYNC') {
+    if (rawOp === 'LEGACY_INVOICE_SYNC' && job.name !== 'TENANT_EXPORT') {
       const legacyMaintenance = require('../../services/legacyInvoiceMaintenanceService');
       return legacyMaintenance.runLegacyInvoiceBackfill({ dryRun, tenantId, batchSize });
     }
-    return { ok: true, operation };
+    throw new UnrecoverableError(`Unsupported maintenance operation: ${rawOp}`);
   });
 
   // 8. Background Gym Migration Center Execution (shared authoritative MigrationJob lock)
