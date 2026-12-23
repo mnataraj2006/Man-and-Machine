@@ -285,7 +285,7 @@ async function getPlatformDashboard({
       : envMode === 'SANDBOX'
       ? { isTestTenant: true }
       : {};
-  const matchingTenants = await Tenant.find({ ...tenantEnvFilter, isDeleted: { $ne: true } })
+  const matchingTenants = await Tenant.find({ ...tenantEnvFilter, status: { $ne: 'ARCHIVED' } })
     .select('_id name slug city status isTestTenant createdAt updatedAt')
     .lean();
   const scopedTenantIds = matchingTenants.map((t) => t._id);
@@ -611,10 +611,10 @@ async function getPlatformDashboard({
       },
       { $group: { _id: null, total: { $sum: '$amount' } } },
     ]),
-    Tenant.countDocuments({ ...tenantEnvFilter, isDeleted: { $ne: true }, createdAt: { $gte: periodStart, $lte: periodEnd } }),
-    Tenant.countDocuments({ ...tenantEnvFilter, isDeleted: { $ne: true }, createdAt: { $gte: previousPeriodStart, $lte: previousPeriodEnd } }),
+    Tenant.countDocuments({ ...tenantEnvFilter, status: { $ne: 'ARCHIVED' }, createdAt: { $gte: periodStart, $lte: periodEnd } }),
+    Tenant.countDocuments({ ...tenantEnvFilter, status: { $ne: 'ARCHIVED' }, createdAt: { $gte: previousPeriodStart, $lte: previousPeriodEnd } }),
     Tenant.aggregate([
-      { $match: { ...tenantEnvFilter, createdAt: { $gte: periodStart, $lte: periodEnd } } },
+      { $match: { ...tenantEnvFilter, status: { $ne: 'ARCHIVED' }, createdAt: { $gte: periodStart, $lte: periodEnd } } },
       { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } },
     ]),
     SaasSubscription.aggregate([
@@ -659,7 +659,7 @@ async function getPlatformDashboard({
     SupportTicket.countDocuments({ ...tenantScopeMatch, status: { $in: ['OPEN', 'IN_PROGRESS'] }, priority: { $in: ['HIGH', 'URGENT', 'CRITICAL'] } }),
     MigrationSession.countDocuments({ ...tenantScopeMatch, status: 'FAILED' }).catch(() => 0),
     MigrationSession.countDocuments({ ...tenantScopeMatch, status: { $nin: ['COMPLETED', 'FAILED', 'CANCELLED', 'ROLLED_BACK'] } }).catch(() => 0),
-    Tenant.countDocuments({ ...tenantEnvFilter, onboardingStatus: { $in: ['PENDING', 'IN_PROGRESS'] } }).catch(() => 0),
+    Tenant.countDocuments({ ...tenantEnvFilter, status: { $ne: 'ARCHIVED' }, onboardingStatus: { $in: ['PENDING', 'IN_PROGRESS'] } }).catch(() => 0),
     ClientProfile.aggregate([
       { $match: { ...tenantScopeMatch, isDeleted: { $ne: true }, status: 'ACTIVE', branchId: { $ne: null } } },
       { $group: { _id: '$branchId', count: { $sum: 1 } } },
@@ -747,7 +747,7 @@ async function getPlatformDashboard({
       { $match: { ...tenantScopeMatch, checkInTime: { $gte: periodStart, $lte: periodEnd } } },
       { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$checkInTime' } }, count: { $sum: 1 } } },
     ]),
-    Tenant.find(tenantEnvFilter).select('name slug status isTestTenant createdAt').sort({ createdAt: -1 }).limit(5).lean(),
+    Tenant.find({ ...tenantEnvFilter, status: { $ne: 'ARCHIVED' } }).select('name slug status isTestTenant createdAt').sort({ createdAt: -1 }).limit(5).lean(),
     SaasPayment.find(saasPaymentEnvMatch)
       .select('amount status environment tenantId planId paidAt createdAt')
       .populate('tenantId', 'name')

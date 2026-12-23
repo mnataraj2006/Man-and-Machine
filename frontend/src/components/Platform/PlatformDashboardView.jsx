@@ -250,6 +250,8 @@ export default function PlatformDashboardView({
 
   useEffect(() => {
     let active = true;
+    setFleetSummary({ status: 'loading', data: null });
+    setMigrationSummary({ status: 'loading', data: null });
     Promise.allSettled([
       platformPhase4Service.getFleetOverview(),
       platformPhase4Service.listMigrations({ limit: 5 }),
@@ -261,7 +263,7 @@ export default function PlatformDashboardView({
       else setMigrationSummary({ status: 'error', data: null });
     });
     return () => { active = false; };
-  }, [lastRefreshedAt]);
+  }, [lastRefreshedAt, environment]);
 
   const health = dashboard?.platformHealth || { status: 'UNKNOWN', label: 'Unknown', criticalIncidents: 0, degradedReasons: [] };
   const healthMeta = getHealthMeta(health.status, isLight);
@@ -560,6 +562,7 @@ export default function PlatformDashboardView({
                 <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
                   <Server className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                   <span>Biometric Fleet &amp; Connect</span>
+                  <span className="text-[10px] font-normal text-[var(--text-muted)]">(Platform-wide)</span>
                 </div>
                 {fleetSummary.status === 'loading' ? (
                   <div className="text-[var(--text-muted)] mt-0.5">Loading fleet telemetry…</div>
@@ -586,6 +589,7 @@ export default function PlatformDashboardView({
                 <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
                   <GitMerge className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
                   <span>Migration Oversight</span>
+                  <span className="text-[10px] font-normal text-[var(--text-muted)]">(Platform-wide)</span>
                 </div>
                 {migrationSummary.status === 'loading' ? (
                   <div className="text-[var(--text-muted)] mt-0.5">Loading migration sessions…</div>
