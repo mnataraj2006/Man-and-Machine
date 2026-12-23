@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { X, AlertTriangle, CheckCircle2, ShieldAlert, Printer, Download, FileText, User } from 'lucide-react';
 import adminService from '../../services/adminService.js';
+import authService from '../../services/auth.js';
+import { buildPaymentReceiptHtml, printDocumentHtml } from '../../services/printService.js';
 
 function formatCurrency(amount, symbol = '₹') {
   const num = Number(amount || 0);
@@ -299,7 +301,29 @@ export default function MembershipRenewalModal({
   };
 
   const handlePrintReceipt = () => {
-    window.print();
+    if (!successResult) return;
+    const { summary, invoice, payment } = successResult;
+    const html = buildPaymentReceiptHtml({
+      receiptNumber: payment?.receiptNumber || invoice?.invoiceNumber || 'Receipt',
+      transactionId: payment?.transactionId || '',
+      invoiceNumber: invoice?.invoiceNumber || 'N/A',
+      date: payment?.date || new Date(),
+      member: { name: summary?.memberName || 'Member' },
+      service: summary?.planName || 'Membership Renewal',
+      membershipPeriod:
+        summary?.startDateStr && summary?.expiryDateStr
+          ? `${summary.startDateStr} – ${summary.expiryDateStr}`
+          : '',
+      invoiceTotal: summary?.totalPayable ?? 0,
+      amountPaidNow: summary?.amountReceived ?? 0,
+      totalPaidToDate: summary?.amountReceived ?? 0,
+      balanceRemaining: summary?.newOutstanding ?? 0,
+      paymentMethod: payment?.paymentMethod || '—',
+      status: payment?.status || (Number(summary?.newOutstanding || 0) > 0 ? 'PARTIAL' : 'PAID'),
+      receivedBy: authService.getUser()?.name || 'Admin Desk',
+      currencySymbol,
+    });
+    printDocumentHtml(html);
   };
 
   const handleDownloadReceipt = () => {

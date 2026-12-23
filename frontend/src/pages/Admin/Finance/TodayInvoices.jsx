@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Eye, Printer, CreditCard, Calendar } from 'lucide-react';
 import financeService from '../../../services/financeService.js';
+import { buildReportHtml } from '../../../services/printService.js';
 import { useAdmin } from '../../../components/Admin/AdminLayout.jsx';
 import {
   formatINR,
@@ -90,7 +91,26 @@ export default function TodayInvoices() {
         <ExportButtons
           onCSV={() => financeService.exportToCSV(exportRows, `today_invoices_${stats?.date || 'ist'}.csv`)}
           onExcel={() => financeService.exportToExcel(exportRows, `today_invoices_${stats?.date || 'ist'}.xls`, "Today's Invoices")}
-          onPrint={() => window.print()}
+          onPrint={() =>
+            printDocumentHtml(
+              buildReportHtml({
+                title: "Today's Invoices",
+                subtitle: `Timezone: Asia/Kolkata · Date: ${stats?.date || 'Today'}`,
+                summaryRows: [
+                  ['Total Invoices', String(stats?.totalInvoices ?? 0), false],
+                  ['Paid Invoices', String(stats?.paidInvoices ?? 0), false],
+                  ['Pending Invoices', String(stats?.pendingInvoices ?? 0), false],
+                  ["Today's Gross", formatINR(stats?.grossAmount), false],
+                  ["Today's Collected", formatINR(stats?.collectedAmount), true],
+                  ["Today's Outstanding", formatINR(stats?.outstandingAmount), true],
+                ],
+                columns: exportRows.length > 0
+                  ? Object.keys(exportRows[0]).map((k) => ({ key: k, label: k }))
+                  : [],
+                rows: exportRows,
+              })
+            )
+          }
         />
       </div>
 

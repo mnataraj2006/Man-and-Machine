@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import authService from '../../../services/auth.js';
 import biometricService from '../../../services/biometricService.js';
+import { ReceiptModal } from '../../Finance/FinanceShared.jsx';
 import {
   computeValidityProgress,
   fmtDate,
@@ -264,6 +265,8 @@ export function MemberMembershipsTab({
           </div>
         )}
       </section>
+
+      <ReceiptModal receipt={activeReceipt} onClose={() => setActiveReceipt(null)} />
     </div>
   );
 }
@@ -277,6 +280,7 @@ export function MemberPaymentsTab({ memberId, onNavigate, refreshKey = 0 }) {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('ALL');
   const [page, setPage] = useState(1);
+  const [activeReceipt, setActiveReceipt] = useState(null);
 
   const loadPayments = useCallback(
     async (signal) => {
@@ -322,6 +326,51 @@ export function MemberPaymentsTab({ memberId, onNavigate, refreshKey = 0 }) {
   const sym = data?.currencySymbol || '₹';
   const sum = data?.summary || null;
   const hasSummary = Boolean(!loading && !error && sum);
+
+  const openReceiptPreview = (p) => {
+    const inv = p.invoiceId && typeof p.invoiceId === 'object' ? p.invoiceId : null;
+    const ms = p.membershipId && typeof p.membershipId === 'object' ? p.membershipId : null;
+    const branch = p.branchId && typeof p.branchId === 'object' ? p.branchId : null;
+    const membershipPeriod =
+      ms?.startDate && ms?.expiryDate
+        ? `${fmtDate(ms.startDate)} – ${fmtDate(ms.expiryDate)}`
+        : '';
+    const originalAmount = inv?.subtotal ?? ms?.basePrice ?? null;
+    const discountAmount = Number(inv?.discount ?? ms?.discountAmount ?? 0);
+    const taxAmount = Number(inv?.taxAmount ?? 0);
+    const invoiceTotal = Number(inv?.totalAmount ?? ms?.finalAmount ?? ms?.amount ?? p.amount ?? 0);
+    const totalPaidToDate = Number(inv?.paidAmount ?? ms?.paidAmount ?? p.amount ?? 0);
+    const balanceRemaining =
+      inv?.balanceAmount !== undefined && inv?.balanceAmount !== null
+        ? Number(inv.balanceAmount)
+        : Math.max(0, invoiceTotal - totalPaidToDate);
+
+    setActiveReceipt({
+      receiptNumber: p.receiptNumber || p.transactionId || 'RCP',
+      transactionId: p.transactionId || '',
+      invoiceNumber: inv?.invoiceNumber || 'N/A',
+      date: p.date || p.createdAt,
+      branch,
+      showBranchAddress: true,
+      member: data?.member || { name: 'Member' },
+      service: ms?.planName || p.description || 'Membership Payment',
+      membershipPeriod,
+      originalAmount,
+      discountAmount,
+      taxAmount,
+      taxRate: Number(inv?.taxRate || 0),
+      invoiceTotal,
+      amountPaidNow: Number(p.amount ?? 0),
+      totalPaidToDate,
+      refundedAmount: Number(p.refundedAmount ?? 0),
+      balanceRemaining,
+      paymentMethod: p.paymentMethod || '—',
+      referenceNumber: p.referenceNumber || '',
+      status: p.status || 'PAID',
+      receivedBy: p.recordedByName || p.createdBy?.name || p.approvedBy?.name || 'System',
+      currencySymbol: sym,
+    });
+  };
 
   const exportCsv = () => {
     const rows = data?.payments || [];
@@ -567,11 +616,11 @@ export function MemberPaymentsTab({ memberId, onNavigate, refreshKey = 0 }) {
                     <td className="py-2 px-3 text-right">
                       <button
                         type="button"
-                        onClick={() => window.print()}
+                        onClick={() => openReceiptPreview(p)}
                         className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
                       >
                         <Printer className="w-3.5 h-3.5" />
-                        <span>Print</span>
+                        <span>Receipt</span>
                       </button>
                     </td>
                   </tr>
@@ -607,6 +656,8 @@ export function MemberPaymentsTab({ memberId, onNavigate, refreshKey = 0 }) {
           </div>
         )}
       </section>
+
+      <ReceiptModal receipt={activeReceipt} onClose={() => setActiveReceipt(null)} />
     </div>
   );
 }
@@ -978,6 +1029,8 @@ export function MemberBiometricsTab({ memberId, onNavigate, onRefreshProfile }) 
           </div>
         )}
       </section>
+
+      <ReceiptModal receipt={activeReceipt} onClose={() => setActiveReceipt(null)} />
     </div>
   );
 }

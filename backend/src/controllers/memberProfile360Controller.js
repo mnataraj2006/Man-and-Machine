@@ -547,7 +547,7 @@ const getMemberAttendance360 = async (req, res, next) => {
  */
 const getMemberPayments360 = async (req, res, next) => {
   try {
-    const { tenantId, identityQuery, invoiceIdentityQuery, tenant } = await resolveMemberIdentity(req, req.params.id);
+    const { tenantId, user, profile, identityQuery, invoiceIdentityQuery, tenant } = await resolveMemberIdentity(req, req.params.id);
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 15));
     const skip = (page - 1) * limit;
@@ -562,9 +562,9 @@ const getMemberPayments360 = async (req, res, next) => {
         .sort({ date: -1, createdAt: -1 })
         .skip(skip)
         .limit(limit)
-        .populate('branchId', 'name city')
-        .populate('membershipId', 'planName')
-        .populate('invoiceId', 'invoiceNumber totalAmount paidAmount refundedAmount balanceAmount status')
+        .populate('branchId', 'name city code address phone email')
+        .populate('membershipId', 'planName startDate expiryDate durationDays basePrice discountAmount finalAmount amount paidAmount')
+        .populate('invoiceId', 'invoiceNumber subtotal joiningFee discount additionalCharges taxRate taxAmount totalAmount paidAmount refundedAmount balanceAmount status invoiceDate dueDate')
         .populate('createdBy', 'name')
         .populate('approvedBy', 'name')
         .lean(),
@@ -619,6 +619,11 @@ const getMemberPayments360 = async (req, res, next) => {
     res.status(200).json({
       success: true,
       currencySymbol: tenant?.config?.currencySymbol || '₹',
+      member: {
+        name: user?.name || profile?.name || 'Member',
+        clientId: profile?.clientId || '',
+        phone: user?.phone || profile?.phone || '',
+      },
       summary,
       payments,
       invoices,

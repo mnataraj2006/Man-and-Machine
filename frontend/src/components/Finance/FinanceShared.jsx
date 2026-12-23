@@ -17,6 +17,13 @@ import {
 import financeService from '../../services/financeService.js';
 import authService from '../../services/auth.js';
 import { DEFAULT_SAAS_BRAND, getTenantBrand } from '../../config/branding.js';
+import {
+  PAPER_SIZES,
+  buildInvoiceHtml,
+  buildPaymentReceiptHtml,
+  downloadDocumentHtml as downloadDocHtml,
+  printDocumentHtml as printDocHtml,
+} from '../../services/printService.js';
 import BrandLogo from '../Brand/BrandLogo.jsx';
 
 export const formatINR = (amount) => {
@@ -184,96 +191,21 @@ export const buildPrintableDocumentHtml = ({ title, subtitle, metaRows = [], ite
 </html>`;
 };
 
-export const printDocumentHtml = (html) => {
-  const win = window.open('', '_blank', 'width=820,height=900');
-  if (!win) {
-    window.print();
-    return;
-  }
-  win.document.write(html);
-  win.document.close();
-  win.focus();
-  setTimeout(() => win.print(), 250);
-};
+export const printDocumentHtml = (html) => printDocHtml(html);
 
-export const downloadDocumentHtml = (html, filename) => {
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-  financeService.triggerDownload(blob, filename);
-};
+export const downloadDocumentHtml = (html, filename) => downloadDocHtml(html, filename);
 
-export const getInvoicePrintHtml = (invoice) => {
-  const branchLine = invoice.branchId
-    ? `${invoice.branchId.city || ''} — ${invoice.branchId.name || ''}${
-        invoice.branchId.address ? `, ${invoice.branchId.address}` : ''
-      }${invoice.branchId.phone ? ` (Ph: ${invoice.branchId.phone})` : ''}`
-    : 'N/A';
+export const getInvoicePrintHtml = (invoice, options = {}) => buildInvoiceHtml(invoice, options);
 
-  const activeBrand = getTenantBrand(authService.getUser());
-  return buildPrintableDocumentHtml({
-    title: invoice.invoiceNumber,
-    subtitle: 'Tax / Service Invoice',
-    metaRows: [
-      ['Invoice No', invoice.invoiceNumber],
-      ['Date (IST)', formatISTDateTime(invoice.invoiceDate)],
-      ['Due Date', formatISTDate(invoice.dueDate)],
-      ['Member', `${invoice.clientId?.name || 'Member'} (${invoice.clientId?.phone || invoice.clientId?.email || ''})`],
-      ['Branch', branchLine],
-      ['Status', invoice.status],
-      ['Payment Method', invoice.paymentMethod],
-    ],
-    items: invoice.items || [],
-    summaryRows: [
-      ['Subtotal', formatINR(invoice.subtotal), false],
-      ...(invoice.joiningFee > 0 ? [['Joining Fee', formatINR(invoice.joiningFee), false]] : []),
-      ...(invoice.additionalCharges > 0 ? [['Additional Charges', formatINR(invoice.additionalCharges), false]] : []),
-      ...(invoice.discount > 0 ? [['Discount', `-${formatINR(invoice.discount)}`, false]] : []),
-      ...(invoice.taxAmount > 0 ? [[`Tax / GST (${invoice.taxRate}%)`, formatINR(invoice.taxAmount), false]] : []),
-      ['Invoice Total', formatINR(invoice.totalAmount), true],
-      ['Paid Amount', formatINR(invoice.paidAmount), false],
-      ['Balance Due', formatINR(invoice.balanceAmount), true],
-    ],
-    footer: `${activeBrand.appName} — Official System Generated Invoice`,
-  });
-};
-
-export const getReceiptPrintHtml = (receipt) => {
-  const activeBrand = getTenantBrand(authService.getUser());
-  const branchText = receipt.branch
-    ? `${receipt.branch.city || ''} Branch — ${receipt.branch.name || ''}${
-        receipt.showBranchAddress && receipt.branch.address ? ` | ${receipt.branch.address}` : ''
-      }${receipt.branch.phone ? ` | Ph: ${receipt.branch.phone}` : ''}`
-    : `${activeBrand.appName} Branch`;
-
-  return buildPrintableDocumentHtml({
-    title: receipt.receiptNumber,
-    subtitle: 'Official Payment Receipt',
-    metaRows: [
-      ['Receipt Number', receipt.receiptNumber],
-      ['Invoice Number', receipt.invoiceNumber],
-      ['Date (IST)', formatISTDateTime(receipt.date)],
-      ['Branch', branchText],
-      ['Member Name', `${receipt.member?.name || 'Member'} (${receipt.member?.phone || ''})`],
-      ['Membership / Service', receipt.service],
-      ['Payment Method', receipt.paymentMethod],
-      ...(receipt.referenceNumber ? [['Reference No', receipt.referenceNumber]] : []),
-      ['Received By', receipt.receivedBy || 'Admin Desk'],
-    ],
-    summaryRows: [
-      ['Invoice Total', formatINR(receipt.invoiceTotal), false],
-      ['Amount Paid (This Receipt)', formatINR(receipt.amountPaidNow), true],
-      ['Total Paid to Date', formatINR(receipt.totalPaidToDate), false],
-      ['Balance Remaining', formatINR(receipt.balanceRemaining), true],
-    ],
-    footer: receipt.footer || `Thank you for training with ${activeBrand.appName}.`,
-  });
-};
+export const getReceiptPrintHtml = (receipt, options = {}) => buildPaymentReceiptHtml(receipt, options);
 
 // ==========================================
 // RECEIPT MODAL
 // ==========================================
 export function ReceiptModal({ receipt, onClose }) {
+  const [paperSize, setPaperSize] = useState('A4');
   if (!receipt) return null;
-  const html = getReceiptPrintHtml(receipt);
+  const html = getReceiptPrintHtml(receipt, { paperSize });
   const activeBrand = getTenantBrand(authService.getUser());
 
   return (
@@ -358,23 +290,35 @@ export function ReceiptModal({ receipt, onClose }) {
             <div className="text-[11px] text-[#9CA0A8] pt-1">Received By: {receipt.receivedBy || 'Admin Desk'}</div>
           </div>
 
-          <div className="flex flex-wrap justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => printDocumentHtml(html)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] border border-[#2A2A32] cursor-pointer"
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <select
+              value={paperSize}
+              onChange={(e) => setPaperSize(e.target.value)}
+              aria-label="Paper size"
+              className="bg-[#1E1E24] border border-[#2A2A32] rounded-xl px-2.5 py-2 text-xs text-[#F5F5F7]"
             >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Print Receipt</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => downloadDocumentHtml(html, `${receipt.receiptNumber || 'receipt'}.html`)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-xs font-bold uppercase text-white cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Download Receipt</span>
-            </button>
+              {Object.values(PAPER_SIZES).map((p) => (
+                <option key={p.id} value={p.id}>{p.label}</option>
+              ))}
+            </select>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => printDocumentHtml(html)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] border border-[#2A2A32] cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print Receipt</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => downloadDocumentHtml(html, `${receipt.receiptNumber || 'receipt'}.html`)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-xs font-bold uppercase text-white cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

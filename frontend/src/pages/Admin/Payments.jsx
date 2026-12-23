@@ -20,6 +20,7 @@ import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import authService from '../../services/auth.js';
 import { getTenantBrand } from '../../config/branding.js';
 import BrandLogo from '../../components/Brand/BrandLogo.jsx';
+import { buildPaymentReceiptHtml, printDocumentHtml } from '../../services/printService.js';
 
 export default function Payments() {
   const { branches, selectedBranch } = useAdmin();
@@ -524,8 +525,31 @@ export default function Payments() {
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] text-white"
+                onClick={() => {
+                  const html = buildPaymentReceiptHtml({
+                    receiptNumber: receiptModal.receiptNumber || receiptModal.transactionId,
+                    transactionId: receiptModal.transactionId,
+                    invoiceNumber: receiptModal.invoiceId?.invoiceNumber || 'N/A',
+                    date: receiptModal.date,
+                    branch: receiptModal.branchId,
+                    showBranchAddress: true,
+                    member: {
+                      name: receiptModal.userId?.name || 'Member',
+                      phone: receiptModal.userId?.phone || '',
+                    },
+                    service: receiptModal.description,
+                    invoiceTotal: receiptModal.amount,
+                    amountPaidNow: receiptModal.amount,
+                    totalPaidToDate: receiptModal.amount,
+                    balanceRemaining: 0,
+                    paymentMethod: receiptModal.paymentMethod,
+                    referenceNumber: receiptModal.referenceNumber || '',
+                    status: receiptModal.status || 'PAID',
+                    receivedBy: receiptModal.createdBy?.name || 'Admin Desk',
+                  });
+                  printDocumentHtml(html);
+                }}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] text-white cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Print Receipt</span>
