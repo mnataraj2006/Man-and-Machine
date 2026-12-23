@@ -4,6 +4,7 @@ const { protect, authorizeTenantAdminPortal } = require('../middleware/authMiddl
 const { requireTenantPermission } = require('../utils/tenantPermissions');
 const { requireFeature } = require('../services/saasUsageEntitlementService');
 const financeController = require('../controllers/financeController');
+const invoicePrintController = require('../controllers/invoicePrintController');
 
 // Strict defense-in-depth: every Finance endpoint requires authenticated staff role + entitlement
 router.use(protect);
@@ -44,5 +45,18 @@ router.patch('/expenses/:id/cancel', requireTenantPermission('expenses.adjust'),
 // Finance Config
 router.get('/config', requireTenantPermission('payments.read'), financeController.getConfig);
 router.put('/config', requireTenantPermission('settings.manage'), financeController.updateConfig);
+
+// Custom Invoice Printing System & Template Designer
+router.get('/print/bootstrap', requireTenantPermission('payments.read'), invoicePrintController.getBootstrap);
+router.get('/print/profiles', requireTenantPermission('payments.read'), invoicePrintController.listProfiles);
+router.post('/print/profiles', requireTenantPermission('settings.manage'), invoicePrintController.createProfile);
+router.put('/print/profiles/:id', requireTenantPermission('settings.manage'), invoicePrintController.updateProfile);
+router.patch('/print/profiles/:id/default', requireTenantPermission('settings.manage'), invoicePrintController.setDefaultProfile);
+router.post('/print/profiles/:id/duplicate', requireTenantPermission('settings.manage'), invoicePrintController.duplicateProfile);
+router.delete('/print/profiles/:id', requireTenantPermission('settings.manage'), invoicePrintController.archiveProfile);
+router.get('/print/templates', requireTenantPermission('payments.read'), invoicePrintController.listTemplates);
+router.post('/print/templates', requireTenantPermission('settings.manage'), invoicePrintController.saveTemplate);
+router.post('/print/templates/:id/duplicate', requireTenantPermission('settings.manage'), invoicePrintController.duplicateTemplate);
+router.post('/print/templates/restore-defaults', requireTenantPermission('settings.manage'), invoicePrintController.restoreBuiltInTemplates);
 
 module.exports = router;

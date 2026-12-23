@@ -28,6 +28,7 @@ import {
   SubscriptionBillingSection,
 } from '../../components/Settings/sections/SystemSupportSections.jsx';
 import { MyPendingOwnershipTransfersWidget } from '../../components/Platform/PlatformPhase2Panels.jsx';
+const InvoicePrintSettings = React.lazy(() => import('../../components/Settings/sections/InvoicePrintSettings.jsx'));
 
 export default function Settings({ onNavigate }) {
   const user = authService.getUser();
@@ -109,6 +110,12 @@ export default function Settings({ onNavigate }) {
         return <MembershipSettingsSection onDirtyChange={setIsSectionDirty} />;
       case 'finance':
         return <FinanceSettingsSection onDirtyChange={setIsSectionDirty} onNavigate={onNavigate} />;
+      case 'invoice-print':
+        return (
+          <React.Suspense fallback={<div className="py-12 text-center text-xs text-[#9CA0A8]">Loading Invoice &amp; Print Settings…</div>}>
+            <InvoicePrintSettings onDirtyChange={setIsSectionDirty} />
+          </React.Suspense>
+        );
       case 'attendance':
         return <AttendanceSettingsSection onDirtyChange={setIsSectionDirty} />;
       case 'staff-access':

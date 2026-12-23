@@ -9,6 +9,7 @@ import {
   Globe,
   CreditCard,
   Receipt,
+  Printer,
   CalendarCheck,
   Users,
   MessageSquare,
@@ -119,6 +120,14 @@ export const SETTINGS_CATEGORIES = [
         description: 'Tax & GST settings, invoice/receipt numbering, payment methods, and preview.',
         icon: Receipt,
         keywords: ['finance', 'gst', 'tax', 'invoice', 'receipt', 'prefix', 'payment methods', 'upi', 'cash'],
+        canAccess: (u) => (isGymAdminOrOwner(u) || hasPerm(u, 'settings.manage')) && hasAdminFeature(u, 'FINANCIAL_ANALYTICS'),
+      },
+      {
+        id: 'invoice-print',
+        title: 'Invoice & Print Settings',
+        description: 'Custom paper sizes (150×180 mm, A4, thermal), typography, template designer, and printer profiles.',
+        icon: Printer,
+        keywords: ['print', 'invoice', 'thermal', 'custom paper', 'template designer', 'printer profile', 'pdf', 'calibration', '150x180'],
         canAccess: (u) => (isGymAdminOrOwner(u) || hasPerm(u, 'settings.manage')) && hasAdminFeature(u, 'FINANCIAL_ANALYTICS'),
       },
       {

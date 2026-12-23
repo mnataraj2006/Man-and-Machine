@@ -1,5 +1,7 @@
 import authService from './auth.js';
 import { DEFAULT_SAAS_BRAND, getTenantBrand } from '../config/branding.js';
+import { getEffectivePrintConfigCache } from './invoicePrintService.js';
+import { buildCustomInvoiceHtml } from './invoiceRenderer.js';
 
 export const PAPER_SIZES = {
   THERMAL_80: {
@@ -632,18 +634,63 @@ const renderThermalHtml = (model, paper) => {
 };
 
 /**
- * Universal Payment Receipt HTML generator (defaults to 80mm thermal).
+ * Universal Payment Receipt HTML generator.
+ * Uses the tenant's saved PrinterProfile + InvoiceTemplate when no explicit paperSize override is supplied.
  */
 export const buildPaymentReceiptHtml = (receipt = {}, options = {}) => {
+  if (!options.paperSize && !options.settings) {
+    const cached = getEffectivePrintConfigCache();
+    if (cached?.profile && cached?.template) {
+      return buildCustomInvoiceHtml({
+        invoice: {
+          invoiceNumber: receipt.invoiceNumber || receipt.receiptNumber || '—',
+          receiptNumber: receipt.receiptNumber || receipt.transactionId || '—',
+          invoiceDate: receipt.date,
+          status: deriveReceiptStatusLabel(receipt.status, receipt.balanceRemaining),
+          currencySymbol: receipt.currencySymbol || '₹',
+          branchId: receipt.branch || {},
+          gstNumber: receipt.gstNumber || receipt.gstin || '',
+          clientId: receipt.member || {},
+          membershipPlan: receipt.service || '',
+          items: receipt.service
+            ? [{ title: receipt.service, quantity: 1, amount: Number(receipt.originalAmount ?? receipt.invoiceTotal ?? receipt.amountPaidNow ?? 0) }]
+            : [],
+          subtotal: receipt.originalAmount ?? receipt.invoiceTotal ?? receipt.amountPaidNow ?? 0,
+          discount: receipt.discountAmount || 0,
+          taxRate: receipt.taxRate || 0,
+          taxAmount: receipt.taxAmount || 0,
+          totalAmount: receipt.invoiceTotal ?? receipt.amountPaidNow ?? 0,
+          paidAmount: receipt.amountPaidNow ?? 0,
+          balanceAmount: receipt.balanceRemaining ?? 0,
+          paymentMethod: receipt.paymentMethod || '',
+          referenceNumber: receipt.referenceNumber || '',
+          receivedBy: receipt.receivedBy || '',
+        },
+        profile: cached.profile,
+        template: cached.template,
+      });
+    }
+  }
   const paper = resolvePaper(options.paperSize, receipt.branch?._id);
   const model = normalizeThermalDocument(receipt, 'RECEIPT', options);
   return renderThermalHtml(model, paper);
 };
 
 /**
- * Universal Tax / Service Invoice HTML generator (defaults to 80mm thermal).
+ * Universal Tax / Service Invoice HTML generator.
+ * Uses the tenant's saved PrinterProfile + InvoiceTemplate when no explicit paperSize override is supplied.
  */
 export const buildInvoiceHtml = (invoice = {}, options = {}) => {
+  if (!options.paperSize && !options.settings) {
+    const cached = getEffectivePrintConfigCache();
+    if (cached?.profile && cached?.template) {
+      return buildCustomInvoiceHtml({
+        invoice,
+        profile: cached.profile,
+        template: cached.template,
+      });
+    }
+  }
   const paper = resolvePaper(options.paperSize, invoice.branchId?._id || invoice.branchId);
   const model = normalizeThermalDocument(invoice, 'INVOICE', options);
   return renderThermalHtml(model, paper);
