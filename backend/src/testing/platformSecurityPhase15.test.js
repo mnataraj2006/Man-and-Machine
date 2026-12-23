@@ -197,14 +197,34 @@ async function run() {
     assert.strictEqual(bkpErr.statusCode, 503);
     assert.strictEqual(bkpErr.code, 'BACKUP_STORAGE_UNCONFIGURED');
 
-    // 4j. Production backup DEFAULT refuses ephemeral local backup even when BACKUP_REQUIRE_DURABLE is omitted
+    // 4j. Production backup DEFAULT refuses ephemeral local backup even when BACKUP_REQUIRE_DURABLE is omitted OR explicitly set to 'false'
     delete process.env.BACKUP_REQUIRE_DURABLE;
     const prevNodeEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
     const bkpProdDefaultErr = await createEncryptedBackup({ storageTarget: 'LOCAL_ENCRYPTED_ARCHIVE' }).catch((e) => e);
+    process.env.BACKUP_REQUIRE_DURABLE = 'false';
+    const bkpProdBypassErr = await createEncryptedBackup({ storageTarget: 'LOCAL_ENCRYPTED_ARCHIVE' }).catch((e) => e);
     process.env.NODE_ENV = prevNodeEnv;
+    delete process.env.BACKUP_REQUIRE_DURABLE;
     assert.strictEqual(bkpProdDefaultErr.statusCode, 503);
     assert.strictEqual(bkpProdDefaultErr.code, 'BACKUP_STORAGE_UNCONFIGURED');
+    assert.strictEqual(bkpProdBypassErr.statusCode, 503, 'BACKUP_REQUIRE_DURABLE=false must NOT bypass production durability');
+    assert.strictEqual(bkpProdBypassErr.code, 'BACKUP_STORAGE_UNCONFIGURED');
+
+    // 4j-2. Durable audit persistence failure aborts critical mutation (SEC-04)
+    const PlatformAuditLog = require('../models/PlatformAuditLog');
+    const { recordDurablePlatformAudit } = require('../services/durablePlatformAuditService');
+    const origCreate = PlatformAuditLog.create;
+    PlatformAuditLog.create = async () => {
+      throw new Error('Simulated audit DB outage');
+    };
+    const auditFailErr = await recordDurablePlatformAudit(
+      { actorUserId: owner._id, actorRole: owner.role, action: 'CRITICAL_TEST', targetEntity: 'Tenant', targetId: 't1' },
+      { failOnError: true }
+    ).catch((e) => e);
+    PlatformAuditLog.create = origCreate;
+    assert.strictEqual(auditFailErr.statusCode, 503);
+    assert.strictEqual(auditFailErr.code, 'AUDIT_PERSISTENCE_FAILED');
 
     // 4k. Verify concurrent token consumption permits ONLY ONE execution
     const code2 = generateTotpCode(totpSecret);
@@ -263,20 +283,31 @@ async function run() {
     );
     try {
       const protectedChecks = [
+        ['PUT', '/api/platform/features/gyms/507f1f77bcf86cd799439011/overrides'],
+        ['PATCH', '/api/platform/features/BIOMETRIC_DEVICES/status'],
         ['PATCH', '/api/platform/tenants/507f1f77bcf86cd799439011/status'],
         ['POST', '/api/platform/tenants/507f1f77bcf86cd799439011/restore'],
-        ['PATCH', '/api/platform/features/BIOMETRIC_DEVICES/status'],
         ['POST', '/api/platform/devices/507f1f77bcf86cd799439011/disable'],
         ['POST', '/api/platform/bridges/507f1f77bcf86cd799439011/revoke'],
-        ['POST', '/api/platform/users/507f1f77bcf86cd799439011/reset-mfa'],
+        ['POST', '/api/platform/users'],
+        ['PATCH', '/api/platform/users/507f1f77bcf86cd799439011'],
         ['POST', '/api/platform/users/507f1f77bcf86cd799439011/revoke-sessions'],
+        ['POST', '/api/platform/users/507f1f77bcf86cd799439011/reset-mfa'],
+        ['POST', '/api/platform/tenants/507f1f77bcf86cd799439011/users/507f1f77bcf86cd799439012/revoke-sessions'],
         ['POST', '/api/platform/retention/run'],
-        ['PUT', '/api/platform/settings'],
+        ['POST', '/api/platform/maintenance/legacy-invoice-sync'],
+        ['POST', '/api/platform/backups/bkp_test/verify-restore'],
+        ['POST', '/api/platform/billing/payments/507f1f77bcf86cd799439011/reconcile-refund'],
         ['POST', '/api/platform/billing/webhooks/507f1f77bcf86cd799439011/replay'],
-        ['POST', '/api/billing/platform/payments/507f1f77bcf86cd799439011/refund'],
-        ['POST', '/api/billing/platform/subscriptions/507f1f77bcf86cd799439011/suspend'],
-        ['PUT', '/api/billing/platform/config'],
+        ['PUT', '/api/platform/settings'],
+        ['PATCH', '/api/billing/platform/plans/507f1f77bcf86cd799439011/status'],
         ['DELETE', '/api/billing/platform/plans/507f1f77bcf86cd799439011'],
+        ['POST', '/api/billing/platform/tenants/507f1f77bcf86cd799439011/assign-plan'],
+        ['POST', '/api/billing/platform/subscriptions/507f1f77bcf86cd799439011/extend-trial'],
+        ['POST', '/api/billing/platform/subscriptions/507f1f77bcf86cd799439011/suspend'],
+        ['POST', '/api/billing/platform/subscriptions/507f1f77bcf86cd799439011/reactivate'],
+        ['POST', '/api/billing/platform/payments/507f1f77bcf86cd799439011/refund'],
+        ['PUT', '/api/billing/platform/config'],
       ];
       for (const [method, routePath] of protectedChecks) {
         const res = await fetch(`http://127.0.0.1:${port}${routePath}`, {

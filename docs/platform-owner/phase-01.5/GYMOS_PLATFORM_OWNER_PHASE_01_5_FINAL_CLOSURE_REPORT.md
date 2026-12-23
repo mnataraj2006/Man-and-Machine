@@ -42,9 +42,21 @@
 
 ## 3. Verification Results
 
-- **`node src/testing/platformSecurityPhase15.test.js`**: **PASS** (exit code 0) — 14 live HTTP endpoints enforced `403 STEP_UP_REQUIRED`, concurrent consumption allowed exactly 1 execution, production backup default refused local fallback, all 5 platform roles verified, MFA fail-closed verified, and secret redaction verified.
-- **`npm run build`** (`frontend/`): verified cleanly in this pass.
-- **External Blockers Remaining:** Production S3-compatible bucket env vars (`S3_BACKUP_BUCKET`, `S3_BACKUP_REGION`, `S3_BACKUP_ACCESS_KEY_ID`, `S3_BACKUP_SECRET_ACCESS_KEY`, `BACKUP_ENCRYPTION_KEY`) and live browser Playwright click-through with a seeded running server.
+- **`node src/testing/platformSecurityPhase15.test.js`**: **PASS** (exit code 0)
+  - **25 / 25** live HTTP endpoints across `platformRoutes.js` and `saasBillingRoutes.js` enforced `403 STEP_UP_REQUIRED`.
+  - Production backup durability cannot be bypassed even when `BACKUP_REQUIRE_DURABLE=false` is explicitly set (`503 BACKUP_STORAGE_UNCONFIGURED`).
+  - Simulated durable audit DB outage aborts critical mutations with `503 AUDIT_PERSISTENCE_FAILED`.
+  - Concurrent step-up token consumption permits **exactly 1** valid execution.
+  - All 5 platform roles (`PLATFORM_OWNER`, `PLATFORM_ADMIN`, `PLATFORM_SUPPORT`, `PLATFORM_FINANCE`, `PLATFORM_TECHNICAL_SUPPORT`) verified.
+  - Fail-closed MFA (`SEC-03`), MFA secret decryption fix, and recursive secret redaction (`SEC-04`) verified.
+- **Frontend API Client Step-Up Wiring**:
+  - `frontend/src/utils/platformStepUp.js` serializes concurrent prompts via an in-memory queue (`pendingQueue`) so no operation can ever hijack another's token, and cleanly cancels queued prompts on unmount.
+  - Both `frontend/src/services/platformService.js` and `frontend/src/services/saasBillingService.js` now route **100%** of `request()` calls through `fetchWithStepUp()`.
+- **`npm run build`** (`frontend/`): **PASS**.
+- **External Blockers Remaining**:
+  - Production S3-compatible bucket env vars (`S3_BACKUP_BUCKET`, `S3_BACKUP_REGION`, `S3_BACKUP_ACCESS_KEY_ID`, `S3_BACKUP_SECRET_ACCESS_KEY`, `BACKUP_ENCRYPTION_KEY`).
+  - Live Razorpay production acceptance & physical eSSL X2008 hardware acceptance.
+  - Live Playwright browser click-through against a seeded running environment (not run in this headless CLI session).
 
 ---
 

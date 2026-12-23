@@ -1,4 +1,5 @@
 import authService from './auth.js';
+import { fetchWithStepUp } from '../utils/platformStepUp.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -15,7 +16,7 @@ class PlatformService {
   }
 
   async request(endpoint, options = {}) {
-    const response = await fetch(`${API_BASE_URL}/platform${endpoint}`, {
+    const response = await fetchWithStepUp(`${API_BASE_URL}/platform${endpoint}`, {
       ...options,
       headers: { ...this.getAuthHeaders(), ...options.headers },
     });

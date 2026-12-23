@@ -2,32 +2,56 @@
  * Centralized client-side Step-Up Authentication coordinator for Platform Owner actions.
  * - Never stores step-up tokens in localStorage or sessionStorage.
  * - Keeps tokens strictly in memory for the single retry request.
- * - Dispatches a window event handled by PlatformLayout's <StepUpAuthModal />.
+ * - Serializes concurrent prompts so an unrelated operation can never hijack another's token.
  */
 
-let activeRequestResolver = null;
+let uiHandler = null;
+let pendingQueue = [];
+let activePrompt = null;
 
 export const STEP_UP_EVENT_NAME = 'gymos:platform-step-up-request';
 
-export function registerStepUpHandler(resolveFn) {
-  activeRequestResolver = resolveFn;
+function flushNext() {
+  if (activePrompt || !uiHandler || pendingQueue.length === 0) return;
+  const next = pendingQueue.shift();
+  activePrompt = next;
+  uiHandler({
+    meta: next.meta,
+    resolve: (token) => {
+      if (activePrompt !== next) return;
+      activePrompt = null;
+      next.resolve(token || null);
+      flushNext();
+    },
+  });
+}
+
+export function registerStepUpHandler(handlerFn) {
+  uiHandler = handlerFn;
+  flushNext();
   return () => {
-    if (activeRequestResolver === resolveFn) {
-      activeRequestResolver = null;
+    if (uiHandler === handlerFn) {
+      uiHandler = null;
+      // Cancel any queued prompts cleanly so no mutation fires without explicit approval
+      if (activePrompt) {
+        activePrompt.resolve(null);
+        activePrompt = null;
+      }
+      while (pendingQueue.length > 0) {
+        pendingQueue.shift().resolve(null);
+      }
     }
   };
 }
 
 export function requestStepUpToken(meta = {}) {
   return new Promise((resolve) => {
-    if (typeof window === 'undefined' || !activeRequestResolver) {
+    if (typeof window === 'undefined' || !uiHandler) {
       resolve(null);
       return;
     }
-    activeRequestResolver({
-      meta,
-      resolve,
-    });
+    pendingQueue.push({ meta, resolve });
+    flushNext();
   });
 }
 
@@ -53,7 +77,7 @@ export async function fetchWithStepUp(url, options = {}) {
 
   const token = await requestStepUpToken(payload.stepUp);
   if (!token) {
-    // Operator cancelled — return original 403 without mutating anything
+    // Operator cancelled — never execute the mutation
     return response;
   }
 

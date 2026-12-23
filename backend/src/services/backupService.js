@@ -67,10 +67,8 @@ async function createEncryptedBackup({
   const isProduction =
     String(process.env.NODE_ENV || '').toLowerCase() === 'production' ||
     String(process.env.APP_ENV || '').toLowerCase() === 'production';
-  // Safe production default: require durable off-host storage in production even if BACKUP_REQUIRE_DURABLE is omitted.
-  const requireDurable =
-    process.env.BACKUP_REQUIRE_DURABLE === 'true' ||
-    (isProduction && process.env.BACKUP_REQUIRE_DURABLE !== 'false');
+  // Production MUST ALWAYS require durable off-host storage; cannot be bypassed via BACKUP_REQUIRE_DURABLE=false.
+  const requireDurable = isProduction || process.env.BACKUP_REQUIRE_DURABLE === 'true';
 
   if (desiredTarget === 'LOCAL_ENCRYPTED_ARCHIVE' && requireDurable) {
     incidentAlertService
