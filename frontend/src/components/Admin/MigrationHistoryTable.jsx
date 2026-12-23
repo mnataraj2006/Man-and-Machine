@@ -71,9 +71,9 @@ export default function MigrationHistoryTable({
   }, [sessions, typeFilter, branchFilter, statusFilter, dateFilter, search, branchNameById]);
 
   return (
-    <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+    <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
       {/* Filter Bar */}
-      <div className="p-4 border-b border-slate-200 bg-slate-50/60 flex flex-wrap items-center gap-2.5">
+      <div className="p-4 border-b border-[var(--border-primary)] bg-[var(--bg-elevated)]/60 flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -81,14 +81,14 @@ export default function MigrationHistoryTable({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search migration name or branch..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[var(--accent-primary)]"
+            className="w-full pl-8 pr-3 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)] placeholder-slate-400 focus:outline-none focus:border-[var(--accent-primary)]"
           />
         </div>
 
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-700"
+          className="px-2.5 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-secondary)]"
         >
           <option value="ALL">All Types</option>
           <option value="MEMBERS">Members</option>
@@ -99,7 +99,7 @@ export default function MigrationHistoryTable({
         <select
           value={dateFilter}
           onChange={(e) => setDateFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-700"
+          className="px-2.5 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-secondary)]"
         >
           <option value="ALL">All Dates</option>
           <option value="TODAY">Last 24 hours</option>
@@ -110,7 +110,7 @@ export default function MigrationHistoryTable({
         <select
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-700"
+          className="px-2.5 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-secondary)]"
         >
           <option value="ALL">All Branches</option>
           {branches.map((b) => (
@@ -123,7 +123,7 @@ export default function MigrationHistoryTable({
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-700"
+          className="px-2.5 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-secondary)]"
         >
           <option value="ALL">All Statuses</option>
           <option value="COMPLETED">Completed</option>
@@ -138,7 +138,7 @@ export default function MigrationHistoryTable({
       {/* Table */}
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
-          <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+          <thead className="bg-[var(--bg-elevated)] border-b border-[var(--border-primary)] text-[var(--text-secondary)]">
             <tr>
               <th className="py-2.5 px-3 font-medium">Migration name</th>
               <th className="py-2.5 px-3 font-medium">Type</th>
@@ -155,7 +155,7 @@ export default function MigrationHistoryTable({
           <tbody className="divide-y divide-slate-100">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={10} className="py-10 text-center text-slate-500">
+                <td colSpan={10} className="py-10 text-center text-[var(--text-muted)]">
                   No migration sessions match your filters.
                 </td>
               </tr>
@@ -172,16 +172,16 @@ export default function MigrationHistoryTable({
                 const isFinished = ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(s.status);
 
                 return (
-                  <tr key={s._id} className="hover:bg-slate-50">
-                    <td className="py-2.5 px-3 font-medium text-slate-900">{s.name}</td>
-                    <td className="py-2.5 px-3 text-slate-600">
+                  <tr key={s._id} className="hover:bg-[var(--bg-hover)]">
+                    <td className="py-2.5 px-3 font-medium text-[var(--text-primary)]">{s.name}</td>
+                    <td className="py-2.5 px-3 text-[var(--text-secondary)]">
                       {isFinance ? 'Payments & Invoices' : isStaff ? 'Staff & Employees' : 'Members'}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-[var(--text-secondary)] whitespace-nowrap">
                       {new Date(s.createdAt).toLocaleString()}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-600">{branchLabel}</td>
-                    <td className="py-2.5 px-3 text-right font-mono text-slate-700">
+                    <td className="py-2.5 px-3 text-[var(--text-secondary)]">{branchLabel}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-[var(--text-secondary)]">
                       {s.progress?.total || 0}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono text-emerald-700 font-medium">
@@ -216,7 +216,7 @@ export default function MigrationHistoryTable({
                       <button
                         type="button"
                         onClick={() => onOpenSession(s, isStaff)}
-                        className="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                        className="px-2.5 py-1 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
                       >
                         {isFinished ? 'View report' : 'Resume'}
                       </button>

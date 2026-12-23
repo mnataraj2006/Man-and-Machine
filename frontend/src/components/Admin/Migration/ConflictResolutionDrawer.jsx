@@ -67,15 +67,15 @@ const OPTION_META = {
 };
 
 const MATCH_LABELS = {
-  SHARED_CONTACT_MATCH: { label: 'Shared Phone / Contact', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-  MANUAL_REVIEW: { label: 'Possible Existing Match', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-  EXISTING_CONFLICT: { label: 'ID Conflict', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
-  PIN_CONFLICT: { label: 'Biometric PIN Conflict', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
-  DEVICE_CONFLICT: { label: 'Device Conflict', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
-  DEVICE_PIN_INCOMPATIBLE: { label: 'Device PIN Incompatible', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
+  SHARED_CONTACT_MATCH: { label: 'Shared Phone / Contact', cls: 'bg-amber-500/15 text-[var(--warning)] border-amber-500/30' },
+  MANUAL_REVIEW: { label: 'Possible Existing Match', cls: 'bg-amber-500/15 text-[var(--warning)] border-amber-500/30' },
+  EXISTING_CONFLICT: { label: 'ID Conflict', cls: 'bg-rose-500/15 text-[var(--danger)] border-rose-500/30' },
+  PIN_CONFLICT: { label: 'Biometric PIN Conflict', cls: 'bg-rose-500/15 text-[var(--danger)] border-rose-500/30' },
+  DEVICE_CONFLICT: { label: 'Device Conflict', cls: 'bg-rose-500/15 text-[var(--danger)] border-rose-500/30' },
+  DEVICE_PIN_INCOMPATIBLE: { label: 'Device PIN Incompatible', cls: 'bg-rose-500/15 text-[var(--danger)] border-rose-500/30' },
   DEVICE_PIN_ALREADY_EXISTS: { label: 'Existing Device User', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' },
-  PIN_ASSIGNED_TO_ACTIVE_MEMBER: { label: 'Member PIN Collision', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
-  PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE: { label: 'Employee PIN Collision', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
+  PIN_ASSIGNED_TO_ACTIVE_MEMBER: { label: 'Member PIN Collision', cls: 'bg-rose-500/15 text-[var(--danger)] border-rose-500/30' },
+  PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE: { label: 'Employee PIN Collision', cls: 'bg-rose-500/15 text-[var(--danger)] border-rose-500/30' },
   STALE_DEVICE_ASSOCIATION: { label: 'Pending Device Cleanup', cls: 'bg-orange-500/15 text-orange-300 border-orange-500/30' },
   UNMATCHED_BIOMETRIC: { label: 'Existing Device User', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' },
   EXISTING_DEVICE_USER_MATCH: { label: 'Existing Device User', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' },
@@ -83,7 +83,7 @@ const MATCH_LABELS = {
   PLAN_CONFLICT: { label: 'Membership Plan Conflict', cls: 'bg-violet-500/15 text-violet-300 border-violet-500/30' },
   SUGGESTED_MATCH: { label: 'Suggested Match', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
   VERIFIED_MATCH: { label: 'Existing Member Match', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
-  NEW_MEMBER: { label: 'New Record', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+  NEW_MEMBER: { label: 'New Record', cls: 'bg-emerald-500/15 text-[var(--success)] border-emerald-500/30' },
 };
 
 const fmtDate = (val) => {
@@ -278,7 +278,7 @@ export default function ConflictResolutionDrawer({
   const isEmployee = rec?.category === 'EMPLOYEES';
   const matchMeta = MATCH_LABELS[rec?.originalMatchStatus || rec?.matchStatus] || {
     label: rec?.validationStatus === 'INVALID' ? 'Invalid Record' : rec?.validationStatus === 'DUPLICATE' ? 'Duplicate Record' : 'Needs Review',
-    cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    cls: 'bg-amber-500/15 text-[var(--warning)] border-amber-500/30',
   };
   const evidenceText = [
     ...(rec?.validationErrors || []),
@@ -287,9 +287,9 @@ export default function ConflictResolutionDrawer({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[1px]" role="dialog" aria-modal="true" aria-label="Conflict Resolution">
-      <div className="relative w-full max-w-3xl h-full bg-[#111114] border-l border-[#2A2A32] shadow-2xl flex flex-col text-[#F5F5F7]">
+      <div className="relative w-full max-w-3xl h-full bg-[var(--bg-secondary)] border-l border-[var(--border-primary)] shadow-2xl flex flex-col text-[var(--text-primary)]">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[#2A2A32] bg-[#16161A]">
+        <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--border-primary)] bg-[var(--bg-card)]">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-sm font-bold tracking-tight">Resolve Conflict</h2>
@@ -298,11 +298,11 @@ export default function ConflictResolutionDrawer({
                   <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${matchMeta.cls}`}>
                     {matchMeta.label}
                   </span>
-                  <span className="text-[11px] font-mono text-[#9CA0A8]">Row #{rec.rowNumber}</span>
+                  <span className="text-[11px] font-mono text-[var(--text-muted)]">Row #{rec.rowNumber}</span>
                 </>
               )}
             </div>
-            <p className="text-[11px] text-[#9CA0A8] mt-0.5">
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
               {nav.remainingConflicts > 0
                 ? `${nav.remainingConflicts} unresolved conflict${nav.remainingConflicts === 1 ? '' : 's'} remaining`
                 : 'No other unresolved conflicts in this view'}
@@ -314,7 +314,7 @@ export default function ConflictResolutionDrawer({
               disabled={!nav.prevId || loading}
               onClick={() => nav.prevId && onNavigate?.(nav.prevId)}
               title="Previous conflict"
-              className="p-1.5 rounded border border-[#2A2A32] bg-[#111114] text-[#9CA0A8] hover:text-white disabled:opacity-40 cursor-pointer"
+              className="p-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -323,7 +323,7 @@ export default function ConflictResolutionDrawer({
               disabled={!nav.nextId || loading}
               onClick={() => nav.nextId && onNavigate?.(nav.nextId)}
               title="Next conflict"
-              className="p-1.5 rounded border border-[#2A2A32] bg-[#111114] text-[#9CA0A8] hover:text-white disabled:opacity-40 cursor-pointer"
+              className="p-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -331,7 +331,7 @@ export default function ConflictResolutionDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close drawer"
-              className="p-1.5 rounded border border-[#2A2A32] bg-[#111114] text-[#9CA0A8] hover:text-white cursor-pointer"
+              className="p-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -341,17 +341,17 @@ export default function ConflictResolutionDrawer({
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {loading ? (
-            <div className="py-16 flex flex-col items-center justify-center text-[#9CA0A8] gap-2">
+            <div className="py-16 flex flex-col items-center justify-center text-[var(--text-muted)] gap-2">
               <Loader2 className="w-5 h-5 animate-spin" />
               <span className="text-xs">Loading conflict comparison…</span>
             </div>
           ) : error && !detail ? (
-            <div className="p-3 rounded border border-rose-500/30 bg-rose-500/10 text-rose-300 text-xs">{error}</div>
+            <div className="p-3 rounded border border-rose-500/30 bg-rose-500/10 text-[var(--danger)] text-xs">{error}</div>
           ) : detail && (
             <>
               {/* Explanation Banner */}
               <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 flex items-start gap-2.5">
-                <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                <AlertTriangle className="w-4 h-4 text-[var(--warning)] shrink-0 mt-0.5" />
                 <div className="text-xs space-y-1">
                   <div className="font-semibold text-amber-200">Why this record needs review</div>
                   {evidenceText.length > 0 ? (
@@ -365,8 +365,8 @@ export default function ConflictResolutionDrawer({
               </div>
 
               {/* Side-by-side Comparison */}
-              <div className="border border-[#2A2A32] rounded-lg overflow-hidden">
-                <div className="grid grid-cols-12 bg-[#16161A] border-b border-[#2A2A32] px-3 py-2 text-[11px] font-mono uppercase text-[#9CA0A8]">
+              <div className="border border-[var(--border-primary)] rounded-lg overflow-hidden">
+                <div className="grid grid-cols-12 bg-[var(--bg-card)] border-b border-[var(--border-primary)] px-3 py-2 text-[11px] font-mono uppercase text-[var(--text-muted)]">
                   <div className="col-span-3">Field</div>
                   <div className="col-span-4">Incoming (Row #{inc?.rowNumber})</div>
                   <div className="col-span-4">{ex ? `Existing GymOS (${ex.gymosId || 'Record'})` : 'Existing GymOS Record'}</div>
@@ -382,11 +382,11 @@ export default function ConflictResolutionDrawer({
                           : '';
                     return (
                       <div key={cmp.key} className={`grid grid-cols-12 items-center px-3 py-2 gap-2 ${rowCls}`}>
-                        <div className="col-span-3 text-[#9CA0A8] font-medium truncate">{cmp.label}</div>
-                        <div className={`col-span-4 font-mono truncate ${cmp.state === 'CONFLICT' ? 'text-amber-300 font-semibold' : 'text-[#F5F5F7]'}`} title={cmp.incoming}>
+                        <div className="col-span-3 text-[var(--text-muted)] font-medium truncate">{cmp.label}</div>
+                        <div className={`col-span-4 font-mono truncate ${cmp.state === 'CONFLICT' ? 'text-[var(--warning)] font-semibold' : 'text-[var(--text-primary)]'}`} title={cmp.incoming}>
                           {cmp.incoming || '—'}
                         </div>
-                        <div className={`col-span-4 font-mono truncate ${cmp.state === 'CONFLICT' ? 'text-rose-300 font-semibold' : 'text-[#D1D5DB]'}`} title={cmp.existing}>
+                        <div className={`col-span-4 font-mono truncate ${cmp.state === 'CONFLICT' ? 'text-[var(--danger)] font-semibold' : 'text-[var(--text-secondary)]'}`} title={cmp.existing}>
                           {ex ? (cmp.existing || '—') : 'No match'}
                         </div>
                         <div className="col-span-1 text-right">
@@ -398,20 +398,20 @@ export default function ConflictResolutionDrawer({
                     );
                   })}
                   {!isEmployee && (
-                    <div className="grid grid-cols-12 items-center px-3 py-2 gap-2 bg-[#16161A]/40">
-                      <div className="col-span-3 text-[#9CA0A8] font-medium">Dates</div>
+                    <div className="grid grid-cols-12 items-center px-3 py-2 gap-2 bg-[var(--bg-elevated)]">
+                      <div className="col-span-3 text-[var(--text-muted)] font-medium">Dates</div>
                       <div className="col-span-4 font-mono text-[11px]">{fmtDate(inc?.startDate)} → {fmtDate(inc?.expiryDate)}</div>
-                      <div className="col-span-4 font-mono text-[11px] text-[#D1D5DB]">
+                      <div className="col-span-4 font-mono text-[11px] text-[var(--text-secondary)]">
                         {ex ? `${fmtDate(ex.startDate)} → ${fmtDate(ex.expiryDate)}` : '—'}
                       </div>
                       <div className="col-span-1" />
                     </div>
                   )}
                   {ex && (
-                    <div className="grid grid-cols-12 items-center px-3 py-2 gap-2 bg-[#16161A]/40">
-                      <div className="col-span-3 text-[#9CA0A8] font-medium">Status / Devices</div>
+                    <div className="grid grid-cols-12 items-center px-3 py-2 gap-2 bg-[var(--bg-elevated)]">
+                      <div className="col-span-3 text-[var(--text-muted)] font-medium">Status / Devices</div>
                       <div className="col-span-4 font-mono text-[11px]">Proposed ID: {inc?.proposedGymosId || 'Auto-Seq'}</div>
-                      <div className="col-span-4 text-[11px] text-[#D1D5DB]">
+                      <div className="col-span-4 text-[11px] text-[var(--text-secondary)]">
                         <div>{ex.membershipStatus || ex.status} · Created {fmtDate(ex.createdAt)}</div>
                         {ex.assignedDevices?.length > 0 && (
                           <div className="text-cyan-300 mt-0.5">
@@ -419,7 +419,7 @@ export default function ConflictResolutionDrawer({
                           </div>
                         )}
                         {ex.priorMigrationHistory?.length > 0 && (
-                          <div className="text-[#9CA0A8] mt-0.5">
+                          <div className="text-[var(--text-muted)] mt-0.5">
                             Prior import: {ex.priorMigrationHistory[0].sessionName}
                           </div>
                         )}
@@ -446,7 +446,7 @@ export default function ConflictResolutionDrawer({
 
               {/* Resolution Options */}
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#F5F5F7]">Select Resolution Action</div>
+                <div className="text-xs font-semibold text-[var(--text-primary)]">Select Resolution Action</div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {(detail.applicableOptions || []).map((optKey) => {
                     const meta = OPTION_META[optKey];
@@ -463,15 +463,15 @@ export default function ConflictResolutionDrawer({
                         }}
                         className={`text-left p-2.5 rounded-lg border transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#F03B2E]/10 border-[#F03B2E] text-white'
-                            : 'bg-[#16161A] border-[#2A2A32] text-[#D1D5DB] hover:border-[#3A3A44]'
+                            ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)] text-white'
+                            : 'bg-[var(--bg-card)] border-[var(--border-primary)] text-[var(--text-secondary)] hover:border-[var(--border-primary)]'
                         }`}
                       >
                         <div className="flex items-center gap-2 text-xs font-semibold">
-                          <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-[#F03B2E]' : 'text-[#9CA0A8]'}`} />
+                          <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'}`} />
                           <span>{meta.label}</span>
                         </div>
-                        <div className="text-[11px] text-[#9CA0A8] mt-1 leading-snug">{meta.shortDesc}</div>
+                        <div className="text-[11px] text-[var(--text-muted)] mt-1 leading-snug">{meta.shortDesc}</div>
                       </button>
                     );
                   })}
@@ -480,7 +480,7 @@ export default function ConflictResolutionDrawer({
 
               {/* Action-Specific Controls */}
               {(selectedAction === 'MERGE_EXISTING' || selectedAction === 'UPDATE_EXISTING') && ex && (
-                <div className="p-3 rounded-lg border border-[#2A2A32] bg-[#16161A] space-y-2">
+                <div className="p-3 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] space-y-2">
                   <div className="text-xs font-semibold">
                     {selectedAction === 'MERGE_EXISTING' ? 'Choose which value to retain for each field' : 'Select fields to update on existing record'}
                   </div>
@@ -489,7 +489,7 @@ export default function ConflictResolutionDrawer({
                       .filter((c) => c.incoming || c.existing)
                       .map((c) => (
                         <div key={c.key} className="py-1.5 flex items-center justify-between gap-2">
-                          <span className="text-[#9CA0A8] w-32 shrink-0">{c.label}</span>
+                          <span className="text-[var(--text-muted)] w-32 shrink-0">{c.label}</span>
                           {selectedAction === 'MERGE_EXISTING' ? (
                             <div className="flex items-center gap-3 flex-1">
                               <label className="flex items-center gap-1.5 cursor-pointer">
@@ -530,12 +530,12 @@ export default function ConflictResolutionDrawer({
               )}
 
               {selectedAction === 'RESOLVE_IDENTIFIER' && (
-                <div className="p-3 rounded-lg border border-[#2A2A32] bg-[#16161A] space-y-2.5">
+                <div className="p-3 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] space-y-2.5">
                   <div className="text-xs font-semibold">Assign Valid, Unique Identifiers</div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {!isEmployee && (
                       <div>
-                        <label className="block text-[11px] text-[#9CA0A8] mb-1">GymOS Member ID (Numeric)</label>
+                        <label className="block text-[11px] text-[var(--text-muted)] mb-1">GymOS Member ID (Numeric)</label>
                         <input
                           type="text"
                           value={customId}
@@ -543,12 +543,12 @@ export default function ConflictResolutionDrawer({
                             setCustomId(e.target.value);
                             setIdValidation(null);
                           }}
-                          className="w-full px-2.5 py-1.5 rounded bg-[#111114] border border-[#2A2A32] text-xs font-mono focus:outline-none focus:border-[#F03B2E]"
+                          className="w-full px-2.5 py-1.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs font-mono focus:outline-none focus:border-[var(--accent-primary)]"
                         />
                       </div>
                     )}
                     <div>
-                      <label className="block text-[11px] text-[#9CA0A8] mb-1">Biometric PIN</label>
+                      <label className="block text-[11px] text-[var(--text-muted)] mb-1">Biometric PIN</label>
                       <input
                         type="text"
                         value={customPin}
@@ -556,7 +556,7 @@ export default function ConflictResolutionDrawer({
                           setCustomPin(e.target.value);
                           setIdValidation(null);
                         }}
-                        className="w-full px-2.5 py-1.5 rounded bg-[#111114] border border-[#2A2A32] text-xs font-mono focus:outline-none focus:border-[#F03B2E]"
+                        className="w-full px-2.5 py-1.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs font-mono focus:outline-none focus:border-[var(--accent-primary)]"
                       />
                     </div>
                   </div>
@@ -565,7 +565,7 @@ export default function ConflictResolutionDrawer({
                       type="button"
                       onClick={handleValidateIdentifier}
                       disabled={validatingId}
-                      className="px-3 py-1 rounded bg-[#1E1E24] border border-[#3A3A44] text-xs font-medium hover:bg-[#2A2A32] cursor-pointer disabled:opacity-50"
+                      className="px-3 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium hover:bg-[#2A2A32] cursor-pointer disabled:opacity-50"
                     >
                       {validatingId ? 'Validating…' : 'Validate Availability'}
                     </button>
@@ -576,7 +576,7 @@ export default function ConflictResolutionDrawer({
                     )}
                   </div>
                   {idValidation && !idValidation.valid && (
-                    <div className="p-2 rounded bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 space-y-0.5">
+                    <div className="p-2 rounded bg-rose-500/10 border border-rose-500/30 text-xs text-[var(--danger)] space-y-0.5">
                       {(idValidation.issues || []).map((iss, idx) => (
                         <div key={idx}>{iss.message}</div>
                       ))}
@@ -586,7 +586,7 @@ export default function ConflictResolutionDrawer({
               )}
 
               {selectedAction === 'EDIT_RECORD' && (
-                <div className="p-3 rounded-lg border border-[#2A2A32] bg-[#16161A] space-y-2.5">
+                <div className="p-3 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] space-y-2.5">
                   <div className="text-xs font-semibold">Edit Incoming Record Values (Does not alter source Excel)</div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                     {[
@@ -604,12 +604,12 @@ export default function ConflictResolutionDrawer({
                         : []),
                     ].map((f) => (
                       <div key={f.key}>
-                        <label className="block text-[11px] text-[#9CA0A8] mb-1">{f.label}</label>
+                        <label className="block text-[11px] text-[var(--text-muted)] mb-1">{f.label}</label>
                         <input
                           type={f.type || 'text'}
                           value={editFields[f.key] ?? ''}
                           onChange={(e) => setEditFields((p) => ({ ...p, [f.key]: e.target.value }))}
-                          className="w-full px-2.5 py-1.5 rounded bg-[#111114] border border-[#2A2A32] text-xs font-mono focus:outline-none focus:border-[#F03B2E]"
+                          className="w-full px-2.5 py-1.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs font-mono focus:outline-none focus:border-[var(--accent-primary)]"
                         />
                       </div>
                     ))}
@@ -647,7 +647,7 @@ export default function ConflictResolutionDrawer({
 
               {/* Note / Skip Reason */}
               <div>
-                <label className="block text-[11px] text-[#9CA0A8] mb-1">
+                <label className="block text-[11px] text-[var(--text-muted)] mb-1">
                   {selectedAction === 'SKIP' ? 'Reason for skipping (included in migration report)' : 'Administrator note (optional)'}
                 </label>
                 <textarea
@@ -655,12 +655,12 @@ export default function ConflictResolutionDrawer({
                   value={resolutionNote}
                   onChange={(e) => setResolutionNote(e.target.value)}
                   placeholder={selectedAction === 'SKIP' ? 'e.g., Duplicate row, inactive test record…' : 'Optional audit note…'}
-                  className="w-full px-2.5 py-1.5 rounded bg-[#16161A] border border-[#2A2A32] text-xs focus:outline-none focus:border-[#F03B2E]"
+                  className="w-full px-2.5 py-1.5 rounded bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs focus:outline-none focus:border-[var(--accent-primary)]"
                 />
               </div>
 
               {error && (
-                <div className="p-2.5 rounded border border-rose-500/30 bg-rose-500/10 text-rose-300 text-xs flex items-start gap-2">
+                <div className="p-2.5 rounded border border-rose-500/30 bg-rose-500/10 text-[var(--danger)] text-xs flex items-start gap-2">
                   <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{error}</span>
                 </div>
@@ -670,14 +670,14 @@ export default function ConflictResolutionDrawer({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-[#2A2A32] bg-[#16161A] flex items-center justify-between gap-2 flex-wrap">
+        <div className="px-5 py-3 border-t border-[var(--border-primary)] bg-[var(--bg-card)] flex items-center justify-between gap-2 flex-wrap">
           <div>
             {rec?.resolutionAction && rec.resolutionAction !== 'PENDING' && rec.resolvedAt && (
               <button
                 type="button"
                 onClick={handleUndo}
                 disabled={saving}
-                className="px-3 py-1.5 rounded border border-[#3A3A44] bg-[#111114] text-xs text-[#D1D5DB] hover:text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Undo2 className="w-3.5 h-3.5" /> Undo Resolution
               </button>
@@ -687,7 +687,7 @@ export default function ConflictResolutionDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 rounded border border-[#2A2A32] bg-[#111114] text-xs text-[#9CA0A8] hover:text-white cursor-pointer"
+              className="px-3 py-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               Return to Preview
             </button>
@@ -695,7 +695,7 @@ export default function ConflictResolutionDrawer({
               type="button"
               disabled={saving || loading || !detail}
               onClick={() => handleSave(false)}
-              className="px-3 py-1.5 rounded border border-[#3A3A44] bg-[#1E1E24] text-xs font-medium text-white hover:bg-[#2A2A32] cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-xs font-medium text-white hover:bg-[#2A2A32] cursor-pointer disabled:opacity-50"
             >
               {saving ? 'Saving…' : 'Save Resolution'}
             </button>

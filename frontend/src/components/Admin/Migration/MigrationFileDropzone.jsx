@@ -115,10 +115,10 @@ export default function MigrationFileDropzone({
           }`}
         >
           <div className="w-11 h-11 rounded-lg bg-white border border-slate-200 flex items-center justify-center mx-auto mb-3 shadow-sm">
-            <Upload className="w-5 h-5 text-[#D62E1F]" />
+            <Upload className="w-5 h-5 text-[var(--accent-primary)]" />
           </div>
           <div className="text-[14px] font-semibold text-slate-900">
-            Drop your file here, or <span className="text-[#D62E1F] underline">browse</span>
+            Drop your file here, or <span className="text-[var(--accent-primary)] underline">browse</span>
           </div>
           <div className="text-[12px] text-slate-500 mt-1">
             Supported formats: .xlsx, .xls, .csv (up to 15 MB)
@@ -129,7 +129,7 @@ export default function MigrationFileDropzone({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0">
-                <FileSpreadsheet className="w-5 h-5 text-[#D62E1F]" />
+                <FileSpreadsheet className="w-5 h-5 text-[var(--accent-primary)]" />
               </div>
               <div className="min-w-0">
                 <div className="text-[14px] font-semibold text-slate-900 truncate">{file.name}</div>
@@ -173,7 +173,7 @@ export default function MigrationFileDropzone({
               </div>
               <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
                 <div
-                  className="h-full bg-[#D62E1F] transition-all duration-300"
+                  className="h-full bg-[var(--accent-solid)] transition-all duration-300"
                   style={{ width: `${Math.min(100, Math.max(10, Math.round(uploadProgress || 60)))}%` }}
                 />
               </div>

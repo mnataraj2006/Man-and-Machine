@@ -58,7 +58,7 @@ export default function MigrationLandingView({
           <button
             type="button"
             onClick={onStartMigration}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[13px] font-semibold cursor-pointer transition-colors"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[13px] font-semibold cursor-pointer transition-colors"
           >
             <Upload className="w-4 h-4" />
             {startLabel}
@@ -122,7 +122,7 @@ export default function MigrationLandingView({
                     <button
                       type="button"
                       onClick={() => onResumeSession(s)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#D62E1F] hover:bg-[#B82518] text-white text-[12px] font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-semibold cursor-pointer"
                     >
                       <Play className="w-3 h-3" />
                       Resume

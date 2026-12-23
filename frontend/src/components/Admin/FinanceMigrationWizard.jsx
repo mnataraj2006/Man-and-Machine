@@ -521,10 +521,10 @@ export default function FinanceMigrationWizard({
 
     return (
       <div className="space-y-5">
-        <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Payments &amp; Invoices Migration</h2>
-            <p className="text-xs text-slate-600 mt-1">
+            <h2 className="text-base font-semibold text-[var(--text-primary)]">Payments &amp; Invoices Migration</h2>
+            <p className="text-xs text-[var(--text-secondary)] mt-1">
               Import historical payments, invoices, discounts, outstanding balances, and refunds from your previous platform without charging members.
             </p>
           </div>
@@ -533,7 +533,7 @@ export default function FinanceMigrationWizard({
               <button
                 type="button"
                 onClick={() => onDownloadTemplate('FINANCIAL_COMBINED', 'xlsx')}
-                className="px-3 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 Download Template
@@ -551,27 +551,27 @@ export default function FinanceMigrationWizard({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="bg-white border border-slate-200 rounded-lg p-4">
-            <div className="text-xs text-slate-500">Imported Financial Records</div>
-            <div className="text-xl font-semibold text-slate-900 mt-1">{totalImported}</div>
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+            <div className="text-xs text-[var(--text-muted)]">Imported Financial Records</div>
+            <div className="text-xl font-semibold text-[var(--text-primary)] mt-1">{totalImported}</div>
           </div>
-          <div className="bg-white border border-slate-200 rounded-lg p-4">
-            <div className="text-xs text-slate-500">Completed Migrations</div>
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+            <div className="text-xs text-[var(--text-muted)]">Completed Migrations</div>
             <div className="text-xl font-semibold text-emerald-700 mt-1">{completedCount}</div>
           </div>
-          <div className="bg-white border border-slate-200 rounded-lg p-4">
-            <div className="text-xs text-slate-500">Incomplete / Draft Sessions</div>
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+            <div className="text-xs text-[var(--text-muted)]">Incomplete / Draft Sessions</div>
             <div className="text-xl font-semibold text-amber-700 mt-1">{pendingCount}</div>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
-            <h3 className="text-xs font-semibold text-slate-800">Payment &amp; Invoice Migration History</h3>
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+          <div className="px-4 py-3 border-b border-[var(--border-primary)] flex items-center justify-between">
+            <h3 className="text-xs font-semibold text-[var(--text-primary)]">Payment &amp; Invoice Migration History</h3>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <thead className="bg-[var(--bg-elevated)] border-b border-[var(--border-primary)] text-[var(--text-secondary)]">
                 <tr>
                   <th className="py-2.5 px-3 font-medium">Migration Name</th>
                   <th className="py-2.5 px-3 font-medium">Date</th>
@@ -584,16 +584,16 @@ export default function FinanceMigrationWizard({
               <tbody className="divide-y divide-slate-100">
                 {financeSessions.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-500">
+                    <td colSpan={6} className="py-8 text-center text-[var(--text-muted)]">
                       No payment or invoice migrations yet. Click &ldquo;Start New Migration&rdquo; to begin.
                     </td>
                   </tr>
                 ) : (
                   financeSessions.map((s) => (
-                    <tr key={s._id} className="hover:bg-slate-50">
-                      <td className="py-2.5 px-3 font-medium text-slate-900">{s.name}</td>
-                      <td className="py-2.5 px-3 text-slate-600">{new Date(s.createdAt).toLocaleDateString('en-IN')}</td>
-                      <td className="py-2.5 px-3 text-slate-700">{s.status}</td>
+                    <tr key={s._id} className="hover:bg-[var(--bg-hover)]">
+                      <td className="py-2.5 px-3 font-medium text-[var(--text-primary)]">{s.name}</td>
+                      <td className="py-2.5 px-3 text-[var(--text-secondary)]">{new Date(s.createdAt).toLocaleDateString('en-IN')}</td>
+                      <td className="py-2.5 px-3 text-[var(--text-secondary)]">{s.status}</td>
                       <td className="py-2.5 px-3 text-right font-mono text-emerald-700">{s.progress?.succeeded || 0}</td>
                       <td className="py-2.5 px-3 text-right font-mono text-red-700">{s.progress?.failed || 0}</td>
                       <td className="py-2.5 px-3 text-right">
@@ -603,7 +603,7 @@ export default function FinanceMigrationWizard({
                             if (onOpenFinanceSession) onOpenFinanceSession(s._id);
                             loadSession(s._id);
                           }}
-                          className="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                          className="px-2.5 py-1 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
                         >
                           {['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(s.status)
                             ? 'View Results'
@@ -629,7 +629,7 @@ export default function FinanceMigrationWizard({
   return (
     <div className="space-y-5">
       {/* Header & Stepper */}
-      <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-4">
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <button
@@ -638,16 +638,16 @@ export default function FinanceMigrationWizard({
                 setWizardActive(false);
                 if (onExitWizard) onExitWizard();
               }}
-              className="p-1.5 rounded border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+              className="p-1.5 rounded border border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
               title="Back to overview"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                 {session?.name || 'New Payment & Invoice Migration'}
               </h2>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 Step {step} of {WIZARD_STEPS.length}: {WIZARD_STEPS[step - 1]?.title}
               </p>
             </div>
@@ -657,21 +657,21 @@ export default function FinanceMigrationWizard({
               <button
                 type="button"
                 onClick={() => onDownloadTemplate('PAYMENTS', 'xlsx')}
-                className="px-2.5 py-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 inline-flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-medium text-[var(--text-secondary)] inline-flex items-center gap-1 cursor-pointer"
               >
                 <Download className="w-3 h-3" /> Payments Template
               </button>
               <button
                 type="button"
                 onClick={() => onDownloadTemplate('INVOICES', 'xlsx')}
-                className="px-2.5 py-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 inline-flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-medium text-[var(--text-secondary)] inline-flex items-center gap-1 cursor-pointer"
               >
                 <Download className="w-3 h-3" /> Invoices Template
               </button>
               <button
                 type="button"
                 onClick={() => onDownloadTemplate('REFUNDS', 'xlsx')}
-                className="px-2.5 py-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 inline-flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-medium text-[var(--text-secondary)] inline-flex items-center gap-1 cursor-pointer"
               >
                 <Download className="w-3 h-3" /> Refunds Template
               </button>
@@ -680,7 +680,7 @@ export default function FinanceMigrationWizard({
         </div>
 
         {/* 7-Step Horizontal Stepper */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 pt-2 border-t border-slate-100">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 pt-2 border-t border-[var(--border-secondary)]">
           {WIZARD_STEPS.map((s) => {
             const done = step > s.id;
             const current = step === s.id;
@@ -689,10 +689,10 @@ export default function FinanceMigrationWizard({
                 key={s.id}
                 className={`flex items-center gap-2 px-2.5 py-1.5 rounded border text-xs ${
                   current
-                    ? 'border-[var(--accent-primary)] bg-slate-50 text-slate-900 font-semibold'
+                    ? 'border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold'
                     : done
                       ? 'border-emerald-200 bg-emerald-50/60 text-emerald-800'
-                      : 'border-slate-200 bg-white text-slate-500'
+                      : 'border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-muted)]'
                 }`}
               >
                 <span
@@ -701,7 +701,7 @@ export default function FinanceMigrationWizard({
                       ? 'bg-[var(--accent-solid)] text-[var(--accent-foreground)]'
                       : done
                         ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-200 text-slate-600'
+                        : 'bg-slate-200 text-[var(--text-secondary)]'
                   }`}
                 >
                   {done ? <Check className="w-3 h-3" /> : s.id}
@@ -728,24 +728,24 @@ export default function FinanceMigrationWizard({
 
       {/* STEP 1: UPLOAD FILES */}
       {step === 1 && (
-        <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-5">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Migration Name</label>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Migration Name</label>
               <input
                 type="text"
                 value={sessionName}
                 onChange={(e) => setSessionName(e.target.value)}
                 placeholder="e.g. 2025 Historical Payments"
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md"
+                className="w-full px-3 py-2 text-xs border border-[var(--border-primary)] rounded-md"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Source Platform</label>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Source Platform</label>
               <select
                 value={sourcePlatform}
                 onChange={(e) => setSourcePlatform(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md bg-white"
+                className="w-full px-3 py-2 text-xs border border-[var(--border-primary)] rounded-md bg-[var(--bg-card)]"
               >
                 {SOURCE_PLATFORMS.map((p) => (
                   <option key={p.id} value={p.id}>{p.label}</option>
@@ -753,11 +753,11 @@ export default function FinanceMigrationWizard({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Financial Data Type</label>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Financial Data Type</label>
               <select
                 value={recordCategory}
                 onChange={(e) => setRecordCategory(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md bg-white"
+                className="w-full px-3 py-2 text-xs border border-[var(--border-primary)] rounded-md bg-[var(--bg-card)]"
               >
                 {RECORD_TYPES.map((t) => (
                   <option key={t.id} value={t.id}>{t.label}</option>
@@ -765,11 +765,11 @@ export default function FinanceMigrationWizard({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Default Branch</label>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Default Branch</label>
               <select
                 value={selectedBranchId}
                 onChange={(e) => setSelectedBranchId(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md bg-white"
+                className="w-full px-3 py-2 text-xs border border-[var(--border-primary)] rounded-md bg-[var(--bg-card)]"
               >
                 {branches.map((b) => (
                   <option key={b._id} value={b._id}>{b.name}</option>
@@ -778,12 +778,12 @@ export default function FinanceMigrationWizard({
             </div>
           </div>
 
-          <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+          <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)]">
             <input
               type="checkbox"
               checked={importAllSheets}
               onChange={(e) => setImportAllSheets(e.target.checked)}
-              className="rounded border-slate-300"
+              className="rounded border-[var(--border-primary)]"
             />
             <span>Automatically detect and import all sheets (Payments, Invoices, Refunds) from Excel workbooks</span>
           </label>
@@ -798,14 +798,14 @@ export default function FinanceMigrationWizard({
               if (f) handleFileUpload(f);
             }}
             className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
-              dragOver ? 'border-[var(--accent-primary)] bg-slate-50' : 'border-slate-300 bg-slate-50/40'
+              dragOver ? 'border-[var(--accent-primary)] bg-[var(--bg-elevated)]' : 'border-[var(--border-primary)] bg-[var(--bg-elevated)]/40'
             }`}
           >
             <FileSpreadsheet className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-            <p className="text-sm font-medium text-slate-800">
+            <p className="text-sm font-medium text-[var(--text-primary)]">
               Drag and drop your CSV or Excel (.xlsx) financial export here
             </p>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-[var(--text-muted)] mt-1">
               Supports payment-only, invoice-only, combined, or multi-sheet workbooks up to 25 MB. Leading zeros in IDs and PINs are preserved.
             </p>
             <input
@@ -830,19 +830,19 @@ export default function FinanceMigrationWizard({
           </div>
 
           {session?.sources?.length > 0 && (
-            <div className="border border-slate-200 rounded-md overflow-hidden">
-              <div className="bg-slate-50 px-3.5 py-2 border-b border-slate-200 text-xs font-semibold text-slate-700">
+            <div className="border border-[var(--border-primary)] rounded-md overflow-hidden">
+              <div className="bg-[var(--bg-elevated)] px-3.5 py-2 border-b border-[var(--border-primary)] text-xs font-semibold text-[var(--text-secondary)]">
                 Detected Sources ({session.sources.length})
               </div>
               <div className="divide-y divide-slate-100">
                 {session.sources.map((src) => (
                   <div key={src.sourceId} className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
-                      <span className="font-medium text-slate-900">{src.fileName}</span>
-                      {src.sheetName && <span className="ml-2 text-slate-500">Sheet: {src.sheetName}</span>}
+                      <span className="font-medium text-[var(--text-primary)]">{src.fileName}</span>
+                      {src.sheetName && <span className="ml-2 text-[var(--text-muted)]">Sheet: {src.sheetName}</span>}
                     </div>
-                    <div className="flex items-center gap-3 text-slate-600">
-                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">{src.category}</span>
+                    <div className="flex items-center gap-3 text-[var(--text-secondary)]">
+                      <span className="px-2 py-0.5 rounded bg-[var(--bg-muted)] text-[var(--text-secondary)] font-medium">{src.category}</span>
                       <span>{src.rowCount} records</span>
                     </div>
                   </div>
@@ -852,7 +852,7 @@ export default function FinanceMigrationWizard({
           )}
 
           {detectedSheets.length > 1 && (
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-[var(--text-muted)]">
               Detected {detectedSheets.length} worksheets in workbook. Each sheet is staged with its detected financial category.
             </p>
           )}
@@ -873,11 +873,11 @@ export default function FinanceMigrationWizard({
 
       {/* STEP 2: MAP FINANCIAL FIELDS */}
       {step === 2 && activeSource && (
-        <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Map Financial Fields</h3>
-              <p className="text-xs text-slate-500">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">Map Financial Fields</h3>
+              <p className="text-xs text-[var(--text-muted)]">
                 Verify automatic column detections. Unmapped columns are preserved in migration metadata.
               </p>
             </div>
@@ -886,7 +886,7 @@ export default function FinanceMigrationWizard({
                 <select
                   value={activeSource.sourceId}
                   onChange={(e) => setActiveSourceId(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white"
+                  className="px-2.5 py-1.5 text-xs border border-[var(--border-primary)] rounded-md bg-[var(--bg-card)]"
                 >
                   {session.sources.map((s) => (
                     <option key={s.sourceId} value={s.sourceId}>
@@ -905,7 +905,7 @@ export default function FinanceMigrationWizard({
                       setNotice(`Applied saved preset "${p.name}".`);
                     }
                   }}
-                  className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white"
+                  className="px-2.5 py-1.5 text-xs border border-[var(--border-primary)] rounded-md bg-[var(--bg-card)]"
                 >
                   <option value="" disabled>Load Saved Preset...</option>
                   {presets
@@ -918,9 +918,9 @@ export default function FinanceMigrationWizard({
             </div>
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 rounded-md">
+          <div className="overflow-x-auto border border-[var(--border-primary)] rounded-md">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <thead className="bg-[var(--bg-elevated)] border-b border-[var(--border-primary)] text-[var(--text-secondary)]">
                 <tr>
                   <th className="py-2.5 px-3 font-medium">Source Column</th>
                   <th className="py-2.5 px-3 font-medium">Sample Value</th>
@@ -934,9 +934,9 @@ export default function FinanceMigrationWizard({
                   const def = activeFieldOptions.find((f) => f.key === mappedKey);
                   const sampleVal = activeSource.sampleRows?.[0]?.[h] ?? '—';
                   return (
-                    <tr key={h} className="hover:bg-slate-50">
-                      <td className="py-2 px-3 font-medium text-slate-900">{h}</td>
-                      <td className="py-2 px-3 font-mono text-slate-600 max-w-xs truncate">{String(sampleVal)}</td>
+                    <tr key={h} className="hover:bg-[var(--bg-hover)]">
+                      <td className="py-2 px-3 font-medium text-[var(--text-primary)]">{h}</td>
+                      <td className="py-2 px-3 font-mono text-[var(--text-secondary)] max-w-xs truncate">{String(sampleVal)}</td>
                       <td className="py-2 px-3">
                         <select
                           value={mappedKey}
@@ -949,7 +949,7 @@ export default function FinanceMigrationWizard({
                               },
                             }))
                           }
-                          className="w-full max-w-xs px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white"
+                          className="w-full max-w-xs px-2.5 py-1.5 text-xs border border-[var(--border-primary)] rounded bg-[var(--bg-card)]"
                         >
                           <option value="__IGNORE__">-- Ignore / Skip --</option>
                           <option value="__STAGED_METADATA__">Preserve as Source Metadata</option>
@@ -968,7 +968,7 @@ export default function FinanceMigrationWizard({
                         ) : mappedKey === '__IGNORE__' ? (
                           <span className="text-slate-400">Ignored</span>
                         ) : (
-                          <span className="text-slate-500">Optional</span>
+                          <span className="text-[var(--text-muted)]">Optional</span>
                         )}
                       </td>
                     </tr>
@@ -978,20 +978,20 @@ export default function FinanceMigrationWizard({
             </table>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-secondary)]">
             <div className="flex items-center gap-2">
               <input
                 type="text"
                 value={presetName}
                 onChange={(e) => setPresetName(e.target.value)}
                 placeholder="Save mapping preset name..."
-                className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-md"
+                className="px-2.5 py-1.5 text-xs border border-[var(--border-primary)] rounded-md"
               />
               <button
                 type="button"
                 disabled={!presetName.trim() || busy}
                 onClick={handleSavePreset}
-                className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-3.5 h-3.5" /> Save Preset
               </button>
@@ -1000,7 +1000,7 @@ export default function FinanceMigrationWizard({
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="px-3.5 py-2 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+                className="px-3.5 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
               >
                 Back
               </button>
@@ -1020,11 +1020,11 @@ export default function FinanceMigrationWizard({
 
       {/* STEP 3: MATCH MEMBERS & MEMBERSHIPS */}
       {step === 3 && (
-        <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Member &amp; Membership Matching</h3>
-              <p className="text-xs text-slate-500">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">Member &amp; Membership Matching</h3>
+              <p className="text-xs text-[var(--text-muted)]">
                 Records are matched deterministically using Source ID, Biometric PIN, Phone, or Email — never by name alone.
               </p>
             </div>
@@ -1032,7 +1032,7 @@ export default function FinanceMigrationWizard({
               <select
                 value={stagingFilter}
                 onChange={(e) => { setStagingPage(1); setStagingFilter(e.target.value); }}
-                className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white"
+                className="px-2.5 py-1.5 text-xs border border-[var(--border-primary)] rounded-md bg-[var(--bg-card)]"
               >
                 <option value="ALL">All Records ({stagingTotal})</option>
                 <option value="UNMATCHED_MEMBER">Unmatched Members</option>
@@ -1042,9 +1042,9 @@ export default function FinanceMigrationWizard({
             </div>
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 rounded-md">
+          <div className="overflow-x-auto border border-[var(--border-primary)] rounded-md">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <thead className="bg-[var(--bg-elevated)] border-b border-[var(--border-primary)] text-[var(--text-secondary)]">
                 <tr>
                   <th className="py-2.5 px-3 font-medium">Row</th>
                   <th className="py-2.5 px-3 font-medium">Source Member Info</th>
@@ -1055,18 +1055,18 @@ export default function FinanceMigrationWizard({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
-                  <tr><td colSpan={5} className="py-8 text-center text-slate-500">Loading records...</td></tr>
+                  <tr><td colSpan={5} className="py-8 text-center text-[var(--text-muted)]">Loading records...</td></tr>
                 ) : stagingRecords.length === 0 ? (
-                  <tr><td colSpan={5} className="py-8 text-center text-slate-500">No records found.</td></tr>
+                  <tr><td colSpan={5} className="py-8 text-center text-[var(--text-muted)]">No records found.</td></tr>
                 ) : (
                   stagingRecords.map((r) => {
                     const d = r.normalizedData || {};
                     return (
-                      <tr key={r._id} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-3 font-mono text-slate-500">#{r.rowIndex + 1}</td>
+                      <tr key={r._id} className="hover:bg-[var(--bg-hover)]">
+                        <td className="py-2.5 px-3 font-mono text-[var(--text-muted)]">#{r.rowIndex + 1}</td>
                         <td className="py-2.5 px-3">
-                          <div className="font-medium text-slate-900">{d.memberName || d.legacyMemberId || '—'}</div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="font-medium text-[var(--text-primary)]">{d.memberName || d.legacyMemberId || '—'}</div>
+                          <div className="text-[11px] text-[var(--text-muted)]">
                             ID: {d.legacyMemberId || '—'} · PIN: {d.biometricPin || '—'} · {d.phone || '—'}
                           </div>
                         </td>
@@ -1080,7 +1080,7 @@ export default function FinanceMigrationWizard({
                           }`}>
                             {r.matchStatus}
                           </span>
-                          <div className="text-[11px] text-slate-500 mt-0.5">{(r.matchEvidence || []).join('; ')}</div>
+                          <div className="text-[11px] text-[var(--text-muted)] mt-0.5">{(r.matchEvidence || []).join('; ')}</div>
                         </td>
                         <td className="py-2.5 px-3">
                           {r.matchedClientProfileId ? (
@@ -1096,14 +1096,14 @@ export default function FinanceMigrationWizard({
                               setMatchingRecord(r);
                               handleMemberSearch(d.memberName || d.legacyMemberId || d.phone || '');
                             }}
-                            className="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 cursor-pointer"
+                            className="px-2.5 py-1 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-medium text-[var(--text-secondary)] cursor-pointer"
                           >
                             Select Member
                           </button>
                           <button
                             type="button"
                             onClick={() => handleResolveRecord(r._id, { action: 'SKIP' })}
-                            className="px-2 py-1 rounded border border-slate-200 text-[11px] text-slate-500 hover:bg-slate-50 cursor-pointer"
+                            className="px-2 py-1 rounded border border-[var(--border-primary)] text-[11px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer"
                           >
                             Skip
                           </button>
@@ -1120,7 +1120,7 @@ export default function FinanceMigrationWizard({
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="px-3.5 py-2 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+              className="px-3.5 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
             >
               Back
             </button>
@@ -1138,15 +1138,15 @@ export default function FinanceMigrationWizard({
 
       {/* STEP 4: VALIDATE FINANCIAL RECORDS */}
       {step === 4 && (
-        <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-4 pb-3 border-b border-slate-100">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-4 pb-3 border-b border-[var(--border-secondary)]">
             <div className="flex flex-wrap items-end gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Source Date Format</label>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Source Date Format</label>
                 <select
                   value={dateFormat}
                   onChange={(e) => setDateFormat(e.target.value)}
-                  className="px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white"
+                  className="px-3 py-1.5 text-xs border border-[var(--border-primary)] rounded-md bg-[var(--bg-card)]"
                 >
                   {DATE_FORMATS.map((df) => (
                     <option key={df.id} value={df.id}>{df.label}</option>
@@ -1154,11 +1154,11 @@ export default function FinanceMigrationWizard({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Default Currency</label>
+                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Default Currency</label>
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
-                  className="px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white"
+                  className="px-3 py-1.5 text-xs border border-[var(--border-primary)] rounded-md bg-[var(--bg-card)]"
                 >
                   {CURRENCIES.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -1169,7 +1169,7 @@ export default function FinanceMigrationWizard({
                 type="button"
                 disabled={busy}
                 onClick={() => handleSaveMappingsAndRestage(4)}
-                className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
                 Re-Validate Records
@@ -1182,9 +1182,9 @@ export default function FinanceMigrationWizard({
             </div>
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 rounded-md">
+          <div className="overflow-x-auto border border-[var(--border-primary)] rounded-md">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <thead className="bg-[var(--bg-elevated)] border-b border-[var(--border-primary)] text-[var(--text-secondary)]">
                 <tr>
                   <th className="py-2.5 px-3 font-medium">Row</th>
                   <th className="py-2.5 px-3 font-medium">Type</th>
@@ -1201,13 +1201,13 @@ export default function FinanceMigrationWizard({
                   const amt = r.category === 'PAYMENTS' ? d.amount : r.category === 'REFUNDS' ? d.refundAmount : d.totalAmount;
                   const dt = d.paymentDate || d.invoiceDate || d.refundDate;
                   return (
-                    <tr key={r._id} className="hover:bg-slate-50">
-                      <td className="py-2 px-3 font-mono text-slate-500">#{r.rowIndex + 1}</td>
-                      <td className="py-2 px-3 text-slate-700">{r.category}</td>
-                      <td className="py-2 px-3 font-mono text-slate-700">{d.sourceInvoiceNumber || d.transactionRef || d.sourcePaymentId || d.sourceRefundRef || '—'}</td>
-                      <td className="py-2 px-3 text-right font-mono text-slate-900">{amt !== null && amt !== undefined ? fmtMoney(amt, d.currency) : '—'}</td>
-                      <td className="py-2 px-3 text-slate-600">{dt ? new Date(dt).toLocaleDateString('en-IN') : '—'}</td>
-                      <td className="py-2 px-3 text-slate-600">{d.paymentMethod || '—'}</td>
+                    <tr key={r._id} className="hover:bg-[var(--bg-hover)]">
+                      <td className="py-2 px-3 font-mono text-[var(--text-muted)]">#{r.rowIndex + 1}</td>
+                      <td className="py-2 px-3 text-[var(--text-secondary)]">{r.category}</td>
+                      <td className="py-2 px-3 font-mono text-[var(--text-secondary)]">{d.sourceInvoiceNumber || d.transactionRef || d.sourcePaymentId || d.sourceRefundRef || '—'}</td>
+                      <td className="py-2 px-3 text-right font-mono text-[var(--text-primary)]">{amt !== null && amt !== undefined ? fmtMoney(amt, d.currency) : '—'}</td>
+                      <td className="py-2 px-3 text-[var(--text-secondary)]">{dt ? new Date(dt).toLocaleDateString('en-IN') : '—'}</td>
+                      <td className="py-2 px-3 text-[var(--text-secondary)]">{d.paymentMethod || '—'}</td>
                       <td className="py-2 px-3">
                         {r.validationErrors?.length > 0 ? (
                           <span className="text-red-700">{r.validationErrors.join(' ')}</span>
@@ -1225,7 +1225,7 @@ export default function FinanceMigrationWizard({
           </div>
 
           <div className="flex items-center justify-between pt-2">
-            <button type="button" onClick={() => setStep(3)} className="px-3.5 py-2 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer">Back</button>
+            <button type="button" onClick={() => setStep(3)} className="px-3.5 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer">Back</button>
             <button
               type="button"
               disabled={busy}
@@ -1244,49 +1244,49 @@ export default function FinanceMigrationWizard({
         <div className="space-y-4">
           {previewSummary && (
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-              <div className="bg-white border border-slate-200 rounded-lg p-3">
-                <div className="text-[11px] text-slate-500">Total Records</div>
-                <div className="text-lg font-semibold text-slate-900">{previewSummary.totalRecords}</div>
+              <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
+                <div className="text-[11px] text-[var(--text-muted)]">Total Records</div>
+                <div className="text-lg font-semibold text-[var(--text-primary)]">{previewSummary.totalRecords}</div>
               </div>
-              <div className="bg-white border border-slate-200 rounded-lg p-3">
-                <div className="text-[11px] text-slate-500">Gross Invoice Value</div>
-                <div className="text-lg font-semibold text-slate-900">{fmtMoney(previewSummary.grossInvoiceValue, currency)}</div>
+              <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
+                <div className="text-[11px] text-[var(--text-muted)]">Gross Invoice Value</div>
+                <div className="text-lg font-semibold text-[var(--text-primary)]">{fmtMoney(previewSummary.grossInvoiceValue, currency)}</div>
               </div>
-              <div className="bg-white border border-slate-200 rounded-lg p-3">
-                <div className="text-[11px] text-slate-500">Settled Payments</div>
+              <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
+                <div className="text-[11px] text-[var(--text-muted)]">Settled Payments</div>
                 <div className="text-lg font-semibold text-emerald-700">{fmtMoney(previewSummary.totalSettledPayments, currency)}</div>
               </div>
-              <div className="bg-white border border-slate-200 rounded-lg p-3">
-                <div className="text-[11px] text-slate-500">Outstanding Balance</div>
+              <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
+                <div className="text-[11px] text-[var(--text-muted)]">Outstanding Balance</div>
                 <div className="text-lg font-semibold text-amber-700">{fmtMoney(previewSummary.totalOutstandingBalance, currency)}</div>
               </div>
-              <div className="bg-white border border-slate-200 rounded-lg p-3">
-                <div className="text-[11px] text-slate-500">Duplicates Skipped</div>
-                <div className="text-lg font-semibold text-slate-700">{previewSummary.duplicateRecords}</div>
+              <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
+                <div className="text-[11px] text-[var(--text-muted)]">Duplicates Skipped</div>
+                <div className="text-lg font-semibold text-[var(--text-secondary)]">{previewSummary.duplicateRecords}</div>
               </div>
-              <div className="bg-white border border-slate-200 rounded-lg p-3">
-                <div className="text-[11px] text-slate-500">Needs Attention</div>
+              <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
+                <div className="text-[11px] text-[var(--text-muted)]">Needs Attention</div>
                 <div className="text-lg font-semibold text-red-700">{previewSummary.recordsRequiringCorrection}</div>
               </div>
             </div>
           )}
 
           {previewSummary?.reconciliationTable && (
-            <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-2">
-              <h4 className="text-xs font-semibold text-slate-800">Financial Reconciliation Summary</h4>
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 space-y-2">
+              <h4 className="text-xs font-semibold text-[var(--text-primary)]">Financial Reconciliation Summary</h4>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-                <div><span className="text-slate-500 block">Source Invoices</span><strong>{fmtMoney(previewSummary.reconciliationTable.sourceInvoiceTotal, currency)}</strong></div>
-                <div><span className="text-slate-500 block">Source Payments</span><strong>{fmtMoney(previewSummary.reconciliationTable.sourcePaymentTotal, currency)}</strong></div>
-                <div><span className="text-slate-500 block">Skipped / Duplicate</span><strong>{fmtMoney(previewSummary.reconciliationTable.skippedOrDuplicateAmount, currency)}</strong></div>
-                <div><span className="text-slate-500 block">Selected Invoices</span><strong className="text-emerald-700">{fmtMoney(previewSummary.reconciliationTable.selectedInvoiceTotal, currency)}</strong></div>
-                <div><span className="text-slate-500 block">Selected Payments</span><strong className="text-emerald-700">{fmtMoney(previewSummary.reconciliationTable.selectedPaymentTotal, currency)}</strong></div>
-                <div><span className="text-slate-500 block">Discrepancies</span><strong className="text-amber-700">{previewSummary.reconciliationTable.unresolvedDiscrepancies}</strong></div>
+                <div><span className="text-[var(--text-muted)] block">Source Invoices</span><strong>{fmtMoney(previewSummary.reconciliationTable.sourceInvoiceTotal, currency)}</strong></div>
+                <div><span className="text-[var(--text-muted)] block">Source Payments</span><strong>{fmtMoney(previewSummary.reconciliationTable.sourcePaymentTotal, currency)}</strong></div>
+                <div><span className="text-[var(--text-muted)] block">Skipped / Duplicate</span><strong>{fmtMoney(previewSummary.reconciliationTable.skippedOrDuplicateAmount, currency)}</strong></div>
+                <div><span className="text-[var(--text-muted)] block">Selected Invoices</span><strong className="text-emerald-700">{fmtMoney(previewSummary.reconciliationTable.selectedInvoiceTotal, currency)}</strong></div>
+                <div><span className="text-[var(--text-muted)] block">Selected Payments</span><strong className="text-emerald-700">{fmtMoney(previewSummary.reconciliationTable.selectedPaymentTotal, currency)}</strong></div>
+                <div><span className="text-[var(--text-muted)] block">Discrepancies</span><strong className="text-amber-700">{previewSummary.reconciliationTable.unresolvedDiscrepancies}</strong></div>
               </div>
             </div>
           )}
 
-          <div className="bg-white border border-slate-200 rounded-lg p-4 flex items-center justify-between">
-            <button type="button" onClick={() => setStep(4)} className="px-3.5 py-2 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer">Back</button>
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 flex items-center justify-between">
+            <button type="button" onClick={() => setStep(4)} className="px-3.5 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer">Back</button>
             <button
               type="button"
               onClick={() => setStep(6)}
@@ -1301,39 +1301,39 @@ export default function FinanceMigrationWizard({
 
       {/* STEP 6: CONFIRM & IMPORT */}
       {step === 6 && (
-        <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-5">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-5">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">Confirm Historical Financial Import</h3>
-            <p className="text-xs text-slate-600 mt-1">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">Confirm Historical Financial Import</h3>
+            <p className="text-xs text-[var(--text-secondary)] mt-1">
               Review final totals before importing. Historical records are stored with their original transaction dates and references.
             </p>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="p-3 bg-slate-50 rounded border border-slate-200">
-              <div className="text-slate-500">Records Ready to Import</div>
-              <div className="text-base font-semibold text-slate-900 mt-0.5">{previewSummary?.selectedForImportCount || 0}</div>
+            <div className="p-3 bg-[var(--bg-elevated)] rounded border border-[var(--border-primary)]">
+              <div className="text-[var(--text-muted)]">Records Ready to Import</div>
+              <div className="text-base font-semibold text-[var(--text-primary)] mt-0.5">{previewSummary?.selectedForImportCount || 0}</div>
             </div>
-            <div className="p-3 bg-slate-50 rounded border border-slate-200">
-              <div className="text-slate-500">Selected Invoice Total</div>
-              <div className="text-base font-semibold text-slate-900 mt-0.5">{fmtMoney(previewSummary?.reconciliationTable?.selectedInvoiceTotal || 0, currency)}</div>
+            <div className="p-3 bg-[var(--bg-elevated)] rounded border border-[var(--border-primary)]">
+              <div className="text-[var(--text-muted)]">Selected Invoice Total</div>
+              <div className="text-base font-semibold text-[var(--text-primary)] mt-0.5">{fmtMoney(previewSummary?.reconciliationTable?.selectedInvoiceTotal || 0, currency)}</div>
             </div>
-            <div className="p-3 bg-slate-50 rounded border border-slate-200">
-              <div className="text-slate-500">Selected Payment Total</div>
+            <div className="p-3 bg-[var(--bg-elevated)] rounded border border-[var(--border-primary)]">
+              <div className="text-[var(--text-muted)]">Selected Payment Total</div>
               <div className="text-base font-semibold text-emerald-700 mt-0.5">{fmtMoney(previewSummary?.reconciliationTable?.selectedPaymentTotal || 0, currency)}</div>
             </div>
-            <div className="p-3 bg-slate-50 rounded border border-slate-200">
-              <div className="text-slate-500">Duplicates Skipped</div>
-              <div className="text-base font-semibold text-slate-700 mt-0.5">{previewSummary?.duplicateRecords || 0}</div>
+            <div className="p-3 bg-[var(--bg-elevated)] rounded border border-[var(--border-primary)]">
+              <div className="text-[var(--text-muted)]">Duplicates Skipped</div>
+              <div className="text-base font-semibold text-[var(--text-secondary)] mt-0.5">{previewSummary?.duplicateRecords || 0}</div>
             </div>
           </div>
 
-          <label className="flex items-start gap-2.5 p-3.5 rounded-md bg-slate-50 border border-slate-200 text-xs text-slate-800 cursor-pointer">
+          <label className="flex items-start gap-2.5 p-3.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] cursor-pointer">
             <input
               type="checkbox"
               checked={confirmNoCharge}
               onChange={(e) => setConfirmNoCharge(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300"
+              className="mt-0.5 rounded border-[var(--border-primary)]"
             />
             <span>
               I confirm that this migration imports historical financial records only. It will not charge members, trigger payment gateways, send receipts/WhatsApp messages, or modify active memberships or biometric access permissions.
@@ -1341,7 +1341,7 @@ export default function FinanceMigrationWizard({
           </label>
 
           <div className="flex items-center justify-between pt-2">
-            <button type="button" onClick={() => setStep(5)} className="px-3.5 py-2 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-700 cursor-pointer">Back</button>
+            <button type="button" onClick={() => setStep(5)} className="px-3.5 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer">Back</button>
             <button
               type="button"
               disabled={!confirmNoCharge || busy}
@@ -1359,25 +1359,25 @@ export default function FinanceMigrationWizard({
       {step === 7 && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="bg-white border border-slate-200 rounded-lg p-4">
-              <div className="text-xs text-slate-500">Imported Records</div>
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+              <div className="text-xs text-[var(--text-muted)]">Imported Records</div>
               <div className="text-xl font-semibold text-emerald-700 mt-1">{session?.progress?.succeeded || 0}</div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-4">
-              <div className="text-xs text-slate-500">Imported Invoice Total</div>
-              <div className="text-xl font-semibold text-slate-900 mt-1">{fmtMoney(recon.importedInvoiceTotal || 0, currency)}</div>
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+              <div className="text-xs text-[var(--text-muted)]">Imported Invoice Total</div>
+              <div className="text-xl font-semibold text-[var(--text-primary)] mt-1">{fmtMoney(recon.importedInvoiceTotal || 0, currency)}</div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-4">
-              <div className="text-xs text-slate-500">Imported Payment Total</div>
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+              <div className="text-xs text-[var(--text-muted)]">Imported Payment Total</div>
               <div className="text-xl font-semibold text-emerald-700 mt-1">{fmtMoney(recon.importedPaymentTotal || 0, currency)}</div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-4">
-              <div className="text-xs text-slate-500">Imported Outstanding</div>
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+              <div className="text-xs text-[var(--text-muted)]">Imported Outstanding</div>
               <div className="text-xl font-semibold text-amber-700 mt-1">{fmtMoney(recon.importedOutstandingTotal || 0, currency)}</div>
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               {['SUMMARY', 'FAILED', 'RECONCILIATION'].map((t) => (
                 <button
@@ -1385,7 +1385,7 @@ export default function FinanceMigrationWizard({
                   type="button"
                   onClick={() => setResultsTab(t)}
                   className={`px-3 py-1.5 rounded text-xs font-medium cursor-pointer ${
-                    resultsTab === t ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    resultsTab === t ? 'bg-slate-900 text-white' : 'bg-[var(--bg-muted)] text-[var(--text-secondary)] hover:bg-slate-200'
                   }`}
                 >
                   {t === 'SUMMARY' ? 'Imported Records' : t === 'FAILED' ? `Failed (${session?.progress?.failed || 0})` : 'Financial Reconciliation'}
@@ -1398,7 +1398,7 @@ export default function FinanceMigrationWizard({
                   type="button"
                   disabled={busy}
                   onClick={handleRetryFailed}
-                  className="px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1 cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" /> Retry Failed Records
                 </button>
@@ -1442,18 +1442,18 @@ export default function FinanceMigrationWizard({
           )}
 
           {resultsTab === 'RECONCILIATION' ? (
-            <div className="bg-white border border-slate-200 rounded-lg p-4 text-xs space-y-2">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 text-xs space-y-2">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div><span className="text-slate-500 block">Imported Invoices</span><strong>{recon.importedInvoicesCount || 0}</strong></div>
-                <div><span className="text-slate-500 block">Imported Payments</span><strong>{recon.importedPaymentsCount || 0}</strong></div>
-                <div><span className="text-slate-500 block">Imported Refunds</span><strong>{recon.importedRefundsCount || 0}</strong></div>
-                <div><span className="text-slate-500 block">Skipped Records</span><strong>{session?.progress?.skipped || 0}</strong></div>
+                <div><span className="text-[var(--text-muted)] block">Imported Invoices</span><strong>{recon.importedInvoicesCount || 0}</strong></div>
+                <div><span className="text-[var(--text-muted)] block">Imported Payments</span><strong>{recon.importedPaymentsCount || 0}</strong></div>
+                <div><span className="text-[var(--text-muted)] block">Imported Refunds</span><strong>{recon.importedRefundsCount || 0}</strong></div>
+                <div><span className="text-[var(--text-muted)] block">Skipped Records</span><strong>{session?.progress?.skipped || 0}</strong></div>
               </div>
             </div>
           ) : (
-            <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <thead className="bg-[var(--bg-elevated)] border-b border-[var(--border-primary)] text-[var(--text-secondary)]">
                   <tr>
                     <th className="py-2.5 px-3 font-medium">Row</th>
                     <th className="py-2.5 px-3 font-medium">Category</th>
@@ -1470,11 +1470,11 @@ export default function FinanceMigrationWizard({
                       const d = r.normalizedData || {};
                       const amt = r.category === 'PAYMENTS' ? d.amount : r.category === 'REFUNDS' ? d.refundAmount : d.totalAmount;
                       return (
-                        <tr key={r._id} className="hover:bg-slate-50">
-                          <td className="py-2 px-3 font-mono text-slate-500">#{r.rowIndex + 1}</td>
-                          <td className="py-2 px-3 text-slate-700">{r.category}</td>
-                          <td className="py-2 px-3 font-mono text-slate-700">{d.sourceInvoiceNumber || d.transactionRef || d.sourcePaymentId || '—'}</td>
-                          <td className="py-2 px-3 text-right font-mono text-slate-900">{fmtMoney(amt || 0, d.currency)}</td>
+                        <tr key={r._id} className="hover:bg-[var(--bg-hover)]">
+                          <td className="py-2 px-3 font-mono text-[var(--text-muted)]">#{r.rowIndex + 1}</td>
+                          <td className="py-2 px-3 text-[var(--text-secondary)]">{r.category}</td>
+                          <td className="py-2 px-3 font-mono text-[var(--text-secondary)]">{d.sourceInvoiceNumber || d.transactionRef || d.sourcePaymentId || '—'}</td>
+                          <td className="py-2 px-3 text-right font-mono text-[var(--text-primary)]">{fmtMoney(amt || 0, d.currency)}</td>
                           <td className="py-2 px-3 font-medium">{r.executionStatus}</td>
                           <td className="py-2 px-3 text-red-700">{r.executionError || '—'}</td>
                         </tr>
@@ -1490,12 +1490,12 @@ export default function FinanceMigrationWizard({
       {/* Manual Member Selection Modal */}
       {matchingRecord && (
         <div className="fixed inset-0 bg-slate-900/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg border border-slate-200 max-w-lg w-full p-5 space-y-4">
+          <div className="bg-[var(--bg-card)] rounded-lg border border-[var(--border-primary)] max-w-lg w-full p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+              <h4 className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
                 <Users className="w-4 h-4" /> Match Member for Row #{matchingRecord.rowIndex + 1}
               </h4>
-              <button type="button" onClick={() => setMatchingRecord(null)} className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer">Close</button>
+              <button type="button" onClick={() => setMatchingRecord(null)} className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">Close</button>
             </div>
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1504,22 +1504,22 @@ export default function FinanceMigrationWizard({
                 value={memberQuery}
                 onChange={(e) => handleMemberSearch(e.target.value)}
                 placeholder="Search by name, phone, member ID, or PIN..."
-                className="w-full pl-8 pr-3 py-2 text-xs border border-slate-300 rounded-md"
+                className="w-full pl-8 pr-3 py-2 text-xs border border-[var(--border-primary)] rounded-md"
               />
             </div>
-            <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-md">
+            <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 border border-[var(--border-primary)] rounded-md">
               {memberSearchBusy ? (
-                <div className="p-4 text-center text-xs text-slate-500">Searching...</div>
+                <div className="p-4 text-center text-xs text-[var(--text-muted)]">Searching...</div>
               ) : memberResults.length === 0 ? (
-                <div className="p-4 text-center text-xs text-slate-500">No matching members found.</div>
+                <div className="p-4 text-center text-xs text-[var(--text-muted)]">No matching members found.</div>
               ) : (
                 memberResults.map((m) => (
-                  <div key={m._id} className="p-2.5 flex items-center justify-between text-xs hover:bg-slate-50">
+                  <div key={m._id} className="p-2.5 flex items-center justify-between text-xs hover:bg-[var(--bg-hover)]">
                     <div>
-                      <div className="font-medium text-slate-900">
+                      <div className="font-medium text-[var(--text-primary)]">
                         {m.fullName} {m.isDeleted && <span className="text-amber-700">(Archived)</span>}
                       </div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-[11px] text-[var(--text-muted)]">
                         ID: {m.clientId || m.legacyMemberId || '—'} · PIN: {m.biometricUserId || '—'} · {m.phone || '—'}
                       </div>
                     </div>

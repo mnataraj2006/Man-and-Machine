@@ -858,7 +858,7 @@ export default function MigrationCenter() {
                   setNewMigrationMenuOpen((o) => !o);
                   setAdvancedMenuOpen(false);
                 }}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[13px] font-semibold cursor-pointer transition-colors"
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[13px] font-semibold cursor-pointer transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 <span>New Migration</span>
@@ -871,7 +871,7 @@ export default function MigrationCenter() {
                     onClick={() => startMigrationForType('MEMBERS')}
                     className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2.5 text-[13px] text-slate-800 cursor-pointer"
                   >
-                    <Users className="w-4 h-4 text-[#D62E1F]" />
+                    <Users className="w-4 h-4 text-[var(--accent-primary)]" />
                     <div>
                       <div className="font-semibold">Member Migration</div>
                       <div className="text-[11px] text-slate-500">Profiles, plans &amp; biometric PINs</div>
@@ -882,7 +882,7 @@ export default function MigrationCenter() {
                     onClick={() => startMigrationForType('STAFF')}
                     className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2.5 text-[13px] text-slate-800 cursor-pointer border-t border-slate-100"
                   >
-                    <UserCheck className="w-4 h-4 text-[#D62E1F]" />
+                    <UserCheck className="w-4 h-4 text-[var(--accent-primary)]" />
                     <div>
                       <div className="font-semibold">Employee Migration</div>
                       <div className="text-[11px] text-slate-500">Staff roster, roles &amp; device sync</div>
@@ -893,7 +893,7 @@ export default function MigrationCenter() {
                     onClick={() => startMigrationForType('FINANCE')}
                     className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2.5 text-[13px] text-slate-800 cursor-pointer border-t border-slate-100"
                   >
-                    <Receipt className="w-4 h-4 text-[#D62E1F]" />
+                    <Receipt className="w-4 h-4 text-[var(--accent-primary)]" />
                     <div>
                       <div className="font-semibold">Payments &amp; Invoices</div>
                       <div className="text-[11px] text-slate-500">Historical ledger &amp; balances</div>
@@ -908,7 +908,7 @@ export default function MigrationCenter() {
             <button
               type="button"
               onClick={() => startMigrationForType('MEMBERS')}
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[13px] font-semibold cursor-pointer"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[13px] font-semibold cursor-pointer"
             >
               <Upload className="w-4 h-4" />
               <span>Import Members</span>
@@ -919,7 +919,7 @@ export default function MigrationCenter() {
             <button
               type="button"
               onClick={() => startMigrationForType('STAFF')}
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[13px] font-semibold cursor-pointer"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[13px] font-semibold cursor-pointer"
             >
               <Upload className="w-4 h-4" />
               <span>Import Employees</span>
@@ -930,7 +930,7 @@ export default function MigrationCenter() {
             <button
               type="button"
               onClick={() => startMigrationForType('FINANCE')}
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[13px] font-semibold cursor-pointer"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[13px] font-semibold cursor-pointer"
             >
               <Upload className="w-4 h-4" />
               <span>Import Financial Records</span>
@@ -1112,7 +1112,7 @@ export default function MigrationCenter() {
             <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[#D62E1F]" />
+                  <Users className="w-4 h-4 text-[var(--accent-primary)]" />
                   <h2 className="text-[15px] font-semibold text-slate-900">Member Migration</h2>
                 </div>
                 <p className="text-[13px] text-slate-600 leading-relaxed">
@@ -1131,7 +1131,7 @@ export default function MigrationCenter() {
                 <button
                   type="button"
                   onClick={() => startMigrationForType('MEMBERS')}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-[13px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-[13px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Start Migration</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1142,7 +1142,7 @@ export default function MigrationCenter() {
             <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <UserCheck className="w-4 h-4 text-[#D62E1F]" />
+                  <UserCheck className="w-4 h-4 text-[var(--accent-primary)]" />
                   <h2 className="text-[15px] font-semibold text-slate-900">Employee Migration</h2>
                 </div>
                 <p className="text-[13px] text-slate-600 leading-relaxed">
@@ -1161,7 +1161,7 @@ export default function MigrationCenter() {
                 <button
                   type="button"
                   onClick={() => startMigrationForType('STAFF')}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-[13px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-[13px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Start Migration</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1172,7 +1172,7 @@ export default function MigrationCenter() {
             <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <Receipt className="w-4 h-4 text-[#D62E1F]" />
+                  <Receipt className="w-4 h-4 text-[var(--accent-primary)]" />
                   <h2 className="text-[15px] font-semibold text-slate-900">Payments &amp; Invoices</h2>
                 </div>
                 <p className="text-[13px] text-slate-600 leading-relaxed">
@@ -1191,7 +1191,7 @@ export default function MigrationCenter() {
                 <button
                   type="button"
                   onClick={() => startMigrationForType('FINANCE')}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-[13px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-[13px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Start Migration</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1231,7 +1231,7 @@ export default function MigrationCenter() {
                         <button
                           type="button"
                           onClick={() => handleOpenMigrationSession(s)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#D62E1F] hover:bg-[#B82518] text-white text-[12px] font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-semibold cursor-pointer"
                         >
                           <Play className="w-3 h-3" />
                           Resume
@@ -1297,7 +1297,7 @@ export default function MigrationCenter() {
                 <button
                   type="button"
                   onClick={() => navigateTab('history')}
-                  className="text-[13px] font-medium text-[#D62E1F] hover:underline cursor-pointer"
+                  className="text-[13px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
                 >
                   View all history
                 </button>
@@ -1501,7 +1501,7 @@ export default function MigrationCenter() {
                   type="button"
                   disabled={busy || !uploadFile}
                   onClick={handleUploadAndAnalyze}
-                  className="min-h-[40px] px-5 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="min-h-[40px] px-5 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Upload className="w-4 h-4" />
                   <span>{busy ? 'Analyzing Report...' : 'Upload & Analyze Report'}</span>
@@ -1524,11 +1524,11 @@ export default function MigrationCenter() {
 
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
                 {[
-                  { label: 'Total Records', value: counts.total, key: 'ALL', tone: 'text-[#F5F5F7]' },
+                  { label: 'Total Records', value: counts.total, key: 'ALL', tone: 'text-[var(--text-primary)]' },
                   { label: 'Ready to Import', value: counts.readyToImport ?? counts.newMems, key: 'READY_TO_IMPORT', tone: 'text-emerald-400' },
-                  { label: 'Needs Review', value: counts.needsReview, key: 'NEEDS_REVIEW', tone: counts.needsReview > 0 ? 'text-amber-300' : 'text-[#F5F5F7]' },
+                  { label: 'Needs Review', value: counts.needsReview, key: 'NEEDS_REVIEW', tone: counts.needsReview > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-primary)]' },
                   { label: 'Resolved', value: counts.resolved ?? 0, key: 'RESOLVED', tone: 'text-sky-400' },
-                  { label: 'Skipped', value: counts.skipped ?? 0, key: 'SKIPPED', tone: 'text-[#9CA0A8]' },
+                  { label: 'Skipped', value: counts.skipped ?? 0, key: 'SKIPPED', tone: 'text-[var(--text-muted)]' },
                 ].map((stat) => (
                   <button
                     key={stat.label}
@@ -1537,26 +1537,26 @@ export default function MigrationCenter() {
                       setClassificationFilter(stat.key);
                       setStagingPage(1);
                     }}
-                    className={`text-left bg-[#16161A] border rounded-lg px-3.5 py-2.5 cursor-pointer transition-colors ${
-                      classificationFilter === stat.key ? 'border-[#F03B2E]' : 'border-[#2A2A32] hover:border-[#3A3A44]'
+                    className={`text-left bg-[var(--bg-card)] border rounded-lg px-3.5 py-2.5 cursor-pointer transition-colors ${
+                      classificationFilter === stat.key ? 'border-[var(--accent-primary)]' : 'border-[var(--border-primary)] hover:border-[var(--border-primary)]'
                     }`}
                   >
-                    <span className="text-[10px] font-mono uppercase text-[#9CA0A8] block">{stat.label}</span>
+                    <span className="text-[10px] font-mono uppercase text-[var(--text-muted)] block">{stat.label}</span>
                     <span className={`font-mono text-lg font-bold mt-0.5 block ${stat.tone}`}>{stat.value}</span>
                   </button>
                 ))}
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#9CA0A8]">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-muted)]">
                 <span>
-                  <strong className="text-[#F5F5F7]">{counts.total}</strong> total:{' '}
+                  <strong className="text-[var(--text-primary)]">{counts.total}</strong> total:{' '}
                   <strong className="text-emerald-400">{counts.newMems}</strong> new ·{' '}
                   <strong className="text-sky-400">{counts.existing}</strong> existing ·{' '}
-                  {counts.sharedContact > 0 && <><strong className="text-amber-300">{counts.sharedContact}</strong> shared phone · </>}
+                  {counts.sharedContact > 0 && <><strong className="text-[var(--warning)]">{counts.sharedContact}</strong> shared phone · </>}
                   {counts.archived > 0 && <><strong className="text-orange-300">{counts.archived}</strong> deleted · </>}
                   <strong className="text-amber-400">{counts.duplicates}</strong> duplicate ·{' '}
                   <strong className="text-rose-400">{counts.invalid}</strong> invalid ·{' '}
-                  <strong className="text-amber-300">{counts.needsReview}</strong> review ·{' '}
-                  <strong className="text-[#F5F5F7]">{extractedPlans.length}</strong> plan(s)
+                  <strong className="text-[var(--warning)]">{counts.needsReview}</strong> review ·{' '}
+                  <strong className="text-[var(--text-primary)]">{extractedPlans.length}</strong> plan(s)
                 </span>
                 <div className="flex items-center gap-2">
                   {counts.needsReview > 0 && (
@@ -1581,7 +1581,7 @@ export default function MigrationCenter() {
                   <button
                     type="button"
                     onClick={handleExportIssuesCsv}
-                  className="px-2.5 py-1 rounded bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[11px] font-medium text-[#F5F5F7] cursor-pointer"
+                  className="px-2.5 py-1 rounded bg-[var(--bg-elevated)] hover:bg-[#2A2A32] border border-[var(--border-primary)] text-[11px] font-medium text-[var(--text-primary)] cursor-pointer"
                 >
                   Export Issues CSV
                 </button>
@@ -1590,11 +1590,11 @@ export default function MigrationCenter() {
 
               {/* Membership Plan Reconciliation (Inline) */}
               {extractedPlans.length > 0 && (
-                <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-3">
+                <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="font-display text-sm font-bold uppercase text-[#F5F5F7]">Membership Plans Detected ({extractedPlans.length})</h3>
-                      <p className="text-[11px] text-[#9CA0A8]">Original start & expiry dates are preserved. Missing plans will be created automatically unless mapped.</p>
+                      <h3 className="font-display text-sm font-bold uppercase text-[var(--text-primary)]">Membership Plans Detected ({extractedPlans.length})</h3>
+                      <p className="text-[11px] text-[var(--text-muted)]">Original start & expiry dates are preserved. Missing plans will be created automatically unless mapped.</p>
                     </div>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -1609,10 +1609,10 @@ export default function MigrationCenter() {
                       const updatePlan = (patch) =>
                         setPlanMappings((prev) => ({ ...prev, [p.importedKey]: { ...cfg, ...patch } }));
                       return (
-                        <div key={p.importedKey} className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32] flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div key={p.importedKey} className="p-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] flex flex-wrap items-center justify-between gap-2 text-xs">
                           <div>
-                            <div className="font-semibold text-[#F5F5F7]">{p.planName}</div>
-                            <div className="text-[11px] text-[#9CA0A8]">{p.recordCount} member(s) • ~{p.inferredDurationDays || 30} days</div>
+                            <div className="font-semibold text-[var(--text-primary)]">{p.planName}</div>
+                            <div className="text-[11px] text-[var(--text-muted)]">{p.recordCount} member(s) • ~{p.inferredDurationDays || 30} days</div>
                           </div>
                           <select
                             value={cfg.action === 'MAP_EXISTING' && cfg.targetPlanId ? `MAP:${cfg.targetPlanId}` : cfg.action}
@@ -1624,7 +1624,7 @@ export default function MigrationCenter() {
                                 updatePlan({ action: val, targetPlanId: '' });
                               }
                             }}
-                            className="min-h-[34px] px-2.5 rounded bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                            className="min-h-[34px] px-2.5 rounded bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
                           >
                             <option value="CREATE_NEW">Create New Plan "{p.planName}"</option>
                             {existingPlans.map((ep) => (
@@ -1640,28 +1640,28 @@ export default function MigrationCenter() {
               )}
 
               {/* Searchable Member Preview */}
-              <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-3">
+              <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
-                    <Users className="w-4 h-4 text-[#F03B2E]" />
-                    <h3 className="font-display text-sm font-bold uppercase text-[#F5F5F7]">
+                    <Users className="w-4 h-4 text-[var(--accent-primary)]" />
+                    <h3 className="font-display text-sm font-bold uppercase text-[var(--text-primary)]">
                       Member Preview (Showing {stagingRecords.length} of {stagingTotal} · {counts.total} total)
                     </h3>
                     {counts.attention > 0 && (
-                      <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[11px] font-bold">
+                      <span className="px-2 py-0.5 rounded bg-amber-500/20 text-[var(--warning)] text-[11px] font-bold">
                         {counts.attention} need review
                       </span>
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="relative">
-                      <Search className="w-3.5 h-3.5 text-[#9CA0A8] absolute left-2.5 top-2.5" />
+                      <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-2.5" />
                       <input
                         type="text"
                         placeholder="Search name, ID, PIN, phone, plan..."
                         value={memberSearch}
                         onChange={(e) => setMemberSearch(e.target.value)}
-                        className="min-h-[34px] pl-8 pr-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                        className="min-h-[34px] pl-8 pr-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
                       />
                     </div>
                     <select
@@ -1673,7 +1673,7 @@ export default function MigrationCenter() {
                         setStagingSortOrder(so);
                         setStagingPage(1);
                       }}
-                      className="min-h-[34px] px-2.5 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7] cursor-pointer"
+                      className="min-h-[34px] px-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] cursor-pointer"
                     >
                       <option value="rowIndex:asc">Row Order (Asc)</option>
                       <option value="memberId:asc">Member ID (Asc)</option>
@@ -1686,7 +1686,7 @@ export default function MigrationCenter() {
                     <button
                       type="button"
                       onClick={() => setShowAdvancedMapping((v) => !v)}
-                      className="min-h-[34px] px-3 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#F5F5F7] cursor-pointer"
+                      className="min-h-[34px] px-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] cursor-pointer"
                     >
                       {showAdvancedMapping ? 'Hide Column Mapping' : 'Advanced Column Mapping'}
                     </button>
@@ -1708,20 +1708,20 @@ export default function MigrationCenter() {
                     groupedFields[g].push(f);
                   }
                   return (
-                    <div className="p-4 rounded-lg bg-[#111114] border border-[#2A2A32] space-y-3">
+                    <div className="p-4 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#F5F5F7]">Column Mapping Overrides</span>
+                        <span className="text-xs font-bold text-[var(--text-primary)]">Column Mapping Overrides</span>
                         <input
                           type="text"
                           placeholder="Filter destination fields..."
                           value={fieldSearch}
                           onChange={(e) => setFieldSearch(e.target.value)}
-                          className="min-h-[32px] px-2.5 rounded bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                          className="min-h-[32px] px-2.5 rounded bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
                         />
                       </div>
                       <div className="overflow-x-auto max-h-72">
                         <table className="w-full text-left text-xs">
-                          <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[10px]">
+                          <thead className="border-b border-[var(--border-primary)] text-[var(--text-muted)] font-mono uppercase text-[10px]">
                             <tr>
                               <th className="py-1.5 pr-3">Source Column</th>
                               <th className="py-1.5 pr-3">Samples</th>
@@ -1733,8 +1733,8 @@ export default function MigrationCenter() {
                               const currentVal = curMap[d.sourceColumn] || d.suggestedField || '__IGNORE__';
                               return (
                                 <tr key={d.sourceColumn}>
-                                  <td className="py-1.5 pr-3 font-mono text-[#F5F5F7]">{d.sourceColumn}</td>
-                                  <td className="py-1.5 pr-3 text-[#9CA0A8]">{(d.samples || []).slice(0, 2).join(', ') || '—'}</td>
+                                  <td className="py-1.5 pr-3 font-mono text-[var(--text-primary)]">{d.sourceColumn}</td>
+                                  <td className="py-1.5 pr-3 text-[var(--text-muted)]">{(d.samples || []).slice(0, 2).join(', ') || '—'}</td>
                                   <td className="py-1.5">
                                     <select
                                       value={currentVal}
@@ -1746,7 +1746,7 @@ export default function MigrationCenter() {
                                         };
                                         handleSaveMappingOverride(nextMap, null);
                                       }}
-                                      className="min-h-[30px] px-2 rounded bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                                      className="min-h-[30px] px-2 rounded bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
                                     >
                                       <option value="__IGNORE__">-- Ignore --</option>
                                       <option value="__STAGED_METADATA__">Preserve as Staged Metadata</option>
@@ -1798,8 +1798,8 @@ export default function MigrationCenter() {
                       }}
                       className={`px-2.5 py-1 rounded text-[11px] font-medium border cursor-pointer ${
                         classificationFilter === pill.key
-                          ? 'bg-[#F03B2E] border-[#F03B2E] text-white'
-                          : 'bg-[#111114] border-[#2A2A32] text-[#9CA0A8] hover:text-white'
+                          ? 'bg-[#F03B2E] border-[var(--accent-primary)] text-white'
+                          : 'bg-[var(--bg-secondary)] border-[var(--border-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {pill.label}
@@ -1807,9 +1807,9 @@ export default function MigrationCenter() {
                   ))}
                 </div>
 
-                <div className="overflow-auto max-h-[520px] border border-[#2A2A32] rounded-lg">
+                <div className="overflow-auto max-h-[520px] border border-[var(--border-primary)] rounded-lg">
                   <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 z-10 bg-[#16161A] border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[10px]">
+                    <thead className="sticky top-0 z-10 bg-[var(--bg-card)] border-b border-[var(--border-primary)] text-[var(--text-muted)] font-mono uppercase text-[10px]">
                       <tr>
                         <th className="py-2.5 px-2 w-8">
                           <input
@@ -1841,11 +1841,11 @@ export default function MigrationCenter() {
                     <tbody className="divide-y divide-[#2A2A32]">
                       {stagingLoading ? (
                         <tr>
-                          <td colSpan={11} className="py-8 text-center text-[#9CA0A8]">Loading records...</td>
+                          <td colSpan={11} className="py-8 text-center text-[var(--text-muted)]">Loading records...</td>
                         </tr>
                       ) : stagingRecords.length === 0 ? (
                         <tr>
-                          <td colSpan={11} className="py-8 text-center text-[#9CA0A8]">
+                          <td colSpan={11} className="py-8 text-center text-[var(--text-muted)]">
                             No records match your search or filter criteria.
                           </td>
                         </tr>
@@ -1875,26 +1875,26 @@ export default function MigrationCenter() {
                           (gymosIdDisplay !== 'Auto-Seq' ? gymosIdDisplay : 'Auto-Seq');
                         const badge =
                           r.validationStatus === 'INVALID'
-                            ? { label: 'Invalid Record', cls: 'bg-rose-500/20 text-rose-300' }
+                            ? { label: 'Invalid Record', cls: 'bg-rose-500/20 text-[var(--danger)]' }
                             : r.validationStatus === 'DUPLICATE'
-                              ? { label: 'Duplicate Member', cls: 'bg-amber-500/20 text-amber-300' }
+                              ? { label: 'Duplicate Member', cls: 'bg-amber-500/20 text-[var(--warning)]' }
                               : r.matchStatus === 'ARCHIVED_MATCH'
                                 ? { label: 'Deleted Member', cls: 'bg-orange-500/20 text-orange-300' }
                                 : ['UNMATCHED_BIOMETRIC', 'DEVICE_PIN_ALREADY_EXISTS', 'EXISTING_DEVICE_USER_MATCH'].includes(r.matchStatus)
                                   ? { label: 'Existing Device User', cls: 'bg-cyan-500/20 text-cyan-300' }
                                   : ['PIN_CONFLICT', 'DEVICE_CONFLICT', 'DEVICE_PIN_INCOMPATIBLE', 'PIN_ASSIGNED_TO_ACTIVE_MEMBER', 'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE', 'STALE_DEVICE_ASSOCIATION'].includes(r.matchStatus)
-                                    ? { label: 'Biometric Conflict', cls: 'bg-rose-500/20 text-rose-300' }
+                                    ? { label: 'Biometric Conflict', cls: 'bg-rose-500/20 text-[var(--danger)]' }
                                     : r.matchStatus === 'SHARED_CONTACT_MATCH'
-                                      ? { label: 'Shared Phone Match', cls: 'bg-amber-500/20 text-amber-300' }
+                                      ? { label: 'Shared Phone Match', cls: 'bg-amber-500/20 text-[var(--warning)]' }
                                       : r.matchStatus === 'MANUAL_REVIEW'
-                                        ? { label: 'Possible Match', cls: 'bg-amber-500/20 text-amber-300' }
+                                        ? { label: 'Possible Match', cls: 'bg-amber-500/20 text-[var(--warning)]' }
                                         : r.matchStatus === 'EXISTING_CONFLICT'
-                                          ? { label: 'ID Conflict', cls: 'bg-rose-500/20 text-rose-300' }
+                                          ? { label: 'ID Conflict', cls: 'bg-rose-500/20 text-[var(--danger)]' }
                                           : r.matchStatus === 'PLAN_CONFLICT'
                                             ? { label: 'Plan Conflict', cls: 'bg-violet-500/20 text-violet-300' }
                                             : ['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus) || r.matchedClientProfileId
                                               ? { label: 'Existing Member Match', cls: 'bg-sky-500/20 text-sky-300' }
-                                              : { label: 'New Member', cls: 'bg-emerald-500/20 text-emerald-300' };
+                                              : { label: 'New Member', cls: 'bg-emerald-500/20 text-[var(--success)]' };
 
                         const isNeedsReview =
                           r.resolutionAction === 'PENDING' &&
@@ -1921,14 +1921,14 @@ export default function MigrationCenter() {
 
                         const statusBadge =
                           r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER'
-                            ? { label: 'Skipped', cls: 'bg-[#2A2A32] text-[#9CA0A8]' }
+                            ? { label: 'Skipped', cls: 'bg-[#2A2A32] text-[var(--text-muted)]' }
                             : r.validationStatus === 'INVALID' && r.resolutionAction === 'PENDING'
-                              ? { label: 'Blocked', cls: 'bg-rose-500/20 text-rose-300' }
+                              ? { label: 'Blocked', cls: 'bg-rose-500/20 text-[var(--danger)]' }
                               : isNeedsReview
-                                ? { label: 'Needs Review', cls: 'bg-amber-500/20 text-amber-300' }
+                                ? { label: 'Needs Review', cls: 'bg-amber-500/20 text-[var(--warning)]' }
                                 : r.resolvedAt && r.resolutionAction !== 'PENDING'
                                   ? { label: 'Resolved', cls: 'bg-sky-500/20 text-sky-300' }
-                                  : { label: 'Ready to Import', cls: 'bg-emerald-500/20 text-emerald-300' };
+                                  : { label: 'Ready to Import', cls: 'bg-emerald-500/20 text-[var(--success)]' };
 
                         const actionLabel =
                           r.validationStatus === 'INVALID' && r.resolutionAction === 'PENDING'
@@ -1944,7 +1944,7 @@ export default function MigrationCenter() {
                                     : 'View Details';
 
                         return (
-                          <tr key={r._id} className="hover:bg-[#1E1E24]/40">
+                          <tr key={r._id} className="hover:bg-[var(--bg-elevated)]/40">
                             <td className="py-2 px-2">
                               <input
                                 type="checkbox"
@@ -1956,15 +1956,15 @@ export default function MigrationCenter() {
                                 }}
                               />
                             </td>
-                            <td className="py-2 px-2.5 font-mono text-[#9CA0A8]">{Number(r.rowIndex || 0) + 1}</td>
-                            <td className="py-2 px-2.5 font-mono text-[#9CA0A8]">{d.legacyMemberId || '—'}</td>
+                            <td className="py-2 px-2.5 font-mono text-[var(--text-muted)]">{Number(r.rowIndex || 0) + 1}</td>
+                            <td className="py-2 px-2.5 font-mono text-[var(--text-muted)]">{d.legacyMemberId || '—'}</td>
                             <td className="py-2 px-2.5 font-mono font-bold text-emerald-400">{gymosIdDisplay}</td>
-                            <td className="py-2 px-2.5 font-mono text-[#F5F5F7]">{bioPinDisplay}</td>
-                            <td className="py-2 px-2.5 font-semibold text-[#F5F5F7]">{d.fullName || '—'}</td>
+                            <td className="py-2 px-2.5 font-mono text-[var(--text-primary)]">{bioPinDisplay}</td>
+                            <td className="py-2 px-2.5 font-semibold text-[var(--text-primary)]">{d.fullName || '—'}</td>
                             <td className="py-2 px-2.5 font-mono">{d.phone || '—'}</td>
                             <td className="py-2 px-2.5">
                               <div className="truncate max-w-[160px]">{d.planName || '—'}</div>
-                              <div className="font-mono text-[10px] text-[#9CA0A8]">{sDt} → {eDt}</div>
+                              <div className="font-mono text-[10px] text-[var(--text-muted)]">{sDt} → {eDt}</div>
                             </td>
                             <td className="py-2 px-2.5">
                               <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${badge.cls}`}>
@@ -1976,7 +1976,7 @@ export default function MigrationCenter() {
                                 </div>
                               )}
                               {reasonText && (
-                                <div className="text-[10px] text-[#9CA0A8] mt-0.5 max-w-[210px] truncate" title={reasonText}>
+                                <div className="text-[10px] text-[var(--text-muted)] mt-0.5 max-w-[210px] truncate" title={reasonText}>
                                   {reasonText}
                                 </div>
                               )}
@@ -1986,7 +1986,7 @@ export default function MigrationCenter() {
                                 {statusBadge.label}
                               </span>
                               {r.resolutionAction && r.resolutionAction !== 'PENDING' && r.resolvedAt && (
-                                <div className="text-[10px] text-[#9CA0A8] mt-0.5 font-mono">
+                                <div className="text-[10px] text-[var(--text-muted)] mt-0.5 font-mono">
                                   {r.resolutionAction.replace(/_/g, ' ')}
                                 </div>
                               )}
@@ -1998,8 +1998,8 @@ export default function MigrationCenter() {
                                   onClick={() => setConflictDrawerRecordId(r._id)}
                                   className={`px-2 py-1 rounded text-[11px] font-medium cursor-pointer border ${
                                     isNeedsReview
-                                      ? 'bg-[#F03B2E] border-[#F03B2E] text-white hover:bg-[#D93226]'
-                                      : 'bg-[#16161A] border-[#2A2A32] text-[#D1D5DB] hover:text-white hover:border-[#3A3A44]'
+                                      ? 'bg-[#F03B2E] border-[var(--accent-primary)] text-white hover:bg-[#D93226]'
+                                      : 'bg-[var(--bg-card)] border-[var(--border-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-primary)]'
                                   }`}
                                 >
                                   {actionLabel}
@@ -2008,7 +2008,7 @@ export default function MigrationCenter() {
                                   <button
                                     type="button"
                                     onClick={() => handleResolveConflict(r._id, 'SKIP')}
-                                    className="px-2 py-1 rounded text-[11px] bg-[#1E1E24] border border-[#2A2A32] text-[#9CA0A8] hover:text-white cursor-pointer"
+                                    className="px-2 py-1 rounded text-[11px] bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                                   >
                                     Skip
                                   </button>
@@ -2032,11 +2032,11 @@ export default function MigrationCenter() {
                   const pageNums = [];
                   for (let p = startP; p <= endP; p += 1) pageNums.push(p);
                   return (
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 text-xs text-[#9CA0A8]">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 text-xs text-[var(--text-muted)]">
                       <div className="flex flex-wrap items-center gap-3">
                         <span>
-                          Showing <strong className="text-[#F5F5F7]">{startRow}–{endRow}</strong> of{' '}
-                          <strong className="text-[#F5F5F7]">{stagingTotal}</strong> records
+                          Showing <strong className="text-[var(--text-primary)]">{startRow}–{endRow}</strong> of{' '}
+                          <strong className="text-[var(--text-primary)]">{stagingTotal}</strong> records
                         </span>
                         <select
                           aria-label="Rows per page"
@@ -2045,7 +2045,7 @@ export default function MigrationCenter() {
                             setStagingPageSize(Number(e.target.value));
                             setStagingPage(1);
                           }}
-                          className="px-2 py-1 rounded bg-[#111114] border border-[#2A2A32] text-[#F5F5F7] cursor-pointer"
+                          className="px-2 py-1 rounded bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer"
                         >
                           <option value={25}>25 / page</option>
                           <option value={50}>50 / page</option>
@@ -2059,7 +2059,7 @@ export default function MigrationCenter() {
                           disabled={stagingPage <= 1}
                           onClick={() => setStagingPage(1)}
                           aria-label="First page"
-                          className="px-2.5 py-1.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
+                          className="px-2.5 py-1.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
                         >
                           First
                         </button>
@@ -2067,7 +2067,7 @@ export default function MigrationCenter() {
                           type="button"
                           disabled={stagingPage <= 1}
                           onClick={() => setStagingPage((p) => Math.max(1, p - 1))}
-                          className="px-2.5 py-1.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
+                          className="px-2.5 py-1.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
                         >
                           Prev
                         </button>
@@ -2078,8 +2078,8 @@ export default function MigrationCenter() {
                             onClick={() => setStagingPage(pNum)}
                             className={`px-2.5 py-1.5 rounded border cursor-pointer ${
                               stagingPage === pNum
-                                ? 'bg-[#F03B2E] border-[#F03B2E] text-white font-bold'
-                                : 'bg-[#111114] border-[#2A2A32] text-[#F5F5F7] hover:bg-[#1E1E24]'
+                                ? 'bg-[#F03B2E] border-[var(--accent-primary)] text-white font-bold'
+                                : 'bg-[var(--bg-secondary)] border-[var(--border-primary)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
                             }`}
                           >
                             {pNum}
@@ -2089,7 +2089,7 @@ export default function MigrationCenter() {
                           type="button"
                           disabled={stagingPage >= stagingTotalPages}
                           onClick={() => setStagingPage((p) => Math.min(stagingTotalPages, p + 1))}
-                          className="px-2.5 py-1.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
+                          className="px-2.5 py-1.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
                         >
                           Next
                         </button>
@@ -2098,11 +2098,11 @@ export default function MigrationCenter() {
                           disabled={stagingPage >= stagingTotalPages}
                           onClick={() => setStagingPage(stagingTotalPages)}
                           aria-label="Last page"
-                          className="px-2.5 py-1.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
+                          className="px-2.5 py-1.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
                         >
                           Last
                         </button>
-                        <span className="ml-1 text-[#9CA0A8]">
+                        <span className="ml-1 text-[var(--text-muted)]">
                           Page {stagingPage} of {stagingTotalPages}
                         </span>
                       </div>
@@ -2111,7 +2111,7 @@ export default function MigrationCenter() {
                 })()}
 
                 <div className="flex justify-between pt-2">
-                  <button type="button" onClick={() => setStep(1)} className="min-h-[40px] px-4 rounded-lg bg-[#1E1E24] text-xs text-[#F5F5F7] cursor-pointer">
+                  <button type="button" onClick={() => setStep(1)} className="min-h-[40px] px-4 rounded-lg bg-[var(--bg-elevated)] text-xs text-[var(--text-primary)] cursor-pointer">
                     ← Back
                   </button>
                   <button
@@ -2130,17 +2130,17 @@ export default function MigrationCenter() {
 
           {/* STEP 3: SELECT BRANCH & DEVICES */}
           {step === 3 && activeSession && (
-            <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-6 space-y-5">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-6 space-y-5">
               <div className="flex items-center gap-2.5">
-                <Building2 className="w-5 h-5 text-[#F03B2E]" />
+                <Building2 className="w-5 h-5 text-[var(--accent-primary)]" />
                 <div>
-                  <h2 className="font-display text-base font-bold uppercase text-[#F5F5F7]">Select Destination Branch & Biometric Devices</h2>
-                  <p className="text-xs text-[#9CA0A8]">Selected devices will receive migrated members automatically via GymOS Connect. If a device is offline, sync resumes automatically when it reconnects.</p>
+                  <h2 className="font-display text-base font-bold uppercase text-[var(--text-primary)]">Select Destination Branch & Biometric Devices</h2>
+                  <p className="text-xs text-[var(--text-muted)]">Selected devices will receive migrated members automatically via GymOS Connect. If a device is offline, sync resumes automatically when it reconnects.</p>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Destination Branch</label>
+                <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Destination Branch</label>
                 <select
                   value={selectedBranchId}
                   onChange={(e) => {
@@ -2149,7 +2149,7 @@ export default function MigrationCenter() {
                     const bDevs = devices.filter((d) => String(d.branchId) === String(nextB));
                     setSelectedDeviceIds(bDevs.map((d) => d._id));
                   }}
-                  className="w-full max-w-md min-h-[42px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                  className="w-full max-w-md min-h-[42px] px-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
                 >
                   {branches.map((b) => (
                     <option key={b._id} value={b._id}>
@@ -2161,7 +2161,7 @@ export default function MigrationCenter() {
 
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase text-[#F5F5F7]">
+                  <span className="text-xs font-bold uppercase text-[var(--text-primary)]">
                     Branch Biometric Devices ({branchDevices.length})
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -2171,7 +2171,7 @@ export default function MigrationCenter() {
                         setSyncBiometrics(true);
                         setSelectedDeviceIds(branchDevices.map((d) => d._id));
                       }}
-                      className="px-3 py-1.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#F5F5F7] cursor-pointer"
+                      className="px-3 py-1.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] cursor-pointer"
                     >
                       Select All Devices
                     </button>
@@ -2183,8 +2183,8 @@ export default function MigrationCenter() {
                       }}
                       className={`px-3 py-1.5 rounded border text-xs cursor-pointer ${
                         !syncBiometrics
-                          ? 'bg-[#F03B2E]/20 border-[#F03B2E] text-white'
-                          : 'bg-[#1E1E24] border-[#2A2A32] text-[#9CA0A8]'
+                          ? 'bg-[#F03B2E]/20 border-[var(--accent-primary)] text-white'
+                          : 'bg-[var(--bg-elevated)] border-[var(--border-primary)] text-[var(--text-muted)]'
                       }`}
                     >
                       Migrate Without Biometric Synchronization
@@ -2193,7 +2193,7 @@ export default function MigrationCenter() {
                 </div>
 
                 {branchDevices.length === 0 ? (
-                  <div className="p-4 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#9CA0A8]">
+                  <div className="p-4 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-muted)]">
                     No biometric devices registered for this branch yet. You can still import all members and link devices later.
                   </div>
                 ) : (
@@ -2210,20 +2210,20 @@ export default function MigrationCenter() {
                             );
                           }}
                           className={`p-4 rounded-xl border cursor-pointer space-y-2 ${
-                            checked ? 'bg-[#F03B2E]/10 border-[#F03B2E]' : 'bg-[#111114] border-[#2A2A32]'
+                            checked ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)]' : 'bg-[var(--bg-secondary)] border-[var(--border-primary)]'
                           }`}
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               <input type="checkbox" checked={checked} readOnly />
-                              <span className="font-semibold text-xs text-[#F5F5F7]">{d.deviceName}</span>
+                              <span className="font-semibold text-xs text-[var(--text-primary)]">{d.deviceName}</span>
                             </div>
                             <DeviceConnectivityBadge device={d} />
                           </div>
-                          <div className="text-[11px] text-[#9CA0A8] font-mono">
+                          <div className="text-[11px] text-[var(--text-muted)] font-mono">
                             SN: {d.serialNumber} • {d.devicePurpose} • {d.model}
                           </div>
-                          <div className="flex items-center justify-between text-[11px] text-[#9CA0A8]">
+                          <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                             <span>Last communication: {d.lastHeartbeatAt || d.lastSeenAt ? new Date(d.lastHeartbeatAt || d.lastSeenAt).toLocaleString() : 'Never'}</span>
                             {d.capability?.supportsUserEnumeration && (
                               <button
@@ -2232,7 +2232,7 @@ export default function MigrationCenter() {
                                   e.stopPropagation();
                                   handleDiscoverDevice(d._id);
                                 }}
-                                className="px-2 py-0.5 rounded bg-[#1E1E24] text-[#F5F5F7] cursor-pointer"
+                                className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer"
                               >
                                 Discover Existing Users
                               </button>
@@ -2245,14 +2245,14 @@ export default function MigrationCenter() {
                 )}
 
                 {discoveredUsers.length > 0 && (
-                  <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">
+                  <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-[var(--success)]">
                     Retrieved {discoveredUsers.length} existing device user record(s) (read-only). Existing enrollments will be preserved automatically.
                   </div>
                 )}
               </div>
 
               <div className="flex justify-between pt-2">
-                <button type="button" onClick={() => setStep(2)} className="min-h-[40px] px-4 rounded-lg bg-[#1E1E24] text-xs text-[#F5F5F7] cursor-pointer">
+                <button type="button" onClick={() => setStep(2)} className="min-h-[40px] px-4 rounded-lg bg-[var(--bg-elevated)] text-xs text-[var(--text-primary)] cursor-pointer">
                   ← Back
                 </button>
                 <button
@@ -2394,15 +2394,15 @@ export default function MigrationCenter() {
           onClick={() => !legacyRecoveryBusy && setLegacyRecoveryOpen(false)}
         >
           <div
-            className="bg-[#16161A] border border-[#2A2A32] rounded-xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden text-[#F5F5F7]"
+            className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden text-[var(--text-primary)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#2A2A32] flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-[var(--border-primary)] flex items-center justify-between">
               <div>
                 <h3 className="font-display text-base font-bold uppercase">
                   Repair Previously Migrated Member IDs
                 </h3>
-                <p className="text-xs text-[#9CA0A8]">
+                <p className="text-xs text-[var(--text-muted)]">
                   Dry-run reconciliation to restore original external Member IDs & biometric PINs for members previously assigned sequential IDs.
                 </p>
               </div>
@@ -2410,7 +2410,7 @@ export default function MigrationCenter() {
                 type="button"
                 disabled={legacyRecoveryBusy}
                 onClick={() => setLegacyRecoveryOpen(false)}
-                className="px-2.5 py-1 rounded bg-[#1E1E24] text-xs cursor-pointer"
+                className="px-2.5 py-1 rounded bg-[var(--bg-elevated)] text-xs cursor-pointer"
               >
                 Close
               </button>
@@ -2418,23 +2418,23 @@ export default function MigrationCenter() {
 
             <div className="flex-1 overflow-y-auto p-5 space-y-3 text-xs">
               {legacyRecoveryLoading ? (
-                <div className="py-8 text-center text-[#9CA0A8]">Scanning migrated members & biometric device users...</div>
+                <div className="py-8 text-center text-[var(--text-muted)]">Scanning migrated members & biometric device users...</div>
               ) : !legacyRecoveryData || legacyRecoveryData.totalCandidates === 0 ? (
-                <div className="py-8 text-center text-[#9CA0A8]">
+                <div className="py-8 text-center text-[var(--text-muted)]">
                   All migrated members already match their original external Member IDs.
                 </div>
               ) : (
                 <>
-                  <div className="flex items-center justify-between text-xs text-[#9CA0A8]">
+                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
                     <span>
                       Found <strong className="text-white">{legacyRecoveryData.totalCandidates}</strong> candidate(s) ·{' '}
                       <strong className="text-emerald-400">{legacyRecoveryData.readyCount}</strong> ready ·{' '}
-                      <strong className="text-amber-300">{legacyRecoveryData.conflictCount}</strong> conflict(s)
+                      <strong className="text-[var(--warning)]">{legacyRecoveryData.conflictCount}</strong> conflict(s)
                     </span>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
-                      <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[10px]">
+                      <thead className="border-b border-[var(--border-primary)] text-[var(--text-muted)] font-mono uppercase text-[10px]">
                         <tr>
                           <th className="py-2 pr-2">Select</th>
                           <th className="py-2 pr-3">Member</th>
@@ -2465,9 +2465,9 @@ export default function MigrationCenter() {
                                 />
                               </td>
                               <td className="py-2 pr-3 font-semibold">{item.name}</td>
-                              <td className="py-2 pr-3 font-mono text-[#9CA0A8]">{item.currentClientId}</td>
+                              <td className="py-2 pr-3 font-mono text-[var(--text-muted)]">{item.currentClientId}</td>
                               <td className="py-2 pr-3 font-mono font-bold text-emerald-400">{item.originalExternalId}</td>
-                              <td className="py-2 pr-3 text-[#9CA0A8]">
+                              <td className="py-2 pr-3 text-[var(--text-muted)]">
                                 {item.physicalDeviceUsers.length > 0
                                   ? `Found (${item.physicalDeviceUsers.map((u) => u.deviceName).join(', ')})`
                                   : 'Not discovered'}
@@ -2475,13 +2475,13 @@ export default function MigrationCenter() {
                               <td className="py-2">
                                 <span
                                   className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                    isReady ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
+                                    isReady ? 'bg-emerald-500/20 text-[var(--success)]' : 'bg-amber-500/20 text-[var(--warning)]'
                                   }`}
                                 >
                                   {item.conflictStatus}
                                 </span>
                                 {item.conflictReason && (
-                                  <div className="text-[10px] text-[#9CA0A8] mt-0.5">{item.conflictReason}</div>
+                                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5">{item.conflictReason}</div>
                                 )}
                               </td>
                             </tr>
@@ -2495,12 +2495,12 @@ export default function MigrationCenter() {
             </div>
 
             {legacyRecoveryData?.readyCount > 0 && (
-              <div className="px-5 py-3.5 border-t border-[#2A2A32] flex justify-end gap-2">
+              <div className="px-5 py-3.5 border-t border-[var(--border-primary)] flex justify-end gap-2">
                 <button
                   type="button"
                   disabled={legacyRecoveryBusy}
                   onClick={() => setLegacyRecoveryOpen(false)}
-                  className="px-4 py-2 rounded-lg bg-[#1E1E24] text-xs cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-[var(--bg-elevated)] text-xs cursor-pointer"
                 >
                   Cancel
                 </button>

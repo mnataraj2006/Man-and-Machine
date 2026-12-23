@@ -318,7 +318,7 @@ export default function UnifiedMigrationHistory({
               setOpenMenuId(isMenuOpen ? null : s._id);
             }}
             aria-label={`Actions for ${s.name}`}
-            className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+            className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
           >
             <MoreVertical className="w-4 h-4" />
           </button>
@@ -332,7 +332,7 @@ export default function UnifiedMigrationHistory({
               setOpenMenuId(null);
               onViewReport(s);
             }}
-            className="w-full px-3.5 py-2 flex items-center gap-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer text-left"
+            className="w-full px-3.5 py-2 flex items-center gap-2 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer text-left"
           >
             <Eye className="w-4 h-4 text-slate-400" />
             View Report
@@ -346,7 +346,7 @@ export default function UnifiedMigrationHistory({
               setOpenMenuId(null);
               onResumeSession(s);
             }}
-            className="w-full px-3.5 py-2 flex items-center gap-2 text-[13px] font-medium text-[#D62E1F] hover:bg-red-50 cursor-pointer text-left"
+            className="w-full px-3.5 py-2 flex items-center gap-2 text-[13px] font-medium text-[var(--accent-primary)] hover:bg-red-50 cursor-pointer text-left"
           >
             <Play className="w-4 h-4" />
             Resume Session
@@ -360,7 +360,7 @@ export default function UnifiedMigrationHistory({
               setOpenMenuId(null);
               onDownloadErrors(s);
             }}
-            className="w-full px-3.5 py-2 flex items-center gap-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer text-left"
+            className="w-full px-3.5 py-2 flex items-center gap-2 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer text-left"
           >
             <Download className="w-4 h-4 text-slate-400" />
             Download Report
@@ -388,7 +388,7 @@ export default function UnifiedMigrationHistory({
               setOpenMenuId(null);
               onCancelSession(s);
             }}
-            className="w-full px-3.5 py-2 flex items-center gap-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer text-left"
+            className="w-full px-3.5 py-2 flex items-center gap-2 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer text-left"
           >
             <XCircle className="w-4 h-4 text-slate-400" />
             Cancel Session
@@ -415,12 +415,12 @@ export default function UnifiedMigrationHistory({
   return (
     <div className="space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <h2 className="text-[16px] font-semibold text-slate-900">{title}</h2>
+        <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">{title}</h2>
         {hasFilters && (
           <button
             type="button"
             onClick={resetFilters}
-            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#D62E1F] hover:underline cursor-pointer self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer self-start sm:self-auto"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reset Filters
@@ -443,7 +443,7 @@ export default function UnifiedMigrationHistory({
                 }}
                 placeholder="Search migration name, reference, or branch..."
                 aria-label="Search migration history"
-                className="w-full min-h-[38px] pl-9 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#D62E1F]"
+                className="w-full min-h-[38px] pl-9 pr-3 py-1.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-primary)] placeholder-slate-400 focus:outline-none focus:border-[#D62E1F]"
               />
             </div>
 
@@ -455,7 +455,7 @@ export default function UnifiedMigrationHistory({
                   setTypeFilter(e.target.value);
                   setPage(1);
                 }}
-                className="min-h-[38px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-700 cursor-pointer"
+                className="min-h-[38px] px-3 py-1.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-secondary)] cursor-pointer"
               >
                 <option value="ALL">All Types</option>
                 <option value="MEMBERS">Members</option>
@@ -471,7 +471,7 @@ export default function UnifiedMigrationHistory({
                 setDateFilter(e.target.value);
                 setPage(1);
               }}
-              className="min-h-[38px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-700 cursor-pointer"
+              className="min-h-[38px] px-3 py-1.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-secondary)] cursor-pointer"
             >
               <option value="ALL">All Dates</option>
               <option value="TODAY">Last 24 hours</option>
@@ -487,7 +487,7 @@ export default function UnifiedMigrationHistory({
                 setBranchFilter(e.target.value);
                 setPage(1);
               }}
-              className="min-h-[38px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-700 cursor-pointer"
+              className="min-h-[38px] px-3 py-1.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-secondary)] cursor-pointer"
             >
               <option value="ALL">All Branches</option>
               {branches.map((b) => (
@@ -504,7 +504,7 @@ export default function UnifiedMigrationHistory({
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="min-h-[38px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-700 cursor-pointer"
+              className="min-h-[38px] px-3 py-1.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-secondary)] cursor-pointer"
             >
               <option value="ALL">All Statuses</option>
               <option value="COMPLETED">Completed</option>
@@ -536,19 +536,19 @@ export default function UnifiedMigrationHistory({
               <button
                 type="button"
                 onClick={() => setShowColumns((p) => !p)}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium bg-[var(--bg-card)] border border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 <Columns3 className="w-3.5 h-3.5" />
                 Columns
               </button>
               {showColumns && (
-                <div className="absolute right-0 top-full mt-1.5 z-50 w-64 bg-white border border-slate-200 rounded-lg shadow-lg p-3 space-y-1.5">
-                  <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-                    <span className="text-[13px] font-semibold text-slate-900">Columns</span>
+                <div className="absolute right-0 top-full mt-1.5 z-50 w-64 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-lg p-3 space-y-1.5">
+                  <div className="flex items-center justify-between pb-1.5 border-b border-[var(--border-secondary)]">
+                    <span className="text-[13px] font-semibold text-[var(--text-primary)]">Columns</span>
                     <button
                       type="button"
                       onClick={() => setColumns(DEFAULT_HISTORY_COLUMNS)}
-                      className="text-[12px] font-medium text-[#D62E1F] hover:underline cursor-pointer"
+                      className="text-[12px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
                     >
                       Reset
                     </button>
@@ -558,7 +558,7 @@ export default function UnifiedMigrationHistory({
                     .map((col) => (
                       <label
                         key={col.key}
-                        className="flex items-center gap-2 py-1 text-[13px] text-slate-700 cursor-pointer"
+                        className="flex items-center gap-2 py-1 text-[13px] text-[var(--text-secondary)] cursor-pointer"
                       >
                         <input
                           type="checkbox"
@@ -585,10 +585,10 @@ export default function UnifiedMigrationHistory({
 
       {/* Table / Cards / Empty */}
       {pageItems.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/50 py-10 px-6 text-center">
+        <div className="rounded-lg border border-dashed border-[var(--border-primary)] bg-[var(--bg-elevated)]/50 py-10 px-6 text-center">
           <FileSpreadsheet className="w-7 h-7 text-slate-400 mx-auto mb-2" />
-          <div className="text-[14px] font-semibold text-slate-900">{emptyTitle}</div>
-          <p className="text-[13px] text-slate-500 mt-1">{emptyDescription}</p>
+          <div className="text-[14px] font-semibold text-[var(--text-primary)]">{emptyTitle}</div>
+          <p className="text-[13px] text-[var(--text-muted)] mt-1">{emptyDescription}</p>
         </div>
       ) : !isDesktop ? (
         <div className="space-y-2.5">
@@ -599,17 +599,17 @@ export default function UnifiedMigrationHistory({
             const bio = isFinance ? null : formatBiometricSyncStatus(s.biometricSyncSummary);
             const tInfo = TYPE_LABELS[String(s.migrationType || 'MEMBERS').toUpperCase()] || TYPE_LABELS.MEMBERS;
             return (
-              <div key={s._id} className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2.5">
+              <div key={s._id} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-3.5 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <button
                       type="button"
                       onClick={() => (DRAFT_STATUSES.has(s.status) ? onResumeSession?.(s) : onViewReport?.(s))}
-                      className="text-[14px] font-semibold text-slate-900 hover:text-[#D62E1F] truncate block text-left cursor-pointer"
+                      className="text-[14px] font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)] truncate block text-left cursor-pointer"
                     >
                       {s.name}
                     </button>
-                    <div className="text-[12px] text-slate-500 mt-0.5">
+                    <div className="text-[12px] text-[var(--text-muted)] mt-0.5">
                       #{String(s._id).slice(-6).toUpperCase()} · {formatDateTime(s.createdAt)} · {resolveBranchName(s)}
                     </div>
                   </div>
@@ -628,27 +628,27 @@ export default function UnifiedMigrationHistory({
                       Sync: {bio.label}
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-md text-[11px] font-medium border bg-slate-50 text-slate-500 border-slate-200">
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-medium border bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border-primary)]">
                       Sync: N/A
                     </span>
                   )}
                 </div>
 
-                <div className="grid grid-cols-4 gap-2 pt-2 border-t border-slate-100 text-[12px]">
+                <div className="grid grid-cols-4 gap-2 pt-2 border-t border-[var(--border-secondary)] text-[12px]">
                   <div>
-                    <div className="text-slate-500">Total</div>
-                    <div className="font-semibold text-slate-900">{counts.total}</div>
+                    <div className="text-[var(--text-muted)]">Total</div>
+                    <div className="font-semibold text-[var(--text-primary)]">{counts.total}</div>
                   </div>
                   <div>
-                    <div className="text-slate-500">Imported</div>
+                    <div className="text-[var(--text-muted)]">Imported</div>
                     <div className="font-semibold text-emerald-700">{counts.imported}</div>
                   </div>
                   <div>
-                    <div className="text-slate-500">Skipped</div>
+                    <div className="text-[var(--text-muted)]">Skipped</div>
                     <div className="font-semibold text-amber-700">{counts.skipped + counts.excluded}</div>
                   </div>
                   <div>
-                    <div className="text-slate-500">Failed</div>
+                    <div className="text-[var(--text-muted)]">Failed</div>
                     <div className="font-semibold text-red-700">{counts.failed}</div>
                   </div>
                 </div>
@@ -657,10 +657,10 @@ export default function UnifiedMigrationHistory({
           })}
         </div>
       ) : (
-        <div className="border border-slate-200 rounded-lg overflow-x-auto bg-white">
+        <div className="border border-[var(--border-primary)] rounded-lg overflow-x-auto bg-[var(--bg-card)]">
           <table className="w-full text-left border-collapse">
-            <thead className="bg-slate-50 border-b border-slate-200">
-              <tr className="text-[13px] font-semibold text-slate-600">
+            <thead className="bg-[var(--bg-elevated)] border-b border-[var(--border-primary)]">
+              <tr className="text-[13px] font-semibold text-[var(--text-secondary)]">
                 {visibleColumns.map((col) => {
                   const sortableMap = {
                     name: 'name',
@@ -703,15 +703,15 @@ export default function UnifiedMigrationHistory({
                   <tr
                     key={s._id}
                     onClick={() => (DRAFT_STATUSES.has(s.status) ? onResumeSession?.(s) : onViewReport?.(s))}
-                    className="hover:bg-slate-50 transition-colors cursor-pointer"
+                    className="hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
                   >
                     {visibleColumns.map((col) => {
                       switch (col.key) {
                         case 'name':
                           return (
                             <td key={col.key} className="py-3 px-3">
-                              <div className="font-semibold text-slate-900">{s.name}</div>
-                              <div className="text-[11px] font-mono text-slate-500">
+                              <div className="font-semibold text-[var(--text-primary)]">{s.name}</div>
+                              <div className="text-[11px] font-mono text-[var(--text-muted)]">
                                 #{String(s._id).slice(-6).toUpperCase()}
                               </div>
                             </td>
@@ -726,22 +726,22 @@ export default function UnifiedMigrationHistory({
                           );
                         case 'createdAt':
                           return (
-                            <td key={col.key} className="py-3 px-3 text-slate-600 whitespace-nowrap">
+                            <td key={col.key} className="py-3 px-3 text-[var(--text-secondary)] whitespace-nowrap">
                               {formatDateTime(s.createdAt)}
                             </td>
                           );
                         case 'branch':
                           return (
-                            <td key={col.key} className="py-3 px-3 text-slate-700 whitespace-nowrap">
+                            <td key={col.key} className="py-3 px-3 text-[var(--text-secondary)] whitespace-nowrap">
                               {resolveBranchName(s)}
                             </td>
                           );
                         case 'total':
                           return (
-                            <td key={col.key} className="py-3 px-3 font-medium text-slate-900 whitespace-nowrap">
+                            <td key={col.key} className="py-3 px-3 font-medium text-[var(--text-primary)] whitespace-nowrap">
                               {counts.total}
                               {counts.pending > 0 && (
-                                <span className="ml-1 text-[11px] text-slate-500">
+                                <span className="ml-1 text-[11px] text-[var(--text-muted)]">
                                   ({counts.pending} pend.)
                                 </span>
                               )}
@@ -781,7 +781,7 @@ export default function UnifiedMigrationHistory({
                                   {bio.label}
                                 </span>
                               ) : (
-                                <span className="text-[12px] text-slate-500">Not Applicable</span>
+                                <span className="text-[12px] text-[var(--text-muted)]">Not Applicable</span>
                               )}
                             </td>
                           );
@@ -802,12 +802,12 @@ export default function UnifiedMigrationHistory({
 
       {/* Pagination */}
       {!maxRows && totalCount > 0 && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200 text-[13px] text-slate-600">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[var(--border-primary)] text-[13px] text-[var(--text-secondary)]">
           <div className="flex items-center gap-3">
             <span>
-              Showing <strong className="text-slate-900">{(safePage - 1) * pageSize + 1}</strong>–
-              <strong className="text-slate-900">{Math.min(totalCount, safePage * pageSize)}</strong> of{' '}
-              <strong className="text-slate-900">{totalCount}</strong>
+              Showing <strong className="text-[var(--text-primary)]">{(safePage - 1) * pageSize + 1}</strong>–
+              <strong className="text-[var(--text-primary)]">{Math.min(totalCount, safePage * pageSize)}</strong> of{' '}
+              <strong className="text-[var(--text-primary)]">{totalCount}</strong>
             </span>
             <select
               aria-label="Rows per page"
@@ -816,7 +816,7 @@ export default function UnifiedMigrationHistory({
                 setPageSize(Number(e.target.value));
                 setPage(1);
               }}
-              className="px-2 py-1 rounded-md border border-slate-300 bg-white text-[13px] text-slate-700 cursor-pointer"
+              className="px-2 py-1 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] text-[var(--text-secondary)] cursor-pointer"
             >
               <option value={10}>10 / page</option>
               <option value={25}>25 / page</option>
@@ -829,19 +829,19 @@ export default function UnifiedMigrationHistory({
               type="button"
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-default"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-40 cursor-pointer disabled:cursor-default"
             >
               <ChevronLeft className="w-4 h-4" />
               Prev
             </button>
-            <span className="px-2.5 text-[13px] font-medium text-slate-700">
+            <span className="px-2.5 text-[13px] font-medium text-[var(--text-secondary)]">
               Page {safePage} of {totalPages}
             </span>
             <button
               type="button"
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-default"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-40 cursor-pointer disabled:cursor-default"
             >
               Next
               <ChevronRight className="w-4 h-4" />

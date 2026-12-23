@@ -222,21 +222,21 @@ export default function MigrationFailedRecordsModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-lg shadow-xl w-full max-w-6xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-xl w-full max-w-6xl max-h-[90vh] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+        <div className="px-5 py-4 border-b border-[var(--border-primary)] flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-[var(--text-primary)]">
               Failed Import Records ({total})
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               Inspect exact failure reasons, edit invalid fields inline, and retry only failed records without re-uploading.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="p-1.5 rounded-md text-slate-400 hover:text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -261,7 +261,7 @@ export default function MigrationFailedRecordsModal({
         )}
 
         {/* Toolbar */}
-        <div className="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+        <div className="px-5 py-3 border-b border-[var(--border-secondary)] flex flex-wrap items-center justify-between gap-3 bg-[var(--bg-elevated)]">
           <div className="relative w-full sm:w-72">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -269,7 +269,7 @@ export default function MigrationFailedRecordsModal({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, ID, PIN, phone, or reason..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)] focus:border-[var(--accent-primary)]"
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)] placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)] focus:border-[var(--accent-primary)]"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -277,7 +277,7 @@ export default function MigrationFailedRecordsModal({
               <button
                 type="button"
                 onClick={handleSelectAllAcrossPages}
-                className="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
               >
                 Select all {allEligibleIds.length} across pages
               </button>
@@ -295,7 +295,7 @@ export default function MigrationFailedRecordsModal({
               type="button"
               disabled={busy || allEligibleIds.length === 0}
               onClick={handleRetryAllEligible}
-              className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] disabled:opacity-50 text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Retry All Eligible ({allEligibleIds.length})</span>
@@ -303,7 +303,7 @@ export default function MigrationFailedRecordsModal({
             <button
               type="button"
               onClick={handleDownloadFailedCsv}
-              className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Download Failed CSV</span>
@@ -315,13 +315,13 @@ export default function MigrationFailedRecordsModal({
         {editingRecord && (
           <div className="px-5 py-4 bg-amber-50/70 border-b border-amber-200 space-y-3">
             <div className="flex items-center justify-between">
-              <div className="text-xs font-semibold text-slate-900">
+              <div className="text-xs font-semibold text-[var(--text-primary)]">
                 Edit Row #{editingRecord.rowNumber} — {editingRecord.name}
               </div>
               <button
                 type="button"
                 onClick={() => setEditingRecord(null)}
-                className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -331,16 +331,16 @@ export default function MigrationFailedRecordsModal({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-slate-600">Full Name</span>
+                <span className="text-[11px] font-medium text-[var(--text-secondary)]">Full Name</span>
                 <input
                   type="text"
                   value={editValues.fullName || ''}
                   onChange={(e) => setEditValues((v) => ({ ...v, fullName: e.target.value }))}
-                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900"
+                  className="w-full px-2.5 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-slate-600">
+                <span className="text-[11px] font-medium text-[var(--text-secondary)]">
                   {isStaff ? 'Original Employee ID' : 'Original Member ID'}
                 </span>
                 <input
@@ -353,84 +353,84 @@ export default function MigrationFailedRecordsModal({
                         : { ...v, legacyMemberId: e.target.value }
                     )
                   }
-                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900"
+                  className="w-full px-2.5 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-slate-600">Biometric PIN</span>
+                <span className="text-[11px] font-medium text-[var(--text-secondary)]">Biometric PIN</span>
                 <input
                   type="text"
                   value={editValues.biometricPin || ''}
                   onChange={(e) => setEditValues((v) => ({ ...v, biometricPin: e.target.value }))}
-                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900"
+                  className="w-full px-2.5 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-slate-600">Phone</span>
+                <span className="text-[11px] font-medium text-[var(--text-secondary)]">Phone</span>
                 <input
                   type="text"
                   value={editValues.phone || ''}
                   onChange={(e) => setEditValues((v) => ({ ...v, phone: e.target.value }))}
-                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900"
+                  className="w-full px-2.5 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-slate-600">Email</span>
+                <span className="text-[11px] font-medium text-[var(--text-secondary)]">Email</span>
                 <input
                   type="email"
                   value={editValues.email || ''}
                   onChange={(e) => setEditValues((v) => ({ ...v, email: e.target.value }))}
-                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900"
+                  className="w-full px-2.5 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-slate-600">Branch</span>
+                <span className="text-[11px] font-medium text-[var(--text-secondary)]">Branch</span>
                 <input
                   type="text"
                   value={editValues.branchName || ''}
                   onChange={(e) => setEditValues((v) => ({ ...v, branchName: e.target.value }))}
-                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900"
+                  className="w-full px-2.5 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
                 />
               </label>
               {isStaff ? (
                 <>
                   <label className="block space-y-1">
-                    <span className="text-[11px] font-medium text-slate-600">Department</span>
+                    <span className="text-[11px] font-medium text-[var(--text-secondary)]">Department</span>
                     <input
                       type="text"
                       value={editValues.department || ''}
                       onChange={(e) => setEditValues((v) => ({ ...v, department: e.target.value }))}
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900"
+                      className="w-full px-2.5 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
                     />
                   </label>
                   <label className="block space-y-1">
-                    <span className="text-[11px] font-medium text-slate-600">Designation</span>
+                    <span className="text-[11px] font-medium text-[var(--text-secondary)]">Designation</span>
                     <input
                       type="text"
                       value={editValues.designation || ''}
                       onChange={(e) => setEditValues((v) => ({ ...v, designation: e.target.value }))}
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900"
+                      className="w-full px-2.5 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
                     />
                   </label>
                 </>
               ) : (
                 <>
                   <label className="block space-y-1">
-                    <span className="text-[11px] font-medium text-slate-600">Plan Name</span>
+                    <span className="text-[11px] font-medium text-[var(--text-secondary)]">Plan Name</span>
                     <input
                       type="text"
                       value={editValues.planName || ''}
                       onChange={(e) => setEditValues((v) => ({ ...v, planName: e.target.value }))}
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900"
+                      className="w-full px-2.5 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
                     />
                   </label>
                   <label className="block space-y-1">
-                    <span className="text-[11px] font-medium text-slate-600">Joining Date</span>
+                    <span className="text-[11px] font-medium text-[var(--text-secondary)]">Joining Date</span>
                     <input
                       type="date"
                       value={editValues.joiningDate || ''}
                       onChange={(e) => setEditValues((v) => ({ ...v, joiningDate: e.target.value }))}
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-900"
+                      className="w-full px-2.5 py-1.5 text-xs bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
                     />
                   </label>
                 </>
@@ -441,7 +441,7 @@ export default function MigrationFailedRecordsModal({
                 type="button"
                 disabled={busy}
                 onClick={() => handleSaveEdit(false)}
-                className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
               >
                 Save Changes
               </button>
@@ -460,7 +460,7 @@ export default function MigrationFailedRecordsModal({
         {/* Table */}
         <div className="flex-1 overflow-auto">
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0">
+            <thead className="bg-[var(--bg-elevated)] border-b border-[var(--border-primary)] text-[var(--text-secondary)] sticky top-0">
               <tr>
                 <th className="py-2.5 px-3 w-8">
                   <input
@@ -485,19 +485,19 @@ export default function MigrationFailedRecordsModal({
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={11} className="py-8 text-center text-slate-500">
+                  <td colSpan={11} className="py-8 text-center text-[var(--text-muted)]">
                     Loading failed records...
                   </td>
                 </tr>
               ) : records.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-8 text-center text-slate-500">
+                  <td colSpan={11} className="py-8 text-center text-[var(--text-muted)]">
                     No failed records found.
                   </td>
                 </tr>
               ) : (
                 records.map((r) => (
-                  <tr key={r._id} className="hover:bg-slate-50/80 align-top">
+                  <tr key={r._id} className="hover:bg-[var(--bg-elevated)] align-top">
                     <td className="py-2.5 px-3">
                       <input
                         type="checkbox"
@@ -506,19 +506,19 @@ export default function MigrationFailedRecordsModal({
                         onChange={() => toggleRow(r._id)}
                       />
                     </td>
-                    <td className="py-2.5 px-3 font-mono text-slate-600">#{r.rowNumber}</td>
-                    <td className="py-2.5 px-3 font-medium text-slate-900">{r.name}</td>
-                    <td className="py-2.5 px-3 font-mono text-slate-700">{r.originalId || '—'}</td>
-                    <td className="py-2.5 px-3 font-mono text-slate-700">{r.biometricPin || '—'}</td>
+                    <td className="py-2.5 px-3 font-mono text-[var(--text-secondary)]">#{r.rowNumber}</td>
+                    <td className="py-2.5 px-3 font-medium text-[var(--text-primary)]">{r.name}</td>
+                    <td className="py-2.5 px-3 font-mono text-[var(--text-secondary)]">{r.originalId || '—'}</td>
+                    <td className="py-2.5 px-3 font-mono text-[var(--text-secondary)]">{r.biometricPin || '—'}</td>
                     <td className="py-2.5 px-3 text-red-700 max-w-xs">{r.failureReason}</td>
-                    <td className="py-2.5 px-3 text-slate-600">{r.affectedField || 'record'}</td>
-                    <td className="py-2.5 px-3 text-slate-600 max-w-xs">{r.suggestedResolution}</td>
+                    <td className="py-2.5 px-3 text-[var(--text-secondary)]">{r.affectedField || 'record'}</td>
+                    <td className="py-2.5 px-3 text-[var(--text-secondary)] max-w-xs">{r.suggestedResolution}</td>
                     <td className="py-2.5 px-3">
                       <span
                         className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium border ${
                           r.retryEligible
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-slate-100 text-slate-600 border-slate-200'
+                            : 'bg-[var(--bg-muted)] text-[var(--text-secondary)] border-[var(--border-primary)]'
                         }`}
                       >
                         {r.retryEligible ? 'Yes' : 'No'}
@@ -533,7 +533,7 @@ export default function MigrationFailedRecordsModal({
                       <button
                         type="button"
                         onClick={() => openEditor(r)}
-                        className="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 inline-flex items-center gap-1 cursor-pointer"
+                        className="px-2 py-1 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-medium text-[var(--text-secondary)] inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Edit3 className="w-3 h-3" />
                         <span>Edit</span>
@@ -556,7 +556,7 @@ export default function MigrationFailedRecordsModal({
         </div>
 
         {/* Pagination */}
-        <div className="px-5 py-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600 bg-slate-50/70">
+        <div className="px-5 py-3 border-t border-[var(--border-primary)] flex items-center justify-between text-xs text-[var(--text-secondary)] bg-[var(--bg-elevated)]">
           <div>
             Showing page {page} of {totalPages} ({total} failed records)
           </div>
@@ -565,7 +565,7 @@ export default function MigrationFailedRecordsModal({
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-2.5 py-1 rounded border border-slate-300 bg-white disabled:opacity-50 cursor-pointer"
+              className="px-2.5 py-1 rounded border border-[var(--border-primary)] bg-[var(--bg-card)] disabled:opacity-50 cursor-pointer"
             >
               Previous
             </button>
@@ -573,7 +573,7 @@ export default function MigrationFailedRecordsModal({
               type="button"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="px-2.5 py-1 rounded border border-slate-300 bg-white disabled:opacity-50 cursor-pointer"
+              className="px-2.5 py-1 rounded border border-[var(--border-primary)] bg-[var(--bg-card)] disabled:opacity-50 cursor-pointer"
             >
               Next
             </button>

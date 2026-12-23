@@ -682,14 +682,14 @@ export default function StaffMigrationWizard({
 
   if (initialLoading) {
     return (
-      <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-4 animate-pulse">
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-6 space-y-4 animate-pulse">
         <div className="h-5 w-48 bg-slate-200 rounded" />
         <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
           {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="h-9 bg-slate-100 rounded-md" />
+            <div key={n} className="h-9 bg-[var(--bg-muted)] rounded-md" />
           ))}
         </div>
-        <div className="h-44 bg-slate-100 rounded-lg" />
+        <div className="h-44 bg-[var(--bg-muted)] rounded-lg" />
       </div>
     );
   }
@@ -698,10 +698,10 @@ export default function StaffMigrationWizard({
   if (mode === 'landing') {
     return (
       <div className="space-y-5">
-        <div className="bg-white border border-slate-200 rounded-lg p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <h2 className="text-lg font-semibold text-slate-900">Employee Migration</h2>
-            <p className="text-xs text-slate-600 max-w-2xl">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">Employee Migration</h2>
+            <p className="text-xs text-[var(--text-secondary)] max-w-2xl">
               Import your gym staff from spreadsheets, preserve their original biometric machine PINs, and synchronize access across selected biometric devices.
             </p>
           </div>
@@ -710,7 +710,7 @@ export default function StaffMigrationWizard({
               <button
                 type="button"
                 onClick={() => onDownloadTemplate('EMPLOYEES', 'xlsx')}
-                className="px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Download Template</span>
@@ -729,26 +729,26 @@ export default function StaffMigrationWizard({
 
         {/* Compact Summary Metrics from existing API data */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div className="bg-white border border-slate-200 rounded-lg p-4">
-            <div className="text-[11px] font-medium text-slate-500">Historical Imports</div>
-            <div className="text-xl font-semibold text-slate-900 mt-1">{landingStats.totalImported}</div>
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+            <div className="text-[11px] font-medium text-[var(--text-muted)]">Historical Imports</div>
+            <div className="text-xl font-semibold text-[var(--text-primary)] mt-1">{landingStats.totalImported}</div>
             <div className="text-[10px] text-slate-400 mt-0.5">Cumulative (excl. rolled back)</div>
           </div>
-          <div className="bg-white border border-slate-200 rounded-lg p-4">
-            <div className="text-[11px] font-medium text-slate-500">Completed Migrations</div>
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+            <div className="text-[11px] font-medium text-[var(--text-muted)]">Completed Migrations</div>
             <div className="text-xl font-semibold text-emerald-700 mt-1">{landingStats.completed}</div>
           </div>
-          <div className="bg-white border border-slate-200 rounded-lg p-4">
-            <div className="text-[11px] font-medium text-slate-500">Pending Migrations</div>
-            <div className="text-xl font-semibold text-slate-900 mt-1">{landingStats.pending}</div>
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+            <div className="text-[11px] font-medium text-[var(--text-muted)]">Pending Migrations</div>
+            <div className="text-xl font-semibold text-[var(--text-primary)] mt-1">{landingStats.pending}</div>
           </div>
-          <div className="bg-white border border-slate-200 rounded-lg p-4">
-            <div className="text-[11px] font-medium text-slate-500">Pending Biometric Sync</div>
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+            <div className="text-[11px] font-medium text-[var(--text-muted)]">Pending Biometric Sync</div>
             <div className="text-xl font-semibold text-blue-700 mt-1">{landingStats.pendingSync}</div>
           </div>
-          <div className="bg-white border border-slate-200 rounded-lg p-4 col-span-2 sm:col-span-1">
-            <div className="text-[11px] font-medium text-slate-500">Failed Synchronization</div>
-            <div className={`text-xl font-semibold mt-1 ${landingStats.failedSync > 0 ? 'text-red-700' : 'text-slate-900'}`}>
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 col-span-2 sm:col-span-1">
+            <div className="text-[11px] font-medium text-[var(--text-muted)]">Failed Synchronization</div>
+            <div className={`text-xl font-semibold mt-1 ${landingStats.failedSync > 0 ? 'text-red-700' : 'text-[var(--text-primary)]'}`}>
               {landingStats.failedSync}
             </div>
           </div>
@@ -757,12 +757,12 @@ export default function StaffMigrationWizard({
         {/* Employee Migration History */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-900">Employee Migration History</h3>
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">Employee Migration History</h3>
             {onBackToEntry && (
               <button
                 type="button"
                 onClick={onBackToEntry}
-                className="text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1 cursor-pointer"
+                className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>All Migration Options</span>
@@ -770,10 +770,10 @@ export default function StaffMigrationWizard({
             )}
           </div>
           {staffSessions.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-lg p-8 text-center space-y-2">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-8 text-center space-y-2">
               <Users className="w-7 h-7 text-slate-400 mx-auto" />
-              <div className="text-sm font-medium text-slate-800">No employee migrations yet</div>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
+              <div className="text-sm font-medium text-[var(--text-primary)]">No employee migrations yet</div>
+              <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
                 Click &ldquo;Import Employees&rdquo; above to upload a CSV or Excel roster and map your employee records.
               </p>
             </div>
@@ -820,7 +820,7 @@ export default function StaffMigrationWizard({
   return (
     <div className="space-y-4">
       {/* Compact Wizard Header */}
-      <div className="bg-white border border-slate-200 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -831,20 +831,20 @@ export default function StaffMigrationWizard({
                 onBackToEntry();
               }
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back</span>
           </button>
           <span className="text-slate-300">|</span>
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-slate-900 truncate">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)] truncate">
               {session ? session.name : 'New Employee Migration'}
             </h2>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs text-slate-500">
-          <span className="font-medium text-slate-700">
+        <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+          <span className="font-medium text-[var(--text-secondary)]">
             Step {step} of {STAFF_STEPS.length}:
           </span>
           <span>{STAFF_STEPS[step - 1]?.title}</span>
@@ -852,7 +852,7 @@ export default function StaffMigrationWizard({
       </div>
 
       {/* Horizontal Stepper (Desktop) & Compact Indicator (Mobile) */}
-      <div className="bg-white border border-slate-200 rounded-lg p-3">
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
         <div className="hidden md:grid grid-cols-6 gap-2">
           {STAFF_STEPS.map((st) => {
             const isCurrent = step === st.id;
@@ -866,10 +866,10 @@ export default function StaffMigrationWizard({
                 onClick={() => clickable && setStep(st.id)}
                 className={`px-3 py-2 rounded-md border text-left transition-colors flex items-center gap-2 ${
                   isCurrent
-                    ? 'border-[var(--accent-solid)] bg-slate-50 text-slate-900'
+                    ? 'border-[var(--accent-solid)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                     : isCompleted
                       ? 'border-emerald-200 bg-emerald-50/50 text-emerald-800 cursor-pointer hover:bg-emerald-50'
-                      : 'border-slate-200 bg-white text-slate-400 disabled:cursor-not-allowed'
+                      : 'border-[var(--border-primary)] bg-[var(--bg-card)] text-slate-400 disabled:cursor-not-allowed'
                 }`}
               >
                 <span
@@ -878,7 +878,7 @@ export default function StaffMigrationWizard({
                       ? 'bg-[var(--accent-solid)] text-[var(--accent-foreground)]'
                       : isCompleted
                         ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-100 text-slate-500'
+                        : 'bg-[var(--bg-muted)] text-[var(--text-muted)]'
                   }`}
                 >
                   {isCompleted && !isCurrent ? <Check className="w-3 h-3" /> : st.id}
@@ -892,10 +892,10 @@ export default function StaffMigrationWizard({
         {/* Mobile Compact Stepper */}
         <div className="md:hidden space-y-2">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold text-slate-900">
+            <span className="font-semibold text-[var(--text-primary)]">
               {step}. {STAFF_STEPS[step - 1]?.title}
             </span>
-            <span className="text-slate-500">
+            <span className="text-[var(--text-muted)]">
               {step} / {STAFF_STEPS.length}
             </span>
           </div>
@@ -942,11 +942,11 @@ export default function StaffMigrationWizard({
 
       {/* STEP 1: UPLOAD FILE */}
       {step === 1 && (
-        <form onSubmit={handleUpload} className="bg-white border border-slate-200 rounded-lg p-5 sm:p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        <form onSubmit={handleUpload} className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border-secondary)]">
             <div>
-              <h3 className="text-base font-semibold text-slate-900">Upload employee roster</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">Upload employee roster</h3>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
                 Upload a CSV or Excel export from your previous system. Original biometric PINs (including leading zeros like 00101) are preserved.
               </p>
             </div>
@@ -955,7 +955,7 @@ export default function StaffMigrationWizard({
                 <button
                   type="button"
                   onClick={() => onDownloadTemplate('EMPLOYEES', 'xlsx')}
-                  className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>XLSX Template</span>
@@ -963,7 +963,7 @@ export default function StaffMigrationWizard({
                 <button
                   type="button"
                   onClick={() => onDownloadTemplate('EMPLOYEES', 'csv')}
-                  className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>CSV Template</span>
@@ -974,21 +974,21 @@ export default function StaffMigrationWizard({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">Migration name</label>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Migration name</label>
               <input
                 type="text"
                 value={sessionName}
                 onChange={(e) => setSessionName(e.target.value)}
                 placeholder="e.g. Main Branch Staff Import"
-                className="w-full h-9 px-3 rounded-md bg-white border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-[var(--accent-primary)]"
+                className="w-full h-9 px-3 rounded-md bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">Default branch</label>
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">Default branch</label>
               <select
                 value={destinationBranchId}
                 onChange={(e) => setDestinationBranchId(e.target.value)}
-                className="w-full h-9 px-3 rounded-md bg-white border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-[var(--accent-primary)]"
+                className="w-full h-9 px-3 rounded-md bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
               >
                 <option value="">Select default branch</option>
                 {branches.map((b) => (
@@ -1015,8 +1015,8 @@ export default function StaffMigrationWizard({
             }}
             className={`rounded-lg border-2 border-dashed p-8 text-center transition-colors ${
               dragActive
-                ? 'border-[var(--accent-solid)] bg-slate-50'
-                : 'border-slate-300 bg-slate-50/50 hover:border-slate-400'
+                ? 'border-[var(--accent-solid)] bg-[var(--bg-elevated)]'
+                : 'border-[var(--border-primary)] bg-[var(--bg-elevated)]/50 hover:border-slate-400'
             }`}
           >
             <input
@@ -1030,13 +1030,13 @@ export default function StaffMigrationWizard({
 
             {file ? (
               <div className="space-y-2">
-                <div className="text-sm font-medium text-slate-900">{file.name}</div>
-                <div className="text-xs text-slate-500">{formatFileSize(file.size)}</div>
+                <div className="text-sm font-medium text-[var(--text-primary)]">{file.name}</div>
+                <div className="text-xs text-[var(--text-muted)]">{formatFileSize(file.size)}</div>
                 <div className="flex items-center justify-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                    className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
                   >
                     Replace File
                   </button>
@@ -1047,7 +1047,7 @@ export default function StaffMigrationWizard({
                       setUploadProgress(0);
                       if (fileInputRef.current) fileInputRef.current.value = '';
                     }}
-                    className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-red-50 text-xs font-medium text-red-600 cursor-pointer"
+                    className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-red-50 text-xs font-medium text-red-600 cursor-pointer"
                   >
                     Remove
                   </button>
@@ -1055,17 +1055,17 @@ export default function StaffMigrationWizard({
               </div>
             ) : (
               <div className="space-y-2">
-                <div className="text-sm font-medium text-slate-800">
+                <div className="text-sm font-medium text-[var(--text-primary)]">
                   Drag and drop your employee file here
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[var(--text-muted)]">
                   Supports CSV, XLSX, and XLS files up to 10 MB.
                 </p>
                 <div className="pt-1">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-4 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                    className="px-4 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
                   >
                     Browse Files
                   </button>
@@ -1076,20 +1076,20 @@ export default function StaffMigrationWizard({
 
           {busy && uploadProgress > 0 && (
             <div className="space-y-1">
-              <div className="flex justify-between text-xs text-slate-600">
+              <div className="flex justify-between text-xs text-[var(--text-secondary)]">
                 <span>Uploading and detecting employee columns...</span>
                 <span className="font-mono">{uploadProgress}%</span>
               </div>
-              <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              <div className="w-full h-1.5 bg-[var(--bg-muted)] rounded-full overflow-hidden">
                 <div className="h-full bg-[var(--accent-solid)] transition-all duration-300" style={{ width: `${uploadProgress}%` }} />
               </div>
             </div>
           )}
 
           {empSource && !file && (
-            <div className="px-3.5 py-2.5 rounded-md bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-slate-700">
-                Currently loaded: <strong className="text-slate-900">{empSource.fileName}</strong> ({empSource.rowCount || 0} employee records)
+            <div className="px-3.5 py-2.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-[var(--text-secondary)]">
+                Currently loaded: <strong className="text-[var(--text-primary)]">{empSource.fileName}</strong> ({empSource.rowCount || 0} employee records)
               </span>
               <button
                 type="button"
@@ -1101,18 +1101,18 @@ export default function StaffMigrationWizard({
             </div>
           )}
 
-          <div className="px-3.5 py-2.5 rounded-md bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-2">
+          <div className="px-3.5 py-2.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs text-[var(--text-secondary)] flex items-start gap-2">
             <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
             <span>
               Include at least an employee name column. Including biometric machine PINs, phone numbers, and department/role columns helps GymOS detect duplicates and preserve device identities.
             </span>
           </div>
 
-          <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+          <div className="flex items-center justify-between pt-3 border-t border-[var(--border-secondary)]">
             <button
               type="button"
               onClick={() => setMode('landing')}
-              className="px-4 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+              className="px-4 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
             >
               Back
             </button>
@@ -1130,11 +1130,11 @@ export default function StaffMigrationWizard({
 
       {/* STEP 2: MAP FIELDS */}
       {step === 2 && empSource && (
-        <div className="bg-white border border-slate-200 rounded-lg p-5 sm:p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border-secondary)]">
             <div>
-              <h3 className="text-base font-semibold text-slate-900">Map employee fields</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">Map employee fields</h3>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
                 {empSource.fileName} • {empSource.rowCount || 0} rows • {empSource.headers?.length || 0} columns detected
               </p>
             </div>
@@ -1142,7 +1142,7 @@ export default function StaffMigrationWizard({
               <button
                 type="button"
                 onClick={() => setColumnMapping(autoDetectedMapping)}
-                className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Auto-map</span>
@@ -1154,7 +1154,7 @@ export default function StaffMigrationWizard({
                   for (const h of empSource.headers || []) cleared[h] = '__IGNORE__';
                   setColumnMapping(cleared);
                 }}
-                className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset</span>
@@ -1164,23 +1164,23 @@ export default function StaffMigrationWizard({
 
           {/* Mapping Summary Counters */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-slate-500 block">Required Remaining</span>
+            <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
+              <span className="text-[var(--text-muted)] block">Required Remaining</span>
               <span className={`text-base font-semibold mt-0.5 block ${mappingStats.missingRequired.length > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
                 {mappingStats.missingRequired.length === 0 ? '0 (Ready)' : `${mappingStats.missingRequired.length} (Full Name)`}
               </span>
             </div>
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-slate-500 block">Mapped Fields</span>
-              <span className="text-base font-semibold text-slate-900 mt-0.5 block">{mappingStats.mappedCount}</span>
+            <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
+              <span className="text-[var(--text-muted)] block">Mapped Fields</span>
+              <span className="text-base font-semibold text-[var(--text-primary)] mt-0.5 block">{mappingStats.mappedCount}</span>
             </div>
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-slate-500 block">Ignored / Unmapped</span>
-              <span className="text-base font-semibold text-slate-900 mt-0.5 block">{mappingStats.unmappedCount}</span>
+            <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
+              <span className="text-[var(--text-muted)] block">Ignored / Unmapped</span>
+              <span className="text-base font-semibold text-[var(--text-primary)] mt-0.5 block">{mappingStats.unmappedCount}</span>
             </div>
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-slate-500 block">Biometric PIN Mapped</span>
-              <span className="text-base font-semibold text-slate-900 mt-0.5 block">
+            <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
+              <span className="text-[var(--text-muted)] block">Biometric PIN Mapped</span>
+              <span className="text-base font-semibold text-[var(--text-primary)] mt-0.5 block">
                 {mappingStats.mappedSet.has('biometricPin') ? 'Yes' : 'No'}
               </span>
             </div>
@@ -1200,14 +1200,14 @@ export default function StaffMigrationWizard({
               value={mappingSearch}
               onChange={(e) => setMappingSearch(e.target.value)}
               placeholder="Filter source columns..."
-              className="w-full h-8 pl-8 pr-3 rounded-md bg-white border border-slate-300 text-xs text-slate-800 focus:outline-none focus:border-[var(--accent-primary)]"
+              className="w-full h-8 pl-8 pr-3 rounded-md bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
             />
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 rounded-md">
+          <div className="overflow-x-auto border border-[var(--border-primary)] rounded-md">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-primary)] text-[var(--text-secondary)]">
                   <th className="py-2.5 px-3 font-medium">Source Column</th>
                   <th className="py-2.5 px-3 font-medium">Sample Source Value</th>
                   <th className="py-2.5 px-3 font-medium">GymOS Destination Field</th>
@@ -1222,16 +1222,16 @@ export default function StaffMigrationWizard({
                   const isMapped = mappedKey !== '__IGNORE__';
                   const isReq = Boolean(targetMeta?.required);
                   return (
-                    <tr key={header} className="hover:bg-slate-50/70">
-                      <td className="py-2.5 px-3 font-medium text-slate-900">{header}</td>
-                      <td className="py-2.5 px-3 text-slate-500 truncate max-w-[220px] font-mono">
+                    <tr key={header} className="hover:bg-[var(--bg-elevated)]">
+                      <td className="py-2.5 px-3 font-medium text-[var(--text-primary)]">{header}</td>
+                      <td className="py-2.5 px-3 text-[var(--text-muted)] truncate max-w-[220px] font-mono">
                         {String(sampleVal || '—')}
                       </td>
                       <td className="py-2.5 px-3">
                         <select
                           value={mappedKey}
                           onChange={(e) => setColumnMapping((prev) => ({ ...prev, [header]: e.target.value }))}
-                          className="w-full max-w-xs h-8 px-2.5 rounded-md bg-white border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-[var(--accent-primary)]"
+                          className="w-full max-w-xs h-8 px-2.5 rounded-md bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
                         >
                           {STAFF_TARGET_FIELDS.map((f) => (
                             <option key={f.key} value={f.key}>
@@ -1247,7 +1247,7 @@ export default function StaffMigrationWizard({
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                               : isMapped
                                 ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                                : 'bg-[var(--bg-muted)] text-[var(--text-secondary)] border-[var(--border-primary)]'
                           }`}
                         >
                           {isReq ? 'Required mapped' : isMapped ? 'Mapped' : 'Ignored'}
@@ -1260,11 +1260,11 @@ export default function StaffMigrationWizard({
             </table>
           </div>
 
-          <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+          <div className="flex items-center justify-between pt-3 border-t border-[var(--border-secondary)]">
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="px-4 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+              className="px-4 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
             >
               Back
             </button>
@@ -1283,11 +1283,11 @@ export default function StaffMigrationWizard({
 
       {/* STEP 4: REVIEW EMPLOYEES */}
       {step === 4 && (
-        <div className="bg-white border border-slate-200 rounded-lg p-5 sm:p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border-secondary)]">
             <div>
-              <h3 className="text-base font-semibold text-slate-900">Review employees</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">Review employees</h3>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
                 Verify employee details, resolve conflicts, and choose which records to import.
               </p>
             </div>
@@ -1296,7 +1296,7 @@ export default function StaffMigrationWizard({
                 type="button"
                 disabled={busy}
                 onClick={handleRevalidateEmployees}
-                className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] disabled:opacity-50 text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
                 <span>Revalidate</span>
@@ -1304,7 +1304,7 @@ export default function StaffMigrationWizard({
               <button
                 type="button"
                 onClick={() => setShowOrgMappings((v) => !v)}
-                className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Building2 className="w-3.5 h-3.5" />
                 <span>Branch &amp; Department Mapping</span>
@@ -1313,7 +1313,7 @@ export default function StaffMigrationWizard({
               <button
                 type="button"
                 onClick={handleDownloadErrors}
-                className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Error Report</span>
@@ -1323,14 +1323,14 @@ export default function StaffMigrationWizard({
 
           {/* Optional Branch/Department/Designation Mapping Drawer */}
           {showOrgMappings && (
-            <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-4">
+            <div className="p-4 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)] space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Default Branch</label>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Default Branch</label>
                   <select
                     value={destinationBranchId}
                     onChange={(e) => setDestinationBranchId(e.target.value)}
-                    className="w-full h-9 px-3 rounded-md bg-white border border-slate-300 text-xs text-slate-900"
+                    className="w-full h-9 px-3 rounded-md bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
                   >
                     {branches.map((b) => (
                       <option key={b._id} value={b._id}>
@@ -1343,20 +1343,20 @@ export default function StaffMigrationWizard({
 
               {staffOptions.extractedDepartments.length > 0 && (
                 <div className="space-y-2">
-                  <span className="text-xs font-medium text-slate-700 block">
+                  <span className="text-xs font-medium text-[var(--text-secondary)] block">
                     Departments ({staffOptions.extractedDepartments.length})
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {staffOptions.extractedDepartments.map((srcDept) => (
-                      <div key={srcDept} className="flex items-center gap-2 p-2 rounded-md bg-white border border-slate-200 text-xs">
-                        <span className="font-medium text-slate-700 truncate flex-1">{srcDept}</span>
+                      <div key={srcDept} className="flex items-center gap-2 p-2 rounded-md bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs">
+                        <span className="font-medium text-[var(--text-secondary)] truncate flex-1">{srcDept}</span>
                         <span className="text-slate-400">→</span>
                         <input
                           type="text"
                           list="gymos-existing-depts"
                           value={departmentMappings[srcDept] ?? srcDept}
                           onChange={(e) => setDepartmentMappings((prev) => ({ ...prev, [srcDept]: e.target.value }))}
-                          className="w-40 h-7 px-2 rounded border border-slate-300 text-xs text-slate-900"
+                          className="w-40 h-7 px-2 rounded border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
                         />
                       </div>
                     ))}
@@ -1369,20 +1369,20 @@ export default function StaffMigrationWizard({
 
               {staffOptions.extractedDesignations.length > 0 && (
                 <div className="space-y-2">
-                  <span className="text-xs font-medium text-slate-700 block">
+                  <span className="text-xs font-medium text-[var(--text-secondary)] block">
                     Designations ({staffOptions.extractedDesignations.length})
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {staffOptions.extractedDesignations.map((srcDesig) => (
-                      <div key={srcDesig} className="flex items-center gap-2 p-2 rounded-md bg-white border border-slate-200 text-xs">
-                        <span className="font-medium text-slate-700 truncate flex-1">{srcDesig}</span>
+                      <div key={srcDesig} className="flex items-center gap-2 p-2 rounded-md bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs">
+                        <span className="font-medium text-[var(--text-secondary)] truncate flex-1">{srcDesig}</span>
                         <span className="text-slate-400">→</span>
                         <input
                           type="text"
                           list="gymos-existing-desigs"
                           value={designationMappings[srcDesig] ?? srcDesig}
                           onChange={(e) => setDesignationMappings((prev) => ({ ...prev, [srcDesig]: e.target.value }))}
-                          className="w-40 h-7 px-2 rounded border border-slate-300 text-xs text-slate-900"
+                          className="w-40 h-7 px-2 rounded border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
                         />
                       </div>
                     ))}
@@ -1397,9 +1397,9 @@ export default function StaffMigrationWizard({
 
           {/* Compact Summary Counts */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-              <span className="text-slate-500 block">Total Employees</span>
-              <span className="text-lg font-semibold text-slate-900">{preview.totalRecords ?? stagingStats?.total ?? 0}</span>
+            <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
+              <span className="text-[var(--text-muted)] block">Total Employees</span>
+              <span className="text-lg font-semibold text-[var(--text-primary)]">{preview.totalRecords ?? stagingStats?.total ?? 0}</span>
             </div>
             <div className="p-3 rounded-md bg-emerald-50/60 border border-emerald-200">
               <span className="text-emerald-700 block">Ready to Import</span>
@@ -1436,7 +1436,7 @@ export default function StaffMigrationWizard({
                     setStagingPage(1);
                   }}
                   placeholder="Search name, phone, email, or PIN..."
-                  className="w-full h-8 pl-8 pr-2.5 rounded-md bg-white border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-[var(--accent-primary)]"
+                  className="w-full h-8 pl-8 pr-2.5 rounded-md bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
                 />
               </div>
               {[
@@ -1457,7 +1457,7 @@ export default function StaffMigrationWizard({
                   className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer border ${
                     stagingFilter === flt.key
                       ? 'bg-[var(--accent-solid)] text-[var(--accent-foreground)] border-[var(--accent-solid)]'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-primary)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
                   {flt.label}
@@ -1469,7 +1469,7 @@ export default function StaffMigrationWizard({
                 type="button"
                 disabled={busy}
                 onClick={() => handleToggleSelectAllEligible(true)}
-                className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] font-medium cursor-pointer disabled:opacity-50"
               >
                 Select All Eligible
               </button>
@@ -1477,7 +1477,7 @@ export default function StaffMigrationWizard({
                 type="button"
                 disabled={busy}
                 onClick={() => handleToggleSelectAllEligible(false)}
-                className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] cursor-pointer disabled:opacity-50"
               >
                 Skip Page
               </button>
@@ -1485,10 +1485,10 @@ export default function StaffMigrationWizard({
           </div>
 
           {/* Employee Review Table */}
-          <div className="overflow-x-auto border border-slate-200 rounded-md">
+          <div className="overflow-x-auto border border-[var(--border-primary)] rounded-md">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-primary)] text-[var(--text-secondary)]">
                   <th className="py-2.5 px-3 w-8">Include</th>
                   <th className="py-2.5 px-3 font-medium">Employee</th>
                   <th className="py-2.5 px-3 font-medium">Original PIN</th>
@@ -1501,7 +1501,7 @@ export default function StaffMigrationWizard({
               <tbody className="divide-y divide-slate-100">
                 {stagingRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-slate-500">
+                    <td colSpan={7} className="py-8 text-center text-[var(--text-muted)]">
                       No employee records match this filter.
                     </td>
                   </tr>
@@ -1513,7 +1513,7 @@ export default function StaffMigrationWizard({
                     const isExpanded = expandedRowId === r._id;
                     return (
                       <React.Fragment key={r._id}>
-                        <tr className="hover:bg-slate-50/70">
+                        <tr className="hover:bg-[var(--bg-elevated)]">
                           <td className="py-2.5 px-3">
                             <button
                               type="button"
@@ -1524,7 +1524,7 @@ export default function StaffMigrationWizard({
                                   isIncluded ? 'SKIP' : (r.matchedEmployeeId ? 'LINK_EXISTING' : 'CREATE_NEW')
                                 )
                               }
-                              className="text-slate-600 hover:text-slate-900 disabled:opacity-30 cursor-pointer"
+                              className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-30 cursor-pointer"
                               title={isIncluded ? 'Included in import' : 'Skipped'}
                             >
                               {isIncluded ? (
@@ -1535,15 +1535,15 @@ export default function StaffMigrationWizard({
                             </button>
                           </td>
                           <td className="py-2.5 px-3">
-                            <div className="font-medium text-slate-900">{d.fullName || '—'}</div>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="font-medium text-[var(--text-primary)]">{d.fullName || '—'}</div>
+                            <div className="text-[11px] text-[var(--text-muted)]">
                               {d.phone || d.email || 'No contact info'}
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-slate-800">{d.biometricPin || '—'}</td>
-                          <td className="py-2.5 px-3 text-slate-700">
+                          <td className="py-2.5 px-3 font-mono text-[var(--text-primary)]">{d.biometricPin || '—'}</td>
+                          <td className="py-2.5 px-3 text-[var(--text-secondary)]">
                             <div>{d.designation || d.employeeRole || 'Staff'}</div>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-[11px] text-[var(--text-muted)]">
                               {d.department || 'General'} {d.branchName ? `• ${d.branchName}` : ''}
                             </div>
                           </td>
@@ -1576,7 +1576,7 @@ export default function StaffMigrationWizard({
                                           'ARCHIVED_MATCH',
                                         ].includes(r.matchStatus)
                                       ? 'text-amber-700'
-                                      : 'text-slate-600'
+                                      : 'text-[var(--text-secondary)]'
                                 }`}
                               >
                                 {r.validationStatus === 'INVALID'
@@ -1608,7 +1608,7 @@ export default function StaffMigrationWizard({
                               <select
                                 value={r.resolutionAction || 'PENDING'}
                                 onChange={(e) => handleResolveRecord(r._id, e.target.value)}
-                                className="h-8 px-2 rounded-md bg-white border border-slate-300 text-xs text-slate-800"
+                                className="h-8 px-2 rounded-md bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
                               >
                                 <option value="CREATE_NEW">{RESOLUTION_LABELS.CREATE_NEW}</option>
                                 <option value="LINK_EXISTING">{RESOLUTION_LABELS.LINK_EXISTING}</option>
@@ -1619,7 +1619,7 @@ export default function StaffMigrationWizard({
                           </td>
                         </tr>
                         {isExpanded && hasDetails && (
-                          <tr className="bg-slate-50/90">
+                          <tr className="bg-[var(--bg-elevated)]/90">
                             <td colSpan={7} className="px-4 py-2.5 text-xs space-y-1">
                               {r.validationErrors?.length > 0 && (
                                 <div className="text-red-700">
@@ -1643,14 +1643,14 @@ export default function StaffMigrationWizard({
           </div>
 
           {stagingTotalPages > 1 && (
-            <div className="flex items-center justify-between text-xs text-slate-600">
+            <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
               <span>Page {stagingPage} of {stagingTotalPages}</span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   disabled={stagingPage <= 1}
                   onClick={() => setStagingPage((p) => Math.max(1, p - 1))}
-                  className="px-2.5 py-1 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer"
+                  className="px-2.5 py-1 rounded border border-[var(--border-primary)] bg-[var(--bg-card)] disabled:opacity-40 cursor-pointer"
                 >
                   Previous
                 </button>
@@ -1658,7 +1658,7 @@ export default function StaffMigrationWizard({
                   type="button"
                   disabled={stagingPage >= stagingTotalPages}
                   onClick={() => setStagingPage((p) => Math.min(stagingTotalPages, p + 1))}
-                  className="px-2.5 py-1 rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer"
+                  className="px-2.5 py-1 rounded border border-[var(--border-primary)] bg-[var(--bg-card)] disabled:opacity-40 cursor-pointer"
                 >
                   Next
                 </button>
@@ -1666,11 +1666,11 @@ export default function StaffMigrationWizard({
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+          <div className="flex items-center justify-between pt-3 border-t border-[var(--border-secondary)]">
             <button
               type="button"
               onClick={() => setStep(3)}
-              className="px-4 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+              className="px-4 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
             >
               Back
             </button>
@@ -1689,10 +1689,10 @@ export default function StaffMigrationWizard({
 
       {/* STEP 3: SELECT BIOMETRIC DEVICES */}
       {step === 3 && (
-        <div className="bg-white border border-slate-200 rounded-lg p-5 sm:p-6 space-y-5">
-          <div className="pb-4 border-b border-slate-100">
-            <h3 className="text-base font-semibold text-slate-900">Select biometric devices</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 sm:p-6 space-y-5">
+          <div className="pb-4 border-b border-[var(--border-secondary)]">
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">Select biometric devices</h3>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               Choose how migrated employees should be synchronized with your biometric machines. Original biometric PINs are preserved.
             </p>
           </div>
@@ -1707,12 +1707,12 @@ export default function StaffMigrationWizard({
                   onClick={() => setStaffBiometricMode(m.value)}
                   className={`p-4 rounded-md border text-left transition-colors cursor-pointer ${
                     active
-                      ? 'border-[var(--accent-solid)] bg-slate-50 ring-1 ring-[var(--accent-solid)]'
-                      : 'border-slate-200 bg-white hover:border-slate-300'
+                      ? 'border-[var(--accent-solid)] bg-[var(--bg-elevated)] ring-1 ring-[var(--accent-solid)]'
+                      : 'border-[var(--border-primary)] bg-[var(--bg-card)] hover:border-[var(--border-primary)]'
                   }`}
                 >
-                  <div className="text-xs font-semibold text-slate-900">{m.title}</div>
-                  <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{m.desc}</p>
+                  <div className="text-xs font-semibold text-[var(--text-primary)]">{m.title}</div>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1 leading-relaxed">{m.desc}</p>
                 </button>
               );
             })}
@@ -1721,7 +1721,7 @@ export default function StaffMigrationWizard({
           {staffBiometricMode !== 'IMPORT_ONLY' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-medium text-slate-700">
+                <div className="text-xs font-medium text-[var(--text-secondary)]">
                   {selectedDeviceIds.length} device{selectedDeviceIds.length === 1 ? '' : 's'} selected
                 </div>
                 {branchDevicesFlat.length > 0 && (
@@ -1729,14 +1729,14 @@ export default function StaffMigrationWizard({
                     <button
                       type="button"
                       onClick={() => setSelectedDeviceIds(branchDevicesFlat.map((d) => String(d._id)))}
-                      className="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                      className="px-2.5 py-1 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
                     >
                       Select All
                     </button>
                     <button
                       type="button"
                       onClick={() => setSelectedDeviceIds([])}
-                      className="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 cursor-pointer"
+                      className="px-2.5 py-1 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
                     >
                       Clear Selection
                     </button>
@@ -1745,14 +1745,14 @@ export default function StaffMigrationWizard({
               </div>
 
               {devicesByBranch.length === 0 ? (
-                <div className="p-6 rounded-md bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
+                <div className="p-6 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-center text-xs text-[var(--text-muted)]">
                   No active biometric devices found for the selected branch. You can still choose &ldquo;Import employees only&rdquo; and configure devices later.
                 </div>
               ) : (
                 <div className="space-y-4">
                   {devicesByBranch.map((grp) => (
                     <div key={grp.branchId} className="space-y-2">
-                      <div className="text-xs font-semibold text-slate-700">{grp.branchName}</div>
+                      <div className="text-xs font-semibold text-[var(--text-secondary)]">{grp.branchName}</div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {grp.items.map((d) => {
                           const idStr = String(d._id);
@@ -1768,8 +1768,8 @@ export default function StaffMigrationWizard({
                               }
                               className={`p-3.5 rounded-md border cursor-pointer transition-colors ${
                                 checked
-                                  ? 'border-[var(--accent-solid)] bg-slate-50'
-                                  : 'border-slate-200 bg-white hover:border-slate-300'
+                                  ? 'border-[var(--accent-solid)] bg-[var(--bg-elevated)]'
+                                  : 'border-[var(--border-primary)] bg-[var(--bg-card)] hover:border-[var(--border-primary)]'
                               }`}
                             >
                               <div className="flex items-start justify-between gap-2">
@@ -1778,14 +1778,14 @@ export default function StaffMigrationWizard({
                                     type="checkbox"
                                     checked={checked}
                                     onChange={() => {}}
-                                    className="mt-0.5 h-4 w-4 rounded border-slate-300"
+                                    className="mt-0.5 h-4 w-4 rounded border-[var(--border-primary)]"
                                   />
                                   <div className="min-w-0">
-                                    <div className="text-xs font-semibold text-slate-900 truncate">{d.deviceName}</div>
-                                    <div className="text-[11px] text-slate-500 mt-0.5">
+                                    <div className="text-xs font-semibold text-[var(--text-primary)] truncate">{d.deviceName}</div>
+                                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
                                       {d.manufacturer ? `${d.manufacturer} ` : ''}{d.model || 'Biometric Terminal'} • SN: <span className="font-mono">{d.serialNumber || '—'}</span>
                                     </div>
-                                    <div className="text-[11px] text-slate-500 mt-0.5">
+                                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
                                       GymOS Connect: {bridgeOnline ? 'Connected' : 'Not detected'}
                                     </div>
                                   </div>
@@ -1823,14 +1823,14 @@ export default function StaffMigrationWizard({
               )}
 
               {discoveredUsers.length > 0 && (
-                <div className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-                  <span className="font-medium text-slate-800 block">
+                <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs space-y-1.5">
+                  <span className="font-medium text-[var(--text-primary)] block">
                     Discovered {discoveredUsers.length} existing user(s) on device
                   </span>
-                  <div className="max-h-28 overflow-y-auto text-[11px] text-slate-600 space-y-1">
+                  <div className="max-h-28 overflow-y-auto text-[11px] text-[var(--text-secondary)] space-y-1">
                     {discoveredUsers.slice(0, 15).map((u, idx) => (
                       <div key={idx} className="flex items-center justify-between">
-                        <span className="font-mono text-slate-800">PIN {u.biometricUserId}</span>
+                        <span className="font-mono text-[var(--text-primary)]">PIN {u.biometricUserId}</span>
                         <span>{u.name || 'Unnamed'}</span>
                       </div>
                     ))}
@@ -1838,19 +1838,19 @@ export default function StaffMigrationWizard({
                 </div>
               )}
 
-              <label className="flex items-start gap-2.5 p-3.5 rounded-md bg-slate-50 border border-slate-200 cursor-pointer">
+              <label className="flex items-start gap-2.5 p-3.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={consentConfirmed}
                   onChange={(e) => setConsentConfirmed(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300"
+                  className="mt-0.5 h-4 w-4 rounded border-[var(--border-primary)]"
                 />
                 <div className="text-xs">
-                  <span className="font-medium text-slate-900 inline-flex items-center gap-1.5">
+                  <span className="font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                     Confirm employee biometric authorization &amp; consent
                   </span>
-                  <span className="text-[11px] text-slate-500 block mt-0.5">
+                  <span className="text-[11px] text-[var(--text-muted)] block mt-0.5">
                     Required before enabling biometric access for active migrated employees. Resigned or inactive employees will not receive device access.
                   </span>
                 </div>
@@ -1858,11 +1858,11 @@ export default function StaffMigrationWizard({
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+          <div className="flex items-center justify-between pt-3 border-t border-[var(--border-secondary)]">
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="px-4 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+              className="px-4 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
             >
               Back
             </button>
@@ -1881,10 +1881,10 @@ export default function StaffMigrationWizard({
 
       {/* STEP 5: CONFIRM & IMPORT */}
       {step === 5 && (
-        <div className="bg-white border border-slate-200 rounded-lg p-5 sm:p-6 space-y-5">
-          <div className="pb-4 border-b border-slate-100">
-            <h3 className="text-base font-semibold text-slate-900">Confirm &amp; import employees</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 sm:p-6 space-y-5">
+          <div className="pb-4 border-b border-[var(--border-secondary)]">
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">Confirm &amp; import employees</h3>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               Review the final summary below before starting the migration.
             </p>
           </div>
@@ -1900,7 +1900,7 @@ export default function StaffMigrationWizard({
               <button
                 type="button"
                 onClick={() => setStep(4)}
-                className="px-2.5 py-1 rounded bg-white border border-amber-300 text-amber-900 font-medium cursor-pointer shrink-0"
+                className="px-2.5 py-1 rounded bg-[var(--bg-card)] border border-amber-300 text-amber-900 font-medium cursor-pointer shrink-0"
               >
                 Resolve in Step 4
               </button>
@@ -1908,35 +1908,35 @@ export default function StaffMigrationWizard({
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-            <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2.5">
+            <div className="p-4 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)] space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-900">Employee Records Summary</span>
+                <span className="font-semibold text-[var(--text-primary)]">Employee Records Summary</span>
                 <button type="button" onClick={() => setStep(4)} className="text-[var(--accent-primary)] hover:underline cursor-pointer">
                   Edit
                 </button>
               </div>
-              <div className="space-y-1.5 text-slate-600">
-                <div className="flex justify-between"><span>Source file</span><span className="font-medium text-slate-900">{empSource?.fileName || '—'}</span></div>
-                <div className="flex justify-between"><span>Total records</span><span className="font-medium text-slate-900">{preview.totalRecords ?? 0}</span></div>
+              <div className="space-y-1.5 text-[var(--text-secondary)]">
+                <div className="flex justify-between"><span>Source file</span><span className="font-medium text-[var(--text-primary)]">{empSource?.fileName || '—'}</span></div>
+                <div className="flex justify-between"><span>Total records</span><span className="font-medium text-[var(--text-primary)]">{preview.totalRecords ?? 0}</span></div>
                 <div className="flex justify-between"><span>Selected for import</span><span className="font-medium text-emerald-700">{Math.max(0, (preview.validRecords ?? 0) - (preview.recordsToSkip ?? 0))}</span></div>
-                <div className="flex justify-between"><span>New employees created</span><span className="font-medium text-slate-900">{preview.newMembers ?? 0}</span></div>
-                <div className="flex justify-between"><span>Existing employees linked/updated</span><span className="font-medium text-slate-900">{preview.existingMembers ?? 0}</span></div>
-                <div className="flex justify-between"><span>Skipped records</span><span className="font-medium text-slate-900">{preview.recordsToSkip ?? 0}</span></div>
-                <div className="flex justify-between"><span>Unresolved conflicts</span><span className={`font-medium ${(preview.recordsRequiringReview || 0) > 0 ? 'text-amber-700' : 'text-slate-900'}`}>{preview.recordsRequiringReview ?? 0}</span></div>
+                <div className="flex justify-between"><span>New employees created</span><span className="font-medium text-[var(--text-primary)]">{preview.newMembers ?? 0}</span></div>
+                <div className="flex justify-between"><span>Existing employees linked/updated</span><span className="font-medium text-[var(--text-primary)]">{preview.existingMembers ?? 0}</span></div>
+                <div className="flex justify-between"><span>Skipped records</span><span className="font-medium text-[var(--text-primary)]">{preview.recordsToSkip ?? 0}</span></div>
+                <div className="flex justify-between"><span>Unresolved conflicts</span><span className={`font-medium ${(preview.recordsRequiringReview || 0) > 0 ? 'text-amber-700' : 'text-[var(--text-primary)]'}`}>{preview.recordsRequiringReview ?? 0}</span></div>
               </div>
             </div>
 
-            <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2.5">
+            <div className="p-4 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)] space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-900">Biometric Synchronization</span>
+                <span className="font-semibold text-[var(--text-primary)]">Biometric Synchronization</span>
                 <button type="button" onClick={() => setStep(3)} className="text-[var(--accent-primary)] hover:underline cursor-pointer">
                   Edit
                 </button>
               </div>
-              <div className="space-y-1.5 text-slate-600">
+              <div className="space-y-1.5 text-[var(--text-secondary)]">
                 <div className="flex justify-between">
                   <span>Sync mode</span>
-                  <span className="font-medium text-slate-900">
+                  <span className="font-medium text-[var(--text-primary)]">
                     {BIOMETRIC_MODES.find((m) => m.value === staffBiometricMode)?.title}
                   </span>
                 </div>
@@ -1947,12 +1947,12 @@ export default function StaffMigrationWizard({
                 <div>
                   <span className="block mb-1">Selected devices ({selectedDevicesInfo.length})</span>
                   {selectedDevicesInfo.length === 0 ? (
-                    <span className="text-slate-500">None (database import only)</span>
+                    <span className="text-[var(--text-muted)]">None (database import only)</span>
                   ) : (
                     <ul className="space-y-1">
                       {selectedDevicesInfo.map((d) => (
-                        <li key={d._id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-slate-200">
-                          <span className="font-medium text-slate-800">{d.deviceName}</span>
+                        <li key={d._id} className="flex items-center justify-between bg-[var(--bg-card)] px-2.5 py-1.5 rounded border border-[var(--border-primary)]">
+                          <span className="font-medium text-[var(--text-primary)]">{d.deviceName}</span>
                           <DeviceConnectivityBadge device={d} />
                         </li>
                       ))}
@@ -1963,11 +1963,11 @@ export default function StaffMigrationWizard({
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+          <div className="flex items-center justify-between pt-3 border-t border-[var(--border-secondary)]">
             <button
               type="button"
               onClick={() => setStep(4)}
-              className="px-4 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+              className="px-4 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
             >
               Back
             </button>
@@ -1988,36 +1988,36 @@ export default function StaffMigrationWizard({
       {step === 6 && session && (
         <div className="space-y-4">
           {session.status === 'RUNNING' && (
-            <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Importing employees</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">Importing employees</h3>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {progress.stage || 'Saving employee records and queuing biometric commands...'}
                   </p>
                 </div>
-                <span className="text-xs font-mono text-slate-600">
+                <span className="text-xs font-mono text-[var(--text-secondary)]">
                   {progress.total > 0 ? `${progress.processed || 0} / ${progress.total} (${pct}%)` : 'Processing...'}
                 </span>
               </div>
-              <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div className="w-full h-2 bg-[var(--bg-muted)] rounded-full overflow-hidden">
                 <div
                   className={`h-full bg-[var(--accent-solid)] transition-all ${progress.total > 0 ? '' : 'animate-pulse w-2/3'}`}
                   style={progress.total > 0 ? { width: `${pct}%` } : undefined}
                 />
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
-                <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
-                  <span className="text-slate-500 block">Processed</span>
-                  <span className="font-semibold text-slate-900">{progress.processed || 0}</span>
+                <div className="p-2.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
+                  <span className="text-[var(--text-muted)] block">Processed</span>
+                  <span className="font-semibold text-[var(--text-primary)]">{progress.processed || 0}</span>
                 </div>
                 <div className="p-2.5 rounded bg-emerald-50/60 border border-emerald-200">
                   <span className="text-emerald-700 block">Imported</span>
                   <span className="font-semibold text-emerald-800">{progress.succeeded || 0}</span>
                 </div>
-                <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
-                  <span className="text-slate-500 block">Skipped</span>
-                  <span className="font-semibold text-slate-900">{progress.skipped || 0}</span>
+                <div className="p-2.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
+                  <span className="text-[var(--text-muted)] block">Skipped</span>
+                  <span className="font-semibold text-[var(--text-primary)]">{progress.skipped || 0}</span>
                 </div>
                 <div className="p-2.5 rounded bg-red-50/60 border border-red-200">
                   <span className="text-red-700 block">Failed</span>
@@ -2037,7 +2037,7 @@ export default function StaffMigrationWizard({
             onRefreshSession={loadSessionState}
           />
 
-          <div className="bg-white border border-slate-200 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
               disabled={busy}
@@ -2054,14 +2054,14 @@ export default function StaffMigrationWizard({
                   setBusy(false);
                 }
               }}
-              className="px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer disabled:opacity-50"
             >
               Recover Unprocessed / Sync Jobs
             </button>
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 to="/admin/employees"
-                className="px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700"
+                className="px-3.5 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)]"
               >
                 View Employees
               </Link>

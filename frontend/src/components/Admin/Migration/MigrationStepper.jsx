@@ -34,7 +34,7 @@ export default function MigrationStepper({
                 <span
                   className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-bold shrink-0 ${
                     isCurrent
-                      ? 'bg-[#D62E1F] text-white'
+                      ? 'bg-[var(--accent-solid)] text-white'
                       : isCompleted
                         ? 'bg-emerald-600 text-white'
                         : 'bg-slate-200 text-slate-700'
@@ -109,7 +109,7 @@ export function MigrationWizardFooter({
             type="button"
             disabled={busy || continueDisabled}
             onClick={onContinue}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[13px] font-semibold disabled:opacity-50 cursor-pointer transition-colors"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[13px] font-semibold disabled:opacity-50 cursor-pointer transition-colors"
           >
             <span>{busy ? 'Processing...' : continueLabel}</span>
             {!busy && <ChevronRight className="w-4 h-4" />}
