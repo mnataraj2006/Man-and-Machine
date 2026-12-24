@@ -193,12 +193,12 @@ async function closeAll() {
       if (c.status === 'ready') {
         return c.quit().catch(() => {
           if (c.status !== 'end') {
-            try { c.disconnect(); } catch {}
+            try { c.disconnect(false); } catch {}
           }
         });
       }
       if (c.status !== 'end') {
-        try { c.disconnect(); } catch {}
+        try { c.disconnect(false); } catch {}
       }
       return Promise.resolve();
     })

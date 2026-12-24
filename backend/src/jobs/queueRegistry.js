@@ -152,22 +152,44 @@ async function getQueueHealthMetrics() {
       continue;
     }
     try {
-      const [counts, waitingJobs, distributedWorkers] = await Promise.all([
+      const [counts, waitingJobs, rawDistributedWorkers] = await Promise.all([
         q.getJobCounts('waiting', 'active', 'delayed', 'completed', 'failed', 'paused'),
         q.getWaiting(0, 0),
         typeof q.getWorkers === 'function' ? q.getWorkers().catch(() => []) : Promise.resolve([]),
       ]);
       const oldest = waitingJobs[0];
       const oldestAgeMs = oldest?.timestamp ? Math.max(0, Date.now() - oldest.timestamp) : 0;
-      const distributedWorkerCount = Array.isArray(distributedWorkers) ? distributedWorkers.length : 0;
+      const distributedWorkers = Array.isArray(rawDistributedWorkers) ? rawDistributedWorkers : [];
+      const distributedWorkerCount = distributedWorkers.length;
       const localWorkerActive = workers.has(name);
-      totalDistributedWorkers += distributedWorkerCount + (localWorkerActive ? 1 : 0);
+      // Avoid double-counting local worker when BullMQ's getWorkers() already lists it
+      const localWorkerId = localWorkerActive ? workers.get(name)?.id : null;
+      const uniqueWorkerIds = new Set(
+        distributedWorkers.map((w) => String(w?.id || w?.name || '')).filter(Boolean)
+      );
+      if (localWorkerActive && localWorkerId) {
+        uniqueWorkerIds.add(String(localWorkerId));
+      }
+      const uniqueWorkerCount =
+        uniqueWorkerIds.size > 0
+          ? uniqueWorkerIds.size
+          : distributedWorkerCount > 0
+            ? distributedWorkerCount
+            : localWorkerActive
+              ? 1
+              : 0;
+      const remoteWorkerCount = localWorkerActive
+        ? Math.max(0, uniqueWorkerCount - 1)
+        : uniqueWorkerCount;
+      totalDistributedWorkers += uniqueWorkerCount;
       perQueue[name] = {
         ...counts,
         oldestPendingAgeMs: oldestAgeMs,
-        workerActive: localWorkerActive || distributedWorkerCount > 0,
+        workerActive: uniqueWorkerCount > 0,
         localWorkerActive,
-        distributedWorkerCount,
+        remoteWorkerCount,
+        distributedWorkerCount: uniqueWorkerCount,
+        uniqueWorkerCount,
         healthy: true,
       };
     } catch (err) {
@@ -183,6 +205,16 @@ async function getQueueHealthMetrics() {
 
   if (cfg.mode === 'bullmq' && totalDistributedWorkers === 0) {
     degradedReasons.push('NO_ACTIVE_DISTRIBUTED_WORKERS');
+  }
+
+  try {
+    const { getQueueRedisHealth } = require('./queueRedis');
+    const qRedis = await getQueueRedisHealth();
+    if (qRedis?.evictionSafe === false) {
+      degradedReasons.push(`UNSAFE_EVICTION_POLICY:${qRedis.evictionPolicy || 'unknown'}`);
+    }
+  } catch {
+    // non-fatal
   }
 
   return {
@@ -202,12 +234,46 @@ async function getQueueHealthMetrics() {
   };
 }
 
+// Only truly idempotent DB-guarded queues are eligible for blind bulk manual retry.
+// NOTIFICATIONS is intentionally excluded from bulk retry because external SMS/WhatsApp/Email
+// delivery can duplicate if a worker crashes between provider API acceptance and job completion.
+// MIGRATION is intentionally excluded to prevent duplicate entity creation.
 const IDEMPOTENT_RETRY_QUEUES = new Set([
-  QUEUE_NAMES.NOTIFICATIONS,
-  QUEUE_NAMES.BIOMETRIC_COMMANDS,
-  QUEUE_NAMES.BIOMETRIC_ATTENDANCE,
-  QUEUE_NAMES.MIGRATIONS,
+  QUEUE_NAMES.BIOMETRIC_RETRY,
+  QUEUE_NAMES.OUTBOX_EVENTS,
 ]);
+
+// Fail fast at module load if any queue constant is undefined or unknown
+const VALID_QUEUE_NAME_SET = new Set(Object.values(QUEUE_NAMES));
+for (const qName of IDEMPOTENT_RETRY_QUEUES) {
+  if (!qName || !VALID_QUEUE_NAME_SET.has(qName)) {
+    throw new Error(`[queueRegistry] Invalid or undefined queue name in IDEMPOTENT_RETRY_QUEUES: ${String(qName)}`);
+  }
+}
+
+async function getHealthSummary() {
+  const cfg = getQueueConfig();
+  if (!cfg.queueRedisEnabled || cfg.mode !== 'bullmq') {
+    return {
+      enabled: cfg.queueRedisEnabled,
+      mode: cfg.mode,
+      processRole: cfg.processRole,
+      healthy: cfg.mode !== 'bullmq',
+      status: cfg.mode === 'bullmq' ? 'UNAVAILABLE' : 'DISABLED',
+      uniqueActiveWorkers: 0,
+    };
+  }
+  const metrics = await getQueueHealthMetrics();
+  return {
+    enabled: metrics.enabled,
+    mode: metrics.mode,
+    processRole: metrics.processRole,
+    healthy: metrics.healthy,
+    status: metrics.healthy ? 'HEALTHY' : 'DEGRADED',
+    uniqueActiveWorkers: metrics.totalDistributedWorkers || 0,
+    degradedReasons: metrics.degradedReasons || [],
+  };
+}
 
 async function listFailedJobs(queueName, limit = 25) {
   const q = getQueue(queueName);
@@ -293,6 +359,8 @@ module.exports = {
   submitJob,
   startWorkers,
   getQueueHealthMetrics,
+  getHealthSummary,
+  IDEMPOTENT_RETRY_QUEUES,
   listFailedJobs,
   retryFailedJob,
   retryFailedJobsBulk,

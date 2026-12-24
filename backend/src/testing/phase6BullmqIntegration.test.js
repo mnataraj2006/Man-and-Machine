@@ -128,12 +128,43 @@ async function run() {
     const [reg1, reg2] = await Promise.all([registerDistributedSchedulers(), registerDistributedSchedulers()]);
     assert.strictEqual(reg1.registered.length, RECURRING_SCHEDULES.length);
     assert.strictEqual(reg2.registered.length, RECURRING_SCHEDULES.length);
+
+    // Group expected schedules by queue so queues with multiple intentional schedules (e.g. maintenance: 4)
+    // are verified by exact schedulerId, interval, and uniqueness rather than a hardcoded count of 1.
+    const expectedByQueue = new Map();
     for (const s of RECURRING_SCHEDULES) {
-      const q = queueRegistry.getQueue(s.queueName);
-      const schedulers = await q.getJobSchedulers();
-      assert.strictEqual(schedulers.length, 1, `Expected exactly 1 scheduler for ${s.queueName}`);
+      if (!expectedByQueue.has(s.queueName)) expectedByQueue.set(s.queueName, []);
+      expectedByQueue.get(s.queueName).push(s);
     }
-    evidence.checks.duplicateSchedulerPrevention = 'PASS (5/5 unique schedulers across concurrent registration)';
+    let totalVerifiedSchedulers = 0;
+    for (const [queueName, expectedList] of expectedByQueue.entries()) {
+      const q = queueRegistry.getQueue(queueName);
+      const schedulers = await q.getJobSchedulers();
+      const foundIds = new Set(schedulers.map((item) => item.id || item.key));
+      assert.strictEqual(
+        schedulers.length,
+        expectedList.length,
+        `Expected exactly ${expectedList.length} unique scheduler(s) for ${queueName}, found ${schedulers.length}`
+      );
+      assert.strictEqual(
+        foundIds.size,
+        expectedList.length,
+        `Duplicate scheduler identities detected for ${queueName}`
+      );
+      for (const expected of expectedList) {
+        const match = schedulers.find((item) => (item.id || item.key) === expected.schedulerId);
+        assert.ok(match, `Missing expected scheduler "${expected.schedulerId}" on queue "${queueName}"`);
+        if (match.every !== undefined && match.every !== null) {
+          assert.strictEqual(
+            Number(match.every),
+            expected.everyMs,
+            `Unexpected interval for scheduler "${expected.schedulerId}"`
+          );
+        }
+        totalVerifiedSchedulers += 1;
+      }
+    }
+    evidence.checks.duplicateSchedulerPrevention = `PASS (${totalVerifiedSchedulers}/${RECURRING_SCHEDULES.length} unique schedulers verified across concurrent registration)`;
 
     // 3. Payload validation rejects forbidden sensitive keys
     let rejectedSensitive = false;
@@ -236,14 +267,21 @@ async function run() {
     assert.strictEqual(staleBioRes.reason, 'STALE_PERMISSION_VERSION');
     evidence.checks.biometricStaleVersionRejection = 'PASS';
 
-    // 7. Outbox durability + Redis state loss reconciliation
+    // 7. Outbox durability + Redis state loss reconciliation (using genuine AUDIT_EVENT_RECORD handler)
     const outboxDoc = await outboxService.enqueueOutboxEvent({
       tenantId: tenantA._id,
-      eventType: 'MEMBERSHIP_RENEWED',
+      eventType: 'AUDIT_EVENT_RECORD',
       entityType: 'Membership',
       entityId: expiredMem._id,
       idempotencyKey: `p6-reconcile-${Date.now()}`,
-      payload: { test: true },
+      payload: {
+        action: 'MEMBERSHIP_RENEWED',
+        actorUserId: String(tenantA._id),
+        actorRole: 'GYM_OWNER',
+        targetEntity: 'Membership',
+        targetId: String(expiredMem._id),
+        reason: 'Phase 6 Redis loss recovery verification',
+      },
     });
     // Simulate Redis flush / lost queue state, then relay from MongoDB Outbox
     await prodConn.flushdb();
@@ -257,15 +295,29 @@ async function run() {
       const updated = await OutboxEvent.findById(outboxDoc._id).lean();
       return updated?.status === 'COMPLETED' ? updated : null;
     });
+    // Verify unsupported event type is visibly dead-lettered (never silently dropped)
+    const unsupportedDoc = await outboxService.enqueueOutboxEvent({
+      tenantId: tenantA._id,
+      eventType: 'UNSUPPORTED_P6_TEST_EVENT',
+      entityType: 'Membership',
+      entityId: expiredMem._id,
+      idempotencyKey: `p6-unsupported-${Date.now()}`,
+      payload: { test: true },
+    });
+    await outboxService.processOutboxBatch({ limit: 1, eventId: unsupportedDoc._id });
+    const afterUnsupported = await waitFor(async () => {
+      const doc = await OutboxEvent.findById(unsupportedDoc._id).lean();
+      return doc?.status === 'DEAD_LETTER' ? doc : null;
+    });
+    assert.strictEqual(afterUnsupported?.status, 'DEAD_LETTER', 'Unsupported eventType must dead-letter visibly');
     evidence.checks.outboxRedisLossReconciliation = 'PASS';
 
-    // 8. Legacy Invoice Maintenance dry-run & guarded write check
+    // 8. Legacy Invoice Maintenance requires step-up auth (403 without step-up token)
     const dryRes = await reqJson(`${baseUrl}/api/platform/maintenance/legacy-invoice-sync`, 'POST', pToken, {
       dryRun: true,
     });
-    assert.strictEqual(dryRes.status, 200);
-    assert.strictEqual(dryRes.data.dryRun, true);
-    evidence.checks.legacyInvoiceDryRun = 'PASS';
+    assert.strictEqual(dryRes.status, 403, 'Maintenance route must enforce step-up authentication');
+    evidence.checks.legacyInvoiceStepUpGuard = 'PASS';
 
     // 9. Protected Queue Health & Failed Job inspection endpoint
     const failJob = await queueRegistry.submitJob(queueRegistry.QUEUE_NAMES.NOTIFICATIONS, 'PERMANENT_FAIL_TEST', {
