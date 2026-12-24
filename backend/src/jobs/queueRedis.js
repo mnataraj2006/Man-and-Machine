@@ -7,14 +7,23 @@ let disconnectCount = 0;
 
 function getQueueConfig() {
   const env = process.env.APP_ENV || process.env.NODE_ENV || 'development';
-  const queueUrl = (process.env.QUEUE_REDIS_URL || process.env.REDIS_URL || '').trim();
-  const mode = (process.env.BACKGROUND_PROCESSING_MODE || (queueUrl && process.env.QUEUE_REDIS_ENABLED !== 'false' ? 'bullmq' : 'legacy'))
+  const explicitQueueUrl = (process.env.QUEUE_REDIS_URL || '').trim();
+  const queueUrl = (explicitQueueUrl || process.env.REDIS_URL || '').trim();
+  const explicitBullmq =
+    String(process.env.BACKGROUND_PROCESSING_MODE || '').trim().toLowerCase() === 'bullmq' ||
+    (Boolean(explicitQueueUrl) && process.env.QUEUE_REDIS_ENABLED === 'true');
+  // Do NOT auto-enable BullMQ solely because REDIS_URL is set for caching-only deployments.
+  const mode = (
+    process.env.BACKGROUND_PROCESSING_MODE ||
+    (explicitBullmq && process.env.QUEUE_REDIS_ENABLED !== 'false' ? 'bullmq' : 'legacy')
+  )
     .trim()
     .toLowerCase();
 
   const queueRedisEnabled =
-    process.env.QUEUE_REDIS_ENABLED === 'true' ||
-    (Boolean(queueUrl) && process.env.QUEUE_REDIS_ENABLED !== 'false');
+    mode === 'bullmq' &&
+    Boolean(queueUrl) &&
+    process.env.QUEUE_REDIS_ENABLED !== 'false';
 
   const processRole = (process.env.PROCESS_ROLE || 'all').trim().toLowerCase();
 
@@ -125,9 +134,14 @@ async function getQueueRedisHealth() {
       process.env.REDIS_URL &&
       cfg.queueUrl === String(process.env.REDIS_URL).trim()
   );
-  // Treat evictionPolicy as safe ONLY when explicitly confirmed as "noeviction".
-  // Returns null if policy could not be determined (e.g., restricted CONFIG command).
-  const evictionSafe = evictionPolicy ? evictionPolicy === 'noeviction' : null;
+  // Treat evictionPolicy as safe ONLY when explicitly confirmed as "noeviction",
+  // or when operator explicitly asserts provider dashboard verification for restricted CONFIG GET.
+  const operatorVerifiedNoEviction = process.env.QUEUE_REDIS_EVICTION_POLICY_VERIFIED === 'true';
+  const evictionSafe = evictionPolicy
+    ? evictionPolicy === 'noeviction'
+    : operatorVerifiedNoEviction
+      ? true
+      : null;
   if (evictionPolicy && evictionPolicy !== 'noeviction') {
     console.warn(
       `[queueRedis] WARNING: Queue Redis${sharedInstance ? ' (shared with cache)' : ''} uses unsafe eviction policy "${evictionPolicy}". Set maxmemory-policy=noeviction or configure a dedicated QUEUE_REDIS_URL.`
@@ -139,6 +153,11 @@ async function getQueueRedisHealth() {
     status: evictionSafe === false ? 'DEGRADED' : 'READY',
     sharedInstance,
     evictionPolicy,
+    evictionPolicySource: evictionPolicy
+      ? 'REDIS_CONFIG_GET'
+      : operatorVerifiedNoEviction
+        ? 'OPERATOR_VERIFIED'
+        : 'UNVERIFIED',
     evictionSafe,
     usedMemoryBytes,
     disconnectCount,

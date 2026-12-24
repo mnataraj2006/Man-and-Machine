@@ -369,17 +369,35 @@ function clearLocal() {
 async function flushAll() {
   clearLocal();
   const cfg = redisManager.getConfig();
+  if (!cfg.enabled || !cfg.url) {
+    return {
+      status: 'DISABLED',
+      completed: true,
+      deletedCount: 0,
+      failedBatchCount: 0,
+      iterations: 0,
+      partial: false,
+    };
+  }
   const client = redisManager.getClient();
   if (!client || client.status !== 'ready') {
-    return { completed: true, deletedCount: 0, iterations: 0, partial: false, skippedRedis: true };
+    return {
+      status: 'UNAVAILABLE',
+      completed: false,
+      deletedCount: 0,
+      failedBatchCount: 0,
+      iterations: 0,
+      partial: false,
+    };
   }
 
-  // Strictly positive allowlist of application cache namespaces using non-blocking SCAN + UNLINK.
-  // Never touches BullMQ queues, auth keys, rate-limit buckets, platform settings, or other environments.
+  // Strictly positive allowlist of disposable cache value keys using non-blocking SCAN + UNLINK.
+  // Deliberately excludes nsver:* (generation counters) so concurrent reads/writes can never
+  // reset a namespace version to 0 and re-expose stale entries.
+  // Never touches BullMQ queues, auth keys, rate-limit buckets, platform settings, or other envs.
   const prefix = cfg.keyPrefix;
   const ALLOWED_CACHE_PREFIXES = [
     `${prefix}dash:`,
-    `${prefix}nsver:`,
     `${prefix}v1:`,
     `${prefix}v2:`,
   ];
@@ -387,6 +405,7 @@ async function flushAll() {
   let cursor = '0';
   let iterations = 0;
   let deletedCount = 0;
+  let failedBatchCount = 0;
   const MAX_ITERATIONS = 500;
 
   try {
@@ -400,21 +419,47 @@ async function flushAll() {
       );
 
       if (safeKeys.length > 0) {
+        let batchDeleted = false;
         if (typeof client.unlink === 'function') {
-          const n = await client.unlink(...safeKeys).catch(() => client.del(...safeKeys).catch(() => 0));
-          deletedCount += Number(n) || 0;
-        } else {
-          const n = await client.del(...safeKeys).catch(() => 0);
-          deletedCount += Number(n) || 0;
+          try {
+            const n = await client.unlink(...safeKeys);
+            deletedCount += Number(n) || 0;
+            batchDeleted = true;
+          } catch {
+            // Fall through to DEL fallback
+          }
+        }
+        if (!batchDeleted) {
+          try {
+            const n = await client.del(...safeKeys);
+            deletedCount += Number(n) || 0;
+          } catch {
+            failedBatchCount += 1;
+            metrics.errors += 1;
+          }
         }
       }
     } while (cursor !== '0' && iterations < MAX_ITERATIONS);
 
-    const partial = cursor !== '0';
-    return { completed: !partial, deletedCount, iterations, partial };
+    const partial = cursor !== '0' || failedBatchCount > 0;
+    const status =
+      failedBatchCount > 0 && deletedCount === 0
+        ? 'FAILED'
+        : partial
+          ? 'PARTIAL'
+          : 'COMPLETED';
+    return { status, completed: status === 'COMPLETED', deletedCount, failedBatchCount, iterations, partial };
   } catch (err) {
     metrics.errors += 1;
-    return { completed: false, deletedCount, iterations, partial: true, error: err?.message || 'SCAN failed' };
+    return {
+      status: deletedCount > 0 ? 'PARTIAL' : 'FAILED',
+      completed: false,
+      deletedCount,
+      failedBatchCount: failedBatchCount + 1,
+      iterations,
+      partial: deletedCount > 0,
+      error: err?.message || 'SCAN failed',
+    };
   }
 }
 
