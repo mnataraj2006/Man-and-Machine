@@ -1631,6 +1631,23 @@ const sessionReqSeqRef = useRef(0);
                   busy={busy}
                   onAddMoreFiles={() => setStep(1)}
                   onRemoveSource={handleRemoveUploadedSource}
+                  onChangeSourceCategory={async (sourceId, nextCategory, fileName) => {
+                    if (!activeSession?._id || !sourceId || !nextCategory) return;
+                    setBusy(true);
+                    setError('');
+                    try {
+                      const res = await migrationService.updateSourceCategory(activeSession._id, sourceId, nextCategory);
+                      if (res.session) setActiveSession(res.session);
+                      await refreshActiveSession(activeSession._id);
+                      setNotice(
+                        `Category for "${fileName || sourceId}" updated to ${nextCategory.replace(/_/g, ' ')}, mappings regenerated, and records revalidated.`
+                      );
+                    } catch (err) {
+                      setError(err.message || 'Failed to update file category.');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
                   onSaveMappingAndRestage={async ({ nextMappings, sourceIds }) => {
                     if (!activeSession?._id) return;
                     setBusy(true);
