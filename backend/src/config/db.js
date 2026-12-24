@@ -26,9 +26,15 @@ const connectDB = async () => {
   }
 
   const isPlaceholder = !uri || uri.includes('PASTE_THE_MONGODB_ATLAS_CONNECTION_STRING_HERE');
+  const isProdEnv = process.env.NODE_ENV === 'production' || process.env.APP_ENV === 'production';
 
-  // Fallback to local MongoDB if placeholder is present or uri is undefined
+  // Fail fast in production instead of silently falling back to localhost
   if (isPlaceholder) {
+    if (isProdEnv) {
+      throw new Error(
+        'FATAL: MONGODB_URI is missing or contains a placeholder value in production. Refusing to fall back to local MongoDB.'
+      );
+    }
     uri = 'mongodb://127.0.0.1:27017/man_and_machine';
   }
 
