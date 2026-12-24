@@ -31,6 +31,7 @@ import { SidebarTooltip, useActiveNavScroll } from '../UI/SidebarPrimitives.jsx'
 import { DEFAULT_SAAS_BRAND, applyTenantTheme } from '../../config/branding.js';
 import StepUpAuthModal from './StepUpAuthModal.jsx';
 import { registerStepUpHandler } from '../../utils/platformStepUp.js';
+import { scheduleRoutePrefetch, cancelRoutePrefetch } from '../../utils/routePrefetch.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -247,6 +248,10 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
                         <button
                           type="button"
                           onClick={() => onSelectSection(item.key)}
+                          onMouseEnter={() => scheduleRoutePrefetch(item.path)}
+                          onFocus={() => scheduleRoutePrefetch(item.path)}
+                          onMouseLeave={() => cancelRoutePrefetch(item.path)}
+                          onBlur={() => cancelRoutePrefetch(item.path)}
                           aria-label={item.label}
                           aria-current={active ? 'page' : undefined}
                           className={`relative flex items-center ${

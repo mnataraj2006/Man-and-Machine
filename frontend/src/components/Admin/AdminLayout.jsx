@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import authService from '../../services/auth.js';
 import adminService from '../../services/adminService.js';
+import { scheduleRoutePrefetch, cancelRoutePrefetch } from '../../utils/routePrefetch.js';
 import { getTenantBrand, applyTenantTheme, DEFAULT_SAAS_BRAND } from '../../config/branding.js';
 import {
   FINANCE_SUB_ITEMS,
@@ -542,6 +543,10 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                                   <button
                                     key={sub.path}
                                     type="button"
+                                    onMouseEnter={() => scheduleRoutePrefetch(sub.path)}
+                                    onFocus={() => scheduleRoutePrefetch(sub.path)}
+                                    onMouseLeave={() => cancelRoutePrefetch(sub.path)}
+                                    onBlur={() => cancelRoutePrefetch(sub.path)}
                                     onClick={() => handleNav(sub.path)}
                                     aria-current={subActive ? 'page' : undefined}
                                     className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
@@ -674,6 +679,10 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                             <button
                               key={item.id}
                               type="button"
+                              onMouseEnter={() => scheduleRoutePrefetch(item.path)}
+                              onFocus={() => scheduleRoutePrefetch(item.path)}
+                              onMouseLeave={() => cancelRoutePrefetch(item.path)}
+                              onBlur={() => cancelRoutePrefetch(item.path)}
                               onClick={() => handleNav(item.path)}
                               aria-current={isActive ? 'page' : undefined}
                               className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${

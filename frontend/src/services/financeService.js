@@ -1,7 +1,13 @@
 import authService from './auth.js';
-import { clearRequestCache } from '../utils/requestCache.js';
+import { cachedFetch, clearRequestCache, invalidateRequestCachePrefix } from '../utils/requestCache.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+function resolveFinanceCachePolicy(endpoint) {
+  if (endpoint.startsWith('/summary')) return 'finance';
+  if (endpoint.startsWith('/config')) return 'staticConfig';
+  return null;
+}
 
 class FinanceService {
   getAuthHeaders() {
@@ -16,36 +22,58 @@ class FinanceService {
   }
 
   async request(endpoint, options = {}) {
-    const url = `${API_BASE_URL}/admin/finance${endpoint}`;
-    const headers = { ...this.getAuthHeaders(), ...options.headers };
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs || 25000);
+    const method = (options.method || 'GET').toUpperCase();
+    const cachePolicy = method === 'GET' && !options.skipCache ? resolveFinanceCachePolicy(endpoint) : null;
 
-    try {
-      const response = await fetch(url, {
-        ...options,
-        headers,
-        signal: options.signal || controller.signal,
-      });
-      const data = await response.json().catch(() => ({}));
+    const execute = async () => {
+      const url = `${API_BASE_URL}/admin/finance${endpoint}`;
+      const headers = { ...this.getAuthHeaders(), ...options.headers };
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs || 25000);
 
-      if (!response.ok) {
-        if (response.status === 401) {
-          authService.logout();
-          window.location.href = '/login';
+      try {
+        const response = await fetch(url, {
+          ...options,
+          headers,
+          signal: options.signal || controller.signal,
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            clearRequestCache();
+            authService.logout();
+            window.location.href = '/login';
+          }
+          throw new Error(data.message || `Request failed with status ${response.status}`);
         }
-        throw new Error(data.message || `Request failed with status ${response.status}`);
-      }
 
-      return data;
-    } catch (err) {
-      if (err.name === 'AbortError') {
-        throw new Error('Request timed out while contacting the finance server.');
+        if (method !== 'GET') {
+          invalidateRequestCachePrefix('finance:');
+          invalidateRequestCachePrefix('admin:/payments');
+          invalidateRequestCachePrefix('admin:/dashboard');
+          invalidateRequestCachePrefix('admin:/reports');
+        }
+
+        return data;
+      } catch (err) {
+        if (err.name === 'AbortError') {
+          throw new Error('Request timed out while contacting the finance server.');
+        }
+        throw err;
+      } finally {
+        clearTimeout(timeoutId);
       }
-      throw err;
-    } finally {
-      clearTimeout(timeoutId);
+    };
+
+    if (cachePolicy) {
+      return cachedFetch(`finance:${endpoint}`, execute, {
+        policy: cachePolicy,
+        forceRefresh: Boolean(options.forceRefresh),
+        onUpdate: options.onUpdate,
+      });
     }
+    return execute();
   }
 
   buildQuery(params = {}) {
@@ -58,9 +86,9 @@ class FinanceService {
     return new URLSearchParams(clean).toString();
   }
 
-  getSummary(params = {}) {
+  getSummary(params = {}, options = {}) {
     const q = this.buildQuery(params);
-    return this.request(`/summary${q ? `?${q}` : ''}`);
+    return this.request(`/summary${q ? `?${q}` : ''}`, options);
   }
 
   getInvoices(params = {}) {
@@ -151,8 +179,8 @@ class FinanceService {
     });
   }
 
-  getConfig() {
-    return this.request('/config');
+  getConfig(options = {}) {
+    return this.request('/config', options);
   }
 
   updateConfig(payload) {

@@ -5,7 +5,28 @@
  * Communicates directly with the Express + MongoDB backend.
  */
 
-import { clearRequestCache } from '../utils/requestCache.js';
+import { clearRequestCache, setCacheScope } from '../utils/requestCache.js';
+
+let authSessionEpoch = 0;
+
+function applyCacheScopeFromUser(user) {
+  if (!user) {
+    authSessionEpoch += 1;
+    setCacheScope({ userId: null, tenantId: null, role: null, sessionEpoch: authSessionEpoch });
+    return;
+  }
+  const tenantId =
+    user.tenantId ||
+    user.tenant?._id ||
+    user.tenant?.id ||
+    null;
+  setCacheScope({
+    userId: user._id || user.id || null,
+    tenantId,
+    role: user.role || null,
+    sessionEpoch: authSessionEpoch,
+  });
+}
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -129,9 +150,11 @@ export const authService = {
       }
 
       if (data.token && data.user) {
+        authSessionEpoch += 1;
         clearRequestCache();
         localStorage.setItem(TOKEN_KEY, data.token);
         localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+        applyCacheScopeFromUser(data.user);
         window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user: data.user } }));
       }
 
@@ -167,9 +190,11 @@ export const authService = {
       }
 
       if (data.token && data.user) {
+        authSessionEpoch += 1;
         clearRequestCache();
         localStorage.setItem(TOKEN_KEY, data.token);
         localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+        applyCacheScopeFromUser(data.user);
         window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user: data.user } }));
       }
 
@@ -200,9 +225,11 @@ export const authService = {
       throw new Error(data.message || 'Gym registration failed.');
     }
     if (data.token && data.user) {
+      authSessionEpoch += 1;
       clearRequestCache();
       localStorage.setItem(TOKEN_KEY, data.token);
       localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+      applyCacheScopeFromUser(data.user);
       window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user: data.user } }));
     }
     return data;
@@ -343,6 +370,7 @@ export const authService = {
       const data = await response.json();
       if (data.user) {
         localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+        applyCacheScopeFromUser(data.user);
         window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user: data.user } }));
       }
       return data.user;
@@ -492,6 +520,7 @@ export const authService = {
     if (!token) return false;
     const payload = decodeJwtPayloadUnsafe(token);
     if (payload && typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()) {
+      applyCacheScopeFromUser(null);
       clearRequestCache();
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
@@ -502,9 +531,11 @@ export const authService = {
 
   setSession: ({ token, user }) => {
     if (!token || !user) return;
+    authSessionEpoch += 1;
     clearRequestCache();
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(USER_KEY, JSON.stringify(user));
+    applyCacheScopeFromUser(user);
     window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user } }));
   },
 
@@ -513,6 +544,7 @@ export const authService = {
    */
   logout: async () => {
     const token = localStorage.getItem(TOKEN_KEY);
+    applyCacheScopeFromUser(null);
     clearRequestCache();
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
