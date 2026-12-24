@@ -72,6 +72,7 @@ router.post('/sessions', migrationController.createSession);
 router.get('/sessions/:id', migrationController.getSession);
 router.post('/sessions/:id/upload', migrationHeavyLimiter, upload.single('file'), migrationController.uploadSourceFile);
 router.post('/sessions/:id/uploads', migrationHeavyLimiter, multiUpload.array('files', MAX_FILES_PER_UPLOAD), migrationController.uploadMultipleSourceFiles);
+router.patch('/sessions/:id/sources/:sourceId/category', migrationController.updateSourceCategory);
 router.delete('/sessions/:id/sources/:sourceId', migrationController.removeSourceFile);
 router.post('/sessions/:id/restage', migrationController.restageSession);
 router.get('/sessions/:id/plans', migrationController.getSessionPlans);
