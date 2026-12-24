@@ -209,6 +209,7 @@ app.get('/api/health/ready', async (req, res) => {
     getQueueRedisHealth().catch(() => null),
   ]);
   const cacheStats = distributedCache.getStats();
+  const { getRegistryStats } = require('./services/cacheRegistry');
   const degraded =
     (redisHealth.enabled && redisHealth.status !== redisManager.STATES.READY) ||
     (queueHealth?.enabled && !queueHealth.healthy);
@@ -226,7 +227,14 @@ app.get('/api/health/ready', async (req, res) => {
         hitRatePct: cacheStats.hitRatePct,
         hits: cacheStats.hits,
         misses: cacheStats.misses,
+        localHits: cacheStats.localHits,
+        redisHits: cacheStats.redisHits,
+        swrHits: cacheStats.swrHits,
+        invalidations: cacheStats.invalidations,
+        errors: cacheStats.errors,
+        oversizedSkipped: cacheStats.evictedOrOversized,
         localSize: cacheStats.localSize,
+        domains: getRegistryStats(),
       },
     },
     ...(queueHealth ? { bullmq: queueHealth } : {}),
@@ -433,17 +441,31 @@ app.get('/api/public/stats', async (req, res, next) => {
   }
 });
 
-// Domain-specific, tenant-scoped dashboard cache invalidation after successful mutations.
+// Domain-specific, tenant-scoped cache invalidation after successful mutations.
 // Never triggers global cross-tenant invalidation when tenantId is absent.
 app.use('/api', (req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
     res.on('finish', () => {
       if (res.statusCode < 200 || res.statusCode >= 400) return;
       const p = String(req.originalUrl || '').split('?')[0];
+      const { invalidateDomain, invalidateDomains } = require('./services/cacheRegistry');
+
+      // Platform Owner mutations invalidate strictly the isolated PLATFORM namespace
+      if (
+        p.startsWith('/api/platform/tenants') ||
+        p.startsWith('/api/platform/billing') ||
+        p.startsWith('/api/platform/plans') ||
+        p.startsWith('/api/platform/subscriptions') ||
+        p.startsWith('/api/platform/onboarding')
+      ) {
+        invalidateDomains(['PLATFORM_OVERVIEW', 'PLATFORM_ANALYTICS']);
+        return;
+      }
+
       const tId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId || null;
       if (!tId) return; // Never wipe all tenants' caches on tenantless or public routes
 
-      // Skip mutations that do not alter dashboard business KPIs
+      // Skip mutations that do not alter cached business summaries
       if (
         p.startsWith('/api/biometric/gymos-connect') ||
         p.startsWith('/api/biometric/bridges/pairing-codes') ||
@@ -455,27 +477,41 @@ app.use('/api', (req, res, next) => {
         return;
       }
 
-      if (p.startsWith('/api/admin/attendance') || p.startsWith('/api/biometric/')) {
-        // Attendance & biometric device mutations affect admin, trainer, and client dashboards
-        dashboardCache.invalidateOnAttendance(tId);
-      } else if (
-        p.startsWith('/api/admin/clients') ||
-        p.startsWith('/api/admin/memberships') ||
-        p.startsWith('/api/admin/payments') ||
-        p.startsWith('/api/admin/finance') ||
-        p.startsWith('/api/admin/employees') ||
-        p.startsWith('/api/admin/trainers') ||
-        p.startsWith('/api/branches')
-      ) {
+      if (p.startsWith('/api/admin/membership-plans')) {
+        invalidateDomain('MEMBERSHIP_PLANS', tId);
         dashboardCache.invalidateAdminDashboards(tId);
-        if (p.startsWith('/api/admin/memberships') || p.startsWith('/api/admin/clients')) {
-          dashboardCache.invalidateClientDashboard(null, tId);
-        }
+      } else if (p.startsWith('/api/admin/branches') || p.startsWith('/api/branches')) {
+        invalidateDomains(['BRANCHES', 'MEMBERSHIP_PLANS'], tId);
+        dashboardCache.invalidateAdminDashboards(tId);
+      } else if (p.startsWith('/api/admin/attendance') || p.startsWith('/api/biometric/')) {
+        invalidateDomain('ATTENDANCE_SUMMARY', tId);
+        dashboardCache.invalidateOnAttendance(tId);
+      } else if (p.startsWith('/api/admin/memberships')) {
+        invalidateDomains(['MEMBERSHIP_SUMMARY', 'MEMBER_STATS', 'FINANCE_SUMMARY'], tId);
+        dashboardCache.invalidateAdminDashboards(tId);
+        dashboardCache.invalidateClientDashboard(null, tId);
+      } else if (p.startsWith('/api/admin/clients')) {
+        invalidateDomains(['MEMBER_STATS', 'MEMBERSHIP_SUMMARY'], tId);
+        dashboardCache.invalidateAdminDashboards(tId);
+        dashboardCache.invalidateClientDashboard(null, tId);
+      } else if (p.startsWith('/api/admin/payments') || p.startsWith('/api/admin/finance')) {
+        invalidateDomains(['FINANCE_SUMMARY'], tId);
+        dashboardCache.invalidateAdminDashboards(tId);
+      } else if (p.startsWith('/api/admin/employees') || p.startsWith('/api/admin/trainers')) {
+        invalidateDomains(['EMPLOYEE_STATS'], tId);
+        dashboardCache.invalidateAdminDashboards(tId);
+      } else if (p.startsWith('/api/admin/migration')) {
+        invalidateDomains(
+          ['MEMBER_STATS', 'EMPLOYEE_STATS', 'MEMBERSHIP_SUMMARY', 'FINANCE_SUMMARY', 'ATTENDANCE_SUMMARY'],
+          tId
+        );
+        dashboardCache.invalidateAdminDashboards(tId);
       } else if (p.startsWith('/api/trainer')) {
         dashboardCache.invalidateTrainerDashboard(req.user?._id, tId);
       } else if (p.startsWith('/api/client')) {
         dashboardCache.invalidateClientDashboard(req.user?._id, tId);
         if (p.includes('attendance') || p.includes('check')) {
+          invalidateDomain('ATTENDANCE_SUMMARY', tId);
           dashboardCache.invalidateAdminDashboards(tId);
         }
       }

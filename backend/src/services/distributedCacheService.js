@@ -399,7 +399,9 @@ async function flushAll() {
   const ALLOWED_CACHE_PREFIXES = [
     `${prefix}dash:`,
     `${prefix}v1:`,
+    `${prefix}v1_g`,
     `${prefix}v2:`,
+    `${prefix}v2_g`,
   ];
   const pattern = `${prefix}*`;
   let cursor = '0';
