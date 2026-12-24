@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
+import { AdminPageHeader } from '../../components/Common/AdminUI.jsx';
 import authService from '../../services/auth.js';
 import { getTenantBrand } from '../../config/branding.js';
 import BrandLogo from '../../components/Brand/BrandLogo.jsx';
@@ -141,48 +142,41 @@ export default function Payments() {
   return (
     <div className="space-y-6">
       {/* ── HEADER ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2
-            className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)]"
-          >
-            PAYMENTS &amp; FINANCIAL LEDGER
-          </h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Track revenue collections, confirmed offline settlements, receipts, and outstanding dues.
-          </p>
-        </div>
+      <AdminPageHeader
+        title="Payments & financial ledger"
+        description="Track revenue collections, confirmed offline settlements, receipts, and outstanding dues."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="flex items-center gap-1.5 h-[38px] px-3.5 rounded-[4px] text-[13px] font-medium bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] border border-[var(--border-primary)] transition-colors cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>Export CSV</span>
+            </button>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[var(--bg-elevated)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-primary)] hover:border-[#F24B3D] transition-colors cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-            <span>Export CSV</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setPaymentForm({
-                userId: allClients[0]?.id || '',
-                branchId: branches[0]?._id || '',
-                amount: '',
-                paymentMethod: 'UPI',
-                description: 'Gym Membership Settlement',
-                date: new Date().toISOString().slice(0, 10),
-              });
-              setIsRecordModalOpen(true);
-            }}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white transition-all cursor-pointer shadow-lg shadow-[#F24B3D]/10"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Record Payment</span>
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPaymentForm({
+                  userId: allClients[0]?.id || '',
+                  branchId: branches[0]?._id || '',
+                  amount: '',
+                  paymentMethod: 'UPI',
+                  description: 'Gym Membership Settlement',
+                  date: new Date().toISOString().slice(0, 10),
+                });
+                setIsRecordModalOpen(true);
+              }}
+              className="flex items-center gap-1.5 h-[38px] px-4 rounded-[4px] text-[14px] font-semibold bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Record Payment</span>
+            </button>
+          </>
+        }
+      />
 
       {/* ── FINANCIAL OVERVIEW METRICS ── */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">

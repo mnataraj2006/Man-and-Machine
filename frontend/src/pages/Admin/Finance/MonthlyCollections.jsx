@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import financeService from '../../../services/financeService.js';
 import { useAdmin } from '../../../components/Admin/AdminLayout.jsx';
+import { AdminPageHeader } from '../../../components/Common/AdminUI.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 import { getChartTheme } from '../../../utils/chartTheme.js';
 import { formatINR, ExportButtons, EmptyFinanceState } from '../../../components/Finance/FinanceShared.jsx';
@@ -62,21 +63,17 @@ export default function MonthlyCollections() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)]">
-            MONTH-WISE COLLECTIONS ({year})
-          </h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Annual monthly revenue breakdown, refunds, outstanding balances, and branch comparison.
-          </p>
-        </div>
-
-        <ExportButtons
-          onCSV={() => financeService.exportToCSV(exportRows, `monthly_collections_${year}.csv`)}
-          onExcel={() => financeService.exportToExcel(exportRows, `monthly_collections_${year}.xls`, `Monthly ${year}`)}
-        />
-      </div>
+      <AdminPageHeader
+        title="Month-wise collections"
+        badge={String(year)}
+        description="Annual monthly revenue breakdown, refunds, outstanding balances, and branch comparison."
+        actions={
+          <ExportButtons
+            onCSV={() => financeService.exportToCSV(exportRows, `monthly_collections_${year}.csv`)}
+            onExcel={() => financeService.exportToExcel(exportRows, `monthly_collections_${year}.xls`, `Monthly ${year}`)}
+          />
+        }
+      />
 
       {/* Filters */}
       <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">

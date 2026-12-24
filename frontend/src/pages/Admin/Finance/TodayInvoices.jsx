@@ -3,6 +3,7 @@ import { Search, Eye, Printer, CreditCard, Calendar } from 'lucide-react';
 import financeService from '../../../services/financeService.js';
 import { buildReportHtml } from '../../../services/printService.js';
 import { useAdmin } from '../../../components/Admin/AdminLayout.jsx';
+import { AdminPageHeader } from '../../../components/Common/AdminUI.jsx';
 import {
   formatINR,
   formatISTDateTime,
@@ -78,42 +79,37 @@ export default function TodayInvoices() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase text-[var(--accent-primary)] font-bold mb-1">
-            <Calendar className="w-3.5 h-3.5" />
-            <span>Timezone: Asia/Kolkata • Date: {stats?.date || 'Today'}</span>
-          </div>
-          <h2 className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)]">
-            TODAY&apos;S INVOICES
-          </h2>
-        </div>
-
-        <ExportButtons
-          onCSV={() => financeService.exportToCSV(exportRows, `today_invoices_${stats?.date || 'ist'}.csv`)}
-          onExcel={() => financeService.exportToExcel(exportRows, `today_invoices_${stats?.date || 'ist'}.xls`, "Today's Invoices")}
-          onPrint={() =>
-            printDocumentHtml(
-              buildReportHtml({
-                title: "Today's Invoices",
-                subtitle: `Timezone: Asia/Kolkata · Date: ${stats?.date || 'Today'}`,
-                summaryRows: [
-                  ['Total Invoices', String(stats?.totalInvoices ?? 0), false],
-                  ['Paid Invoices', String(stats?.paidInvoices ?? 0), false],
-                  ['Pending Invoices', String(stats?.pendingInvoices ?? 0), false],
-                  ["Today's Gross", formatINR(stats?.grossAmount), false],
-                  ["Today's Collected", formatINR(stats?.collectedAmount), true],
-                  ["Today's Outstanding", formatINR(stats?.outstandingAmount), true],
-                ],
-                columns: exportRows.length > 0
-                  ? Object.keys(exportRows[0]).map((k) => ({ key: k, label: k }))
-                  : [],
-                rows: exportRows,
-              })
-            )
-          }
-        />
-      </div>
+      <AdminPageHeader
+        title="Today's invoices"
+        badge={stats?.date || 'Today'}
+        description="Invoices issued today in Asia/Kolkata timezone."
+        actions={
+          <ExportButtons
+            onCSV={() => financeService.exportToCSV(exportRows, `today_invoices_${stats?.date || 'ist'}.csv`)}
+            onExcel={() => financeService.exportToExcel(exportRows, `today_invoices_${stats?.date || 'ist'}.xls`, "Today's Invoices")}
+            onPrint={() =>
+              printDocumentHtml(
+                buildReportHtml({
+                  title: "Today's Invoices",
+                  subtitle: `Timezone: Asia/Kolkata · Date: ${stats?.date || 'Today'}`,
+                  summaryRows: [
+                    ['Total Invoices', String(stats?.totalInvoices ?? 0), false],
+                    ['Paid Invoices', String(stats?.paidInvoices ?? 0), false],
+                    ['Pending Invoices', String(stats?.pendingInvoices ?? 0), false],
+                    ["Today's Gross", formatINR(stats?.grossAmount), false],
+                    ["Today's Collected", formatINR(stats?.collectedAmount), true],
+                    ["Today's Outstanding", formatINR(stats?.outstandingAmount), true],
+                  ],
+                  columns: exportRows.length > 0
+                    ? Object.keys(exportRows[0]).map((k) => ({ key: k, label: k }))
+                    : [],
+                  rows: exportRows,
+                })
+              )
+            }
+          />
+        }
+      />
 
       {/* Today KPI Row */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">

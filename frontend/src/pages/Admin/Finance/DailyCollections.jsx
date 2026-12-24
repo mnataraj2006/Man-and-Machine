@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import financeService from '../../../services/financeService.js';
 import { useAdmin } from '../../../components/Admin/AdminLayout.jsx';
+import { AdminPageHeader } from '../../../components/Common/AdminUI.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 import { getChartTheme } from '../../../utils/chartTheme.js';
 import { formatINR, formatISTDate, ExportButtons, EmptyFinanceState } from '../../../components/Finance/FinanceShared.jsx';
@@ -66,21 +67,16 @@ export default function DailyCollections() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)]">
-            DAY-WISE COLLECTIONS
-          </h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Daily grouped collections &amp; pending dues in Asia/Kolkata timezone.
-          </p>
-        </div>
-
-        <ExportButtons
-          onCSV={() => financeService.exportToCSV(exportRows, `daily_collections_${Date.now()}.csv`)}
-          onExcel={() => financeService.exportToExcel(exportRows, `daily_collections_${Date.now()}.xls`, 'Daily Collections')}
-        />
-      </div>
+      <AdminPageHeader
+        title="Day-wise collections"
+        description="Daily grouped collections and pending dues in Asia/Kolkata timezone."
+        actions={
+          <ExportButtons
+            onCSV={() => financeService.exportToCSV(exportRows, `daily_collections_${Date.now()}.csv`)}
+            onExcel={() => financeService.exportToExcel(exportRows, `daily_collections_${Date.now()}.xls`, 'Daily Collections')}
+          />
+        }
+      />
 
       {/* Filters */}
       <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 space-y-3">
