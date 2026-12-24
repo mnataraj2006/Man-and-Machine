@@ -12,7 +12,7 @@ const { maintenanceMiddleware } = require('./middleware/maintenanceMiddleware');
 const { getMaintenanceState, initMaintenancePubSub } = require('./services/maintenanceService');
 const seedAdmin = require('./scripts/seedAdmin');
 const bootstrapPlatformOwner = require('./scripts/bootstrapPlatformOwner');
-const { initSocketServer } = require('./services/socketService');
+const { initSocketServer, waitForAdapterReady } = require('./services/socketService');
 const { startSmsScheduler, stopSmsScheduler } = require('./services/smsSchedulerService');
 const { startBiometricRetryScheduler, stopBiometricRetryScheduler } = require('./services/biometricDeviceSyncService');
 const { startMembershipExpiryScheduler, stopMembershipExpiryScheduler } = require('./services/membershipEligibilityService');
@@ -609,6 +609,8 @@ const startServer = async () => {
     const httpServer = http.createServer(app);
     httpServer.requestTimeout = 30000;
     initSocketServer(httpServer, corsOptions);
+    const adapterMode = await waitForAdapterReady(3500);
+    console.log(`[Socket.IO] Adapter initialized: ${adapterMode}`);
     httpServer.listen(PORT, async () => {
       const queueRedis = require('./jobs/queueRedis');
       const qCfg = queueRedis.getQueueConfig();

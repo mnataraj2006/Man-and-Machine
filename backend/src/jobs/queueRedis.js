@@ -125,16 +125,18 @@ async function getQueueRedisHealth() {
       process.env.REDIS_URL &&
       cfg.queueUrl === String(process.env.REDIS_URL).trim()
   );
-  const evictionSafe = evictionPolicy === 'noeviction';
-  if (sharedInstance && evictionPolicy && !evictionSafe) {
+  // Treat evictionPolicy as safe ONLY when explicitly confirmed as "noeviction".
+  // Returns null if policy could not be determined (e.g., restricted CONFIG command).
+  const evictionSafe = evictionPolicy ? evictionPolicy === 'noeviction' : null;
+  if (evictionPolicy && evictionPolicy !== 'noeviction') {
     console.warn(
-      `[queueRedis] WARNING: BullMQ shares REDIS_URL with cache under eviction policy "${evictionPolicy}". Set maxmemory-policy=noeviction or configure a dedicated QUEUE_REDIS_URL.`
+      `[queueRedis] WARNING: Queue Redis${sharedInstance ? ' (shared with cache)' : ''} uses unsafe eviction policy "${evictionPolicy}". Set maxmemory-policy=noeviction or configure a dedicated QUEUE_REDIS_URL.`
     );
   }
 
   return {
     enabled: true,
-    status: 'READY',
+    status: evictionSafe === false ? 'DEGRADED' : 'READY',
     sharedInstance,
     evictionPolicy,
     evictionSafe,

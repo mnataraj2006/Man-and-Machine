@@ -370,15 +370,23 @@ async function flushAll() {
   clearLocal();
   const cfg = redisManager.getConfig();
   const client = redisManager.getClient();
-  if (!client || client.status !== 'ready') return;
+  if (!client || client.status !== 'ready') {
+    return { completed: true, deletedCount: 0, iterations: 0, partial: false, skippedRedis: true };
+  }
 
-  // Strictly scope deletion to application cache keys using non-blocking SCAN + UNLINK.
-  // Never deletes BullMQ queue keys, auth revocation keys (auth:minver:*), or rate-limit keys (rl:*).
+  // Strictly positive allowlist of application cache namespaces using non-blocking SCAN + UNLINK.
+  // Never touches BullMQ queues, auth keys, rate-limit buckets, platform settings, or other environments.
   const prefix = cfg.keyPrefix;
-  const protectedPrefixes = [`${prefix}rl:`, `${prefix}auth:`, `${prefix}platform:settings:`];
+  const ALLOWED_CACHE_PREFIXES = [
+    `${prefix}dash:`,
+    `${prefix}nsver:`,
+    `${prefix}v1:`,
+    `${prefix}v2:`,
+  ];
   const pattern = `${prefix}*`;
   let cursor = '0';
   let iterations = 0;
+  let deletedCount = 0;
   const MAX_ITERATIONS = 500;
 
   try {
@@ -387,23 +395,26 @@ async function flushAll() {
       cursor = nextCursor;
       iterations += 1;
 
-      const safeKeys = (keys || []).filter(
-        (k) =>
-          k.startsWith(prefix) &&
-          !protectedPrefixes.some((p) => k.startsWith(p)) &&
-          (k.includes(':dash:') || k.includes(':nsver:') || k.includes(':v1:') || k.includes(':v2:'))
+      const safeKeys = (keys || []).filter((k) =>
+        ALLOWED_CACHE_PREFIXES.some((allowed) => k.startsWith(allowed))
       );
 
       if (safeKeys.length > 0) {
         if (typeof client.unlink === 'function') {
-          await client.unlink(...safeKeys).catch(() => client.del(...safeKeys).catch(() => {}));
+          const n = await client.unlink(...safeKeys).catch(() => client.del(...safeKeys).catch(() => 0));
+          deletedCount += Number(n) || 0;
         } else {
-          await client.del(...safeKeys).catch(() => {});
+          const n = await client.del(...safeKeys).catch(() => 0);
+          deletedCount += Number(n) || 0;
         }
       }
     } while (cursor !== '0' && iterations < MAX_ITERATIONS);
-  } catch {
+
+    const partial = cursor !== '0';
+    return { completed: !partial, deletedCount, iterations, partial };
+  } catch (err) {
     metrics.errors += 1;
+    return { completed: false, deletedCount, iterations, partial: true, error: err?.message || 'SCAN failed' };
   }
 }
 

@@ -207,6 +207,16 @@ async function getQueueHealthMetrics() {
     degradedReasons.push('NO_ACTIVE_DISTRIBUTED_WORKERS');
   }
 
+  try {
+    const { getQueueRedisHealth } = require('./queueRedis');
+    const qRedis = await getQueueRedisHealth();
+    if (qRedis?.evictionSafe === false) {
+      degradedReasons.push(`UNSAFE_EVICTION_POLICY:${qRedis.evictionPolicy || 'unknown'}`);
+    }
+  } catch {
+    // non-fatal
+  }
+
   return {
     enabled: true,
     healthy: degradedReasons.length === 0,
@@ -224,10 +234,11 @@ async function getQueueHealthMetrics() {
   };
 }
 
-// Only explicitly idempotent queues are eligible for bulk manual retry.
-// MIGRATION is intentionally excluded from blind bulk retry to prevent duplicate record mutations.
+// Only truly idempotent DB-guarded queues are eligible for blind bulk manual retry.
+// NOTIFICATIONS is intentionally excluded from bulk retry because external SMS/WhatsApp/Email
+// delivery can duplicate if a worker crashes between provider API acceptance and job completion.
+// MIGRATION is intentionally excluded to prevent duplicate entity creation.
 const IDEMPOTENT_RETRY_QUEUES = new Set([
-  QUEUE_NAMES.NOTIFICATIONS,
   QUEUE_NAMES.BIOMETRIC_RETRY,
   QUEUE_NAMES.OUTBOX_EVENTS,
 ]);
