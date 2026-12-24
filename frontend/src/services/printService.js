@@ -921,7 +921,8 @@ let isPrinting = false;
 
 /**
  * Print an isolated HTML document using a hidden iframe.
- * Waits for logos/images before opening the print dialog.
+ * Guarantees exactly one print invocation per operation by ignoring the
+ * initial empty about:blank load event and guarding print/cleanup lifecycle.
  */
 export const printDocumentHtml = (html) => {
   if (!html || typeof document === 'undefined') return false;
@@ -938,7 +939,24 @@ export const printDocumentHtml = (html) => {
   iframe.style.border = '0';
   iframe.style.visibility = 'hidden';
 
+  let contentWritten = false;
+  let hasPrinted = false;
+  let cleanedUp = false;
+  let imageFallbackTimer = null;
+  let cleanupFallbackTimer = null;
+
   const cleanup = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    if (imageFallbackTimer) {
+      clearTimeout(imageFallbackTimer);
+      imageFallbackTimer = null;
+    }
+    if (cleanupFallbackTimer) {
+      clearTimeout(cleanupFallbackTimer);
+      cleanupFallbackTimer = null;
+    }
+    iframe.onload = null;
     setTimeout(() => {
       try {
         if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
@@ -949,38 +967,62 @@ export const printDocumentHtml = (html) => {
     }, 300);
   };
 
-  iframe.onload = () => {
+  const triggerPrintOnce = (win) => {
+    if (hasPrinted || cleanedUp) return;
+    hasPrinted = true;
+    if (imageFallbackTimer) {
+      clearTimeout(imageFallbackTimer);
+      imageFallbackTimer = null;
+    }
+    try {
+      win.onafterprint = cleanup;
+      win.focus();
+      win.print();
+      cleanupFallbackTimer = setTimeout(cleanup, 1500);
+    } catch {
+      cleanup();
+    }
+  };
+
+  const handleLoadedDocument = () => {
+    // Ignore initial empty about:blank load fired when the iframe is appended
+    if (!contentWritten || hasPrinted || cleanedUp) return;
     const win = iframe.contentWindow;
     const doc = iframe.contentDocument || win?.document;
-    if (!win || !doc) {
+    if (!win || !doc || !doc.body) {
       cleanup();
       return;
     }
-    const triggerPrint = () => {
-      try {
-        win.onafterprint = cleanup;
-        win.focus();
-        win.print();
-        setTimeout(cleanup, 1500);
-      } catch {
-        cleanup();
+    const hasContent = Boolean(doc.body.textContent?.trim() || doc.images?.length);
+    if (!hasContent) return;
+
+    iframe.onload = null;
+
+    const imgs = Array.from(doc.images || []);
+    let settled = false;
+    const proceed = () => {
+      if (settled || hasPrinted || cleanedUp) return;
+      settled = true;
+      triggerPrintOnce(win);
+    };
+
+    const waitForFontsAndProceed = () => {
+      if (doc.fonts && typeof doc.fonts.ready?.then === 'function') {
+        doc.fonts.ready.then(proceed, proceed);
+      } else {
+        proceed();
       }
     };
-    const imgs = Array.from(doc.images || []);
+
     if (imgs.length === 0) {
-      triggerPrint();
+      waitForFontsAndProceed();
       return;
     }
-    let settled = false;
-    const done = () => {
-      if (settled) return;
-      settled = true;
-      triggerPrint();
-    };
+
     let pending = imgs.length;
     const onLoadOrErr = () => {
       pending -= 1;
-      if (pending <= 0) done();
+      if (pending <= 0) waitForFontsAndProceed();
     };
     imgs.forEach((img) => {
       if (img.complete) onLoadOrErr();
@@ -989,18 +1031,27 @@ export const printDocumentHtml = (html) => {
         img.addEventListener('error', onLoadOrErr, { once: true });
       }
     });
-    setTimeout(done, 1200);
+    imageFallbackTimer = setTimeout(proceed, 1200);
   };
 
+  iframe.onload = handleLoadedDocument;
   document.body.appendChild(iframe);
+
   const doc = iframe.contentDocument || iframe.contentWindow?.document;
   if (!doc) {
     cleanup();
     return false;
   }
+
   doc.open();
   doc.write(html);
+  contentWritten = true;
   doc.close();
+
+  // Handle browsers where doc.close() completes synchronously without re-firing onload
+  if (doc.readyState === 'complete' && !hasPrinted && !cleanedUp) {
+    setTimeout(handleLoadedDocument, 0);
+  }
   return true;
 };
 
