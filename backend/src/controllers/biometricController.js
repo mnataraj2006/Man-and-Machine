@@ -640,7 +640,12 @@ const getStaffBiometricStatus = async (req, res, next) => {
 
 const getSupportedModels = async (req, res, next) => {
   try {
-    const data = biometricDeviceService.getSupportedDeviceCatalog();
+    const { getOrSetDomain } = require('../services/cacheRegistry');
+    const data = await getOrSetDomain(
+      'BIOMETRIC_CATALOG',
+      { tenantId: 'GLOBAL', branchScope: 'ALL', params: { type: 'supported-models' } },
+      () => Promise.resolve(biometricDeviceService.getSupportedDeviceCatalog())
+    );
     res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);

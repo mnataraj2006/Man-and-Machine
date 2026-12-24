@@ -4378,10 +4378,18 @@ const getMembershipPlans = async (req, res, next) => {
       });
     }
 
+    const { getOrSetDomain } = require('../services/cacheRegistry');
+    const tenantCacheKey = tenantFilter.tenantId ? String(tenantFilter.tenantId) : 'GLOBAL';
+    const branchCacheScope = branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId) ? String(branchId) : 'ALL';
     const scopeQuery = baseScopeConditions.length > 0 ? { $and: baseScopeConditions } : {};
-    const allScopedPlans = await MembershipPlan.find(scopeQuery)
-      .populate('branchPricing.branchId', 'name city code')
-      .lean();
+    const allScopedPlans = await getOrSetDomain(
+      'MEMBERSHIP_PLANS',
+      { tenantId: tenantCacheKey, branchScope: branchCacheScope, params: { catalog: 'all' } },
+      () =>
+        MembershipPlan.find(scopeQuery)
+          .populate('branchPricing.branchId', 'name city code')
+          .lean()
+    );
 
     const enrichPlan = (p) => {
       const effectivePlanType = classifyPlanType(p.durationDays, p.planType);

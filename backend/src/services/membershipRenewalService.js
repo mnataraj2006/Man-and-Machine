@@ -747,7 +747,7 @@ async function executeMembershipRenewal({
             status: 'PROCESSING',
           },
         },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
     } catch (dupErr) {
       if (dupErr.code === 11000) {

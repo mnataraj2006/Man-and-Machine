@@ -44,13 +44,28 @@ const getSummary = async (req, res, next) => {
     if (branchId && branchId !== 'ALL' && branchId !== 'all' && getTenantId(req)) {
       await assertBranchBelongsToTenant(branchId, req);
     }
-    const summary = await financeService.computeFinanceSummary({
-      tenantId: getTenantId(req),
-      branchId,
-      startDate,
-      endDate,
-      sourceOrigin,
-    });
+    const { getOrSetDomain } = require('../services/cacheRegistry');
+    const tenantId = getTenantId(req);
+    const summary = await getOrSetDomain(
+      'FINANCE_SUMMARY',
+      {
+        tenantId: tenantId || 'GLOBAL',
+        branchScope: String(branchId || 'ALL'),
+        params: {
+          startDate: startDate || '',
+          endDate: endDate || '',
+          sourceOrigin: sourceOrigin || 'ALL',
+        },
+      },
+      () =>
+        financeService.computeFinanceSummary({
+          tenantId,
+          branchId,
+          startDate,
+          endDate,
+          sourceOrigin,
+        })
+    );
 
     res.status(200).json({
       success: true,

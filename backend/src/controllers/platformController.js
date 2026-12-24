@@ -33,7 +33,8 @@ const getMe = async (req, res) => {
 
 const getDashboard = async (req, res, next) => {
   try {
-    const data = await platformService.getPlatformDashboard({
+    const { getOrSetDomain } = require('../services/cacheRegistry');
+    const q = {
       days: req.query?.days,
       from: req.query?.from,
       to: req.query?.to,
@@ -45,7 +46,15 @@ const getDashboard = async (req, res, next) => {
       gymSortDir: req.query?.gymSortDir,
       gymPage: req.query?.gymPage,
       gymLimit: req.query?.gymLimit,
-    });
+    };
+    const isForceRefresh = String(q.refresh || '').toLowerCase() === 'true';
+    const data = isForceRefresh
+      ? await platformService.getPlatformDashboard(q)
+      : await getOrSetDomain(
+          'PLATFORM_OVERVIEW',
+          { params: { ...q, refresh: '' } },
+          () => platformService.getPlatformDashboard(q)
+        );
     res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);
@@ -174,7 +183,12 @@ const listInvoices = async (req, res, next) => {
 
 const getRevenueReport = async (req, res, next) => {
   try {
-    const data = await platformService.getRevenueReport(req.query);
+    const { getOrSetDomain } = require('../services/cacheRegistry');
+    const data = await getOrSetDomain(
+      'PLATFORM_ANALYTICS',
+      { params: { report: 'revenue', ...(req.query || {}) } },
+      () => platformService.getRevenueReport(req.query)
+    );
     res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);

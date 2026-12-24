@@ -1,5 +1,6 @@
 const Branch = require('../models/Branch');
 const Tenant = require('../models/Tenant');
+const { getOrSetDomain } = require('../services/cacheRegistry');
 
 /**
  * @route   GET /api/branches
@@ -30,21 +31,28 @@ const getBranches = async (req, res, next) => {
     branchFilter.tenantId = tenant._id;
     publicTenant = { name: tenant.name, slug: tenant.slug, logoUrl: tenant.logoUrl || null };
 
-    const branches = await Branch.find(branchFilter).sort({ city: 1 }).lean();
-    return res.status(200).json({
-      success: true,
-      count: branches.length,
-      ...(publicTenant ? { tenant: publicTenant } : {}),
-      branches: branches.map((b) => ({
-        id: b._id,
-        _id: b._id,
-        name: b.name,
-        city: b.city,
-        address: b.address,
-        phone: b.phone,
-        openingHours: b.openingHours,
-      })),
-    });
+    const responsePayload = await getOrSetDomain(
+      'BRANCHES',
+      { tenantId: String(tenant._id), branchScope: 'PUBLIC_LIST', params: { slug: rawSlug } },
+      async () => {
+        const branches = await Branch.find(branchFilter).sort({ city: 1 }).lean();
+        return {
+          success: true,
+          count: branches.length,
+          ...(publicTenant ? { tenant: publicTenant } : {}),
+          branches: branches.map((b) => ({
+            id: b._id,
+            _id: b._id,
+            name: b.name,
+            city: b.city,
+            address: b.address,
+            phone: b.phone,
+            openingHours: b.openingHours,
+          })),
+        };
+      }
+    );
+    return res.status(200).json(responsePayload);
   } catch (error) {
     next(error);
   }
