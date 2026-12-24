@@ -206,6 +206,32 @@ const membershipSchema = new mongoose.Schema(
       trim: true,
       default: undefined,
     },
+    sourceMembershipId: {
+      type: String,
+      trim: true,
+      default: '',
+      index: true,
+    },
+    sourceMemberId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    sourcePlatform: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    migrationSessionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'MigrationSession',
+      default: null,
+    },
+    eligibilityStatus: {
+      type: String,
+      enum: ['ACTIVE', 'EXPIRED', 'FUTURE', 'FROZEN', 'SUSPENDED', 'CANCELLED', 'UNKNOWN', ''],
+      default: '',
+    },
     paidAmount: {
       type: Number,
       default: 0,

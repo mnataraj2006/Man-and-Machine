@@ -294,9 +294,62 @@ const UNIVERSAL_MEMBER_FIELDS = [
   },
 ];
 
+const MEMBERSHIP_EXTRA_FIELDS = [
+  {
+    key: 'sourceMembershipId',
+    label: 'Source Membership ID',
+    group: FIELD_GROUPS.MEMBERSHIP,
+    required: false,
+    aliases: ['membership_id', 'source_membership_id', 'subscription_id', 'enrollment_no', 'contract_id', 'package_id'],
+  },
+  {
+    key: 'memberRef',
+    label: 'Source Member Reference',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['member_ref', 'member_reference', 'source_member_ref', 'source_member_reference', 'source_member_id', 'member_code', 'client_ref', 'customer_id'],
+  },
+  {
+    key: 'freezeStartDate',
+    label: 'Freeze Start Date',
+    group: FIELD_GROUPS.MEMBERSHIP,
+    required: false,
+    aliases: ['freeze_start', 'freeze_start_date', 'frozen_from', 'pause_start', 'hold_start'],
+  },
+  {
+    key: 'freezeEndDate',
+    label: 'Freeze End Date',
+    group: FIELD_GROUPS.MEMBERSHIP,
+    required: false,
+    aliases: ['freeze_end', 'freeze_end_date', 'frozen_until', 'pause_end', 'hold_end'],
+  },
+  {
+    key: 'freezeReason',
+    label: 'Freeze / Suspension Reason',
+    group: FIELD_GROUPS.MEMBERSHIP,
+    required: false,
+    aliases: ['freeze_reason', 'hold_reason', 'suspension_reason', 'pause_reason'],
+  },
+];
+
 const FIELD_DEFINITIONS = {
   MEMBERS: UNIVERSAL_MEMBER_FIELDS,
-  MEMBERSHIPS: UNIVERSAL_MEMBER_FIELDS.map((f) => {
+  MEMBERSHIP_PLANS: [
+    { key: 'sourcePlanId', label: 'Source Plan ID', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['plan_id', 'source_plan_id', 'package_id', 'plan_code', 'code'] },
+    { key: 'planName', label: 'Plan Name', group: FIELD_GROUPS.MEMBERSHIP, required: true, aliases: ['plan_name', 'name', 'membership_plan', 'package_name', 'package', 'title'] },
+    { key: 'description', label: 'Description', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['description', 'details', 'notes', 'summary'] },
+    { key: 'durationDays', label: 'Duration', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['duration', 'duration_days', 'days', 'validity', 'validity_days', 'term'] },
+    { key: 'durationUnit', label: 'Duration Unit', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['duration_unit', 'unit', 'validity_unit', 'period_unit'] },
+    { key: 'price', label: 'Membership Price', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['price', 'base_price', 'amount', 'fee', 'fees', 'rate', 'cost', 'plan_price'] },
+    { key: 'joiningFee', label: 'Registration / Joining Fee', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['joining_fee', 'registration_fee', 'admission_fee', 'signup_fee'] },
+    { key: 'taxRatePercent', label: 'Tax Rate (%)', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['tax', 'tax_rate', 'tax_percent', 'gst', 'gst_percent'] },
+    { key: 'discountAmount', label: 'Discount', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['discount', 'discount_amount', 'discount_value'] },
+    { key: 'status', label: 'Plan Status', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['status', 'plan_status', 'active', 'is_active', 'state'] },
+    { key: 'branchName', label: 'Branch', group: FIELD_GROUPS.ORGANIZATION, required: false, aliases: ['branch', 'branch_name', 'center', 'club', 'outlet'] },
+    { key: 'accessType', label: 'Access Scope', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['access_type', 'access_scope', 'branch_access'] },
+    { key: 'biometricAccessEligible', label: 'Biometric Access Eligible', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['biometric_eligible', 'biometric_access', 'door_access'] },
+  ],
+  MEMBERSHIPS: [...MEMBERSHIP_EXTRA_FIELDS, ...UNIVERSAL_MEMBER_FIELDS].map((f) => {
     if (['planName', 'startDate', 'expiryDate'].includes(f.key)) {
       return { ...f, required: true };
     }
@@ -461,13 +514,20 @@ const isSafeTokenMatch = (norm, alias) => {
   return shorter.every((tok) => tok.length >= 3 && longer.includes(tok));
 };
 
+const resolveCanonicalCategory = (category = 'MEMBERS') => {
+  const clean = String(category || 'MEMBERS').toUpperCase();
+  if (clean === 'ACTIVE_MEMBERS' || clean === 'ALL_MEMBERS') return 'MEMBERS';
+  return clean;
+};
+
 const scoreHeaderCells = (cells = [], category = 'ALL') => {
   const nonEmpty = cells.map((c) => String(c || '').trim()).filter(Boolean);
   if (nonEmpty.length === 0) return { score: -100, exactMatches: 0, nonEmptyCount: 0 };
 
+  const canonicalCategory = resolveCanonicalCategory(category);
   const targetDefs =
-    category && category !== 'ALL' && FIELD_DEFINITIONS[category]
-      ? FIELD_DEFINITIONS[category]
+    canonicalCategory && canonicalCategory !== 'ALL' && FIELD_DEFINITIONS[canonicalCategory]
+      ? FIELD_DEFINITIONS[canonicalCategory]
       : UNIVERSAL_MEMBER_FIELDS;
 
   let score = 0;
@@ -499,7 +559,8 @@ const scoreHeaderCells = (cells = [], category = 'ALL') => {
 };
 
 const suggestColumnMappings = ({ category = 'MEMBERS', headers = [], sampleRows = [], scenario = 'SOFTWARE_ONLY' }) => {
-  const defs = FIELD_DEFINITIONS[category] || UNIVERSAL_MEMBER_FIELDS;
+  const canonicalCategory = resolveCanonicalCategory(category);
+  const defs = FIELD_DEFINITIONS[canonicalCategory] || UNIVERSAL_MEMBER_FIELDS;
   const suggestions = {};
   const details = [];
   const usedTargets = new Set();

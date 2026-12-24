@@ -504,12 +504,22 @@ export default function MigrationResultsPanel({
                 <div className="text-base font-semibold text-emerald-800 mt-0.5">
                   {syncSummary.acknowledged || 0}
                 </div>
+                {(syncSummary.verified !== undefined || syncSummary.acknowledgedOnly !== undefined) && (
+                  <div className="text-[10px] text-emerald-700/80 mt-0.5">
+                    Verified: {syncSummary.verified || 0} · Ack only: {syncSummary.acknowledgedOnly || 0}
+                  </div>
+                )}
               </div>
               <div className="p-2.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
                 <div className="text-[var(--text-muted)]">Queued / Processing</div>
                 <div className="text-base font-semibold text-[var(--text-primary)] mt-0.5">
-                  {(syncSummary.queued || 0) + syncProcessingCount}
+                  {(syncSummary.queued || 0) + (syncSummary.retrying || 0) + syncProcessingCount}
                 </div>
+                {((syncSummary.retrying || 0) > 0 || (syncSummary.blocked || 0) > 0) && (
+                  <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                    Retrying: {syncSummary.retrying || 0} · Blocked: {syncSummary.blocked || 0}
+                  </div>
+                )}
               </div>
               {((syncSummary.outboxPending || 0) > 0 || (syncSummary.outboxProcessing || 0) > 0 || (syncSummary.outboxDeadLetter || 0) > 0) && (
                 <div className="p-2.5 rounded-md bg-amber-50 border border-amber-200 col-span-2">

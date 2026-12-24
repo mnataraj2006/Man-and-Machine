@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const tenantPlugin = require('./plugins/tenantPlugin');
+const { MIGRATION_CATEGORIES } = require('./MigrationSession');
 
 const migrationStagingRecordSchema = new mongoose.Schema(
   {
@@ -20,9 +21,19 @@ const migrationStagingRecordSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    sourceFileName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    sourceRowNumber: {
+      type: Number,
+      default: null,
+      min: 1,
+    },
     category: {
       type: String,
-      enum: ['MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'INVOICES', 'REFUNDS', 'FINANCIAL_COMBINED', 'ATTENDANCE', 'TRAINERS', 'EMPLOYEES', 'BIOMETRIC_MAPPINGS'],
+      enum: MIGRATION_CATEGORIES,
       required: true,
       index: true,
     },
@@ -59,6 +70,25 @@ const migrationStagingRecordSchema = new mongoose.Schema(
     validationErrors: {
       type: [String],
       default: [],
+    },
+    duplicateOfRecordId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'MigrationStagingRecord',
+      default: null,
+    },
+    duplicateOfSourceId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    duplicateOfFileName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    duplicateOfRowNumber: {
+      type: Number,
+      default: null,
     },
     matchStatus: {
       type: String,
@@ -243,6 +273,7 @@ const migrationStagingRecordSchema = new mongoose.Schema(
 );
 
 migrationStagingRecordSchema.index({ sessionId: 1, category: 1, rowIndex: 1 });
+migrationStagingRecordSchema.index({ sessionId: 1, sourceId: 1, rowIndex: 1 });
 migrationStagingRecordSchema.index({ sessionId: 1, executionStatus: 1, batchNumber: 1 });
 migrationStagingRecordSchema.index({ sessionId: 1, matchStatus: 1 });
 migrationStagingRecordSchema.index({ tenantId: 1, sessionId: 1, fingerprint: 1 }, { unique: true });

@@ -198,6 +198,9 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
         setBranches(res.branches);
       }
     } catch (err) {
+      if (err?.name === 'AbortError' || /superseded/i.test(String(err?.message || ''))) {
+        return;
+      }
       console.error('Failed to load branches in AdminLayout:', err);
     }
   };

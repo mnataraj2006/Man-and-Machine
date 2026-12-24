@@ -249,6 +249,13 @@ function getDefaultOutboxHandlers() {
           (existingMapping.subjectType || 'CLIENT') === 'CLIENT' &&
           String(existingMapping.clientProfileId) === String(clientProfile._id);
 
+        // Never overwrite another person's biometric identity on the device!
+        if (existingMapping && !isSameSubject) {
+          throw new Error(
+            `PIN "${pinToMap}" on device "${device.deviceName || device.serialNumber}" is already mapped to another user; manual conflict resolution required.`
+          );
+        }
+
         if (existingDiscovered && isSameSubject) {
           const { syncBiometricAccessForClient } = require('./membershipEligibilityService');
           await syncBiometricAccessForClient(clientProfile, {
@@ -264,6 +271,12 @@ function getDefaultOutboxHandlers() {
           adminUser: p.actorUserId ? { _id: p.actorUserId, role: 'ADMIN', tenantId } : null,
           remoteAdapter: admsRemoteAdapter,
         });
+
+        // Always evaluate & apply authoritative membership-based VALID/INVALID access group after provisioning
+        const { syncBiometricAccessForClient } = require('./membershipEligibilityService');
+        await syncBiometricAccessForClient(clientProfile, {
+          actorUserId: p.actorUserId || null,
+        }).catch(() => {});
         return;
       }
 
@@ -279,6 +292,21 @@ function getDefaultOutboxHandlers() {
         branchId,
       });
       if (!enrollment || enrollment.status === 'REVOKED') return;
+
+      const existingMappingEmp = await BiometricUserMapping.findOne({
+        tenantId,
+        deviceId: device._id,
+        biometricUserId: pinToMap,
+        status: 'ACTIVE',
+      }).lean();
+      if (
+        existingMappingEmp &&
+        (existingMappingEmp.subjectType !== 'EMPLOYEE' || String(existingMappingEmp.employeeId) !== String(employee._id))
+      ) {
+        throw new Error(
+          `Employee PIN "${pinToMap}" on device "${device.deviceName || device.serialNumber}" collides with another active user; manual resolution required.`
+        );
+      }
 
       await syncEnrollmentDeviceUser({
         enrollment,

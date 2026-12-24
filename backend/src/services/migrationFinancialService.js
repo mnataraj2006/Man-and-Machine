@@ -931,38 +931,49 @@ const executeFinancialSession = async ({ session, actorUserId }) => {
           if (srcInvNo) invoiceMapBySourceNo.set(srcInvNo.toLowerCase(), createdInv._id);
           if (srcInvId) invoiceMapBySourceNo.set(srcInvId.toLowerCase(), createdInv._id);
 
-          // If FINANCIAL_COMBINED also has a payment amount, create the linked Payment record
+          // If FINANCIAL_COMBINED also has a payment amount, create the linked Payment record (idempotent)
           if (category === 'FINANCIAL_COMBINED' && Number(d.paidAmount || d.amount || 0) > 0) {
             const payAmt = Number(d.paidAmount || d.amount || 0);
             const payDate = d.paymentDate ? new Date(d.paymentDate) : invDate;
             const txId = `MIG-PAY-${String(session._id).slice(-6).toUpperCase()}-${String(rec.rowIndex + 1).padStart(4, '0')}`;
-            const idempKey = `mig:${tenantId}:COMB:${d.sourcePaymentId || d.transactionRef || `${session._id}:${rec.rowIndex}`}`;
+            const platformKey = String(sourcePlatform || 'GENERIC_SPREADSHEET').trim().toUpperCase();
+            const idempKey = `mig:${tenantId}:${platformKey}:COMB:${d.sourcePaymentId || d.transactionRef || `${session._id}:${rec.rowIndex}`}`;
 
-            await Payment.create({
+            const existingCombinedPay = await Payment.findOne({
               tenantId,
-              userId: profile.userId || null,
-              clientProfileId: profile._id,
-              branchId,
-              invoiceId: createdInv._id,
-              transactionId: txId,
-              referenceNumber: d.transactionRef || '',
-              idempotencyKey: idempKey,
-              description: d.description || `Historical payment (${d.transactionRef || srcInvNo || txId})`,
-              amount: payAmt,
-              paymentMethod: d.paymentMethod || 'OTHER',
-              status: d.paymentStatus || 'PAID',
-              date: payDate,
-              notes: d.notes || '',
-              createdBy: actorUserId,
-              sourceOrigin: 'MIGRATED',
-              migrationSessionId: session._id,
-              sourcePaymentId: d.sourcePaymentId || d.transactionRef || '',
-              sourcePlatform,
-              sourcePaymentMethodLabel: d.sourcePaymentMethodLabel || '',
-              currency: d.currency || 'INR',
-              migrationMetadata: d.extraMetadata || null,
-            });
-            await recalculateMigratedInvoice(createdInv._id);
+              $or: [
+                { idempotencyKey: idempKey },
+                ...(d.sourcePaymentId ? [{ sourcePaymentId: d.sourcePaymentId, sourcePlatform }] : []),
+              ],
+            }).lean();
+
+            if (!existingCombinedPay) {
+              await Payment.create({
+                tenantId,
+                userId: profile.userId || null,
+                clientProfileId: profile._id,
+                branchId,
+                invoiceId: createdInv._id,
+                transactionId: txId,
+                referenceNumber: d.transactionRef || '',
+                idempotencyKey: idempKey,
+                description: d.description || `Historical payment (${d.transactionRef || srcInvNo || txId})`,
+                amount: payAmt,
+                paymentMethod: d.paymentMethod || 'OTHER',
+                status: d.paymentStatus || 'PAID',
+                date: payDate,
+                notes: d.notes || '',
+                createdBy: actorUserId,
+                sourceOrigin: 'MIGRATED',
+                migrationSessionId: session._id,
+                sourcePaymentId: d.sourcePaymentId || d.transactionRef || '',
+                sourcePlatform,
+                sourcePaymentMethodLabel: d.sourcePaymentMethodLabel || '',
+                currency: d.currency || 'INR',
+                migrationMetadata: d.extraMetadata || null,
+              });
+              await recalculateMigratedInvoice(createdInv._id);
+            }
           }
 
           rec.createdTargetModel = 'Invoice';

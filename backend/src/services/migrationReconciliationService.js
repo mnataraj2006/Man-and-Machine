@@ -82,7 +82,149 @@ const areNamesLikelySamePerson = (nameA, nameB) => {
   return overlap >= Math.min(tokensA.length, tokensB.size) && overlap >= 1;
 };
 
-const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, sourceId = '', rowIndex = 0 }) => {
+const MEMBER_CATEGORY_GROUP = ['MEMBERS', 'ACTIVE_MEMBERS', 'ALL_MEMBERS'];
+
+const getLocalDateKey = (date, timeZone = 'Asia/Kolkata') => {
+  if (!date) return '';
+  const dt = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(dt.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(dt);
+  } catch {
+    return dt.toISOString().slice(0, 10);
+  }
+};
+
+/**
+ * Centralized timezone-aware membership eligibility determination for migration.
+ * Never lets an imported ACTIVE status override expired dates, freeze, suspension, or cancellation.
+ * Flags conflicts when imported status disagrees with start/expiry dates.
+ */
+const evaluateImportedMembershipStatus = ({
+  startDate = null,
+  expiryDate = null,
+  importedStatus = '',
+  freezeStartDate = null,
+  freezeEndDate = null,
+  timezone = 'Asia/Kolkata',
+  now = new Date(),
+} = {}) => {
+  const raw = String(importedStatus || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+  const todayKey = getLocalDateKey(now, timezone);
+  const startKey = getLocalDateKey(startDate, timezone);
+  const expiryKey = getLocalDateKey(expiryDate, timezone);
+  const freezeStartKey = getLocalDateKey(freezeStartDate, timezone);
+  const freezeEndKey = getLocalDateKey(freezeEndDate, timezone);
+
+  let hasConflict = false;
+  let conflictReason = '';
+
+  const isExplicitlyCancelled = ['CANCELLED', 'CANCELED', 'TERMINATED', 'REVOKED'].includes(raw);
+  const isExplicitlySuspended = ['PAUSED', 'SUSPENDED', 'HOLD', 'ON_HOLD'].includes(raw);
+  const isExplicitlyFrozen = ['FROZEN', 'FREEZE'].includes(raw) || Boolean(
+    freezeStartKey && (!freezeEndKey || freezeEndKey >= todayKey) && freezeStartKey <= todayKey
+  );
+  const isExplicitlyExpired = ['EXPIRED', 'INACTIVE', 'ENDED', 'COMPLETED'].includes(raw);
+  const isExplicitlyActive = ['ACTIVE', 'RUNNING', 'VALID', 'CURRENT'].includes(raw);
+  const isExplicitlyFuture = ['FUTURE', 'UPCOMING', 'SCHEDULED', 'PENDING'].includes(raw);
+
+  if (isExplicitlyCancelled) {
+    return {
+      status: 'CANCELLED',
+      eligibilityStatus: 'CANCELLED',
+      hasConflict: false,
+      conflictReason: '',
+    };
+  }
+
+  if (isExplicitlyFrozen) {
+    return {
+      status: 'FROZEN',
+      eligibilityStatus: 'FROZEN',
+      hasConflict: false,
+      conflictReason: '',
+    };
+  }
+
+  if (isExplicitlySuspended) {
+    return {
+      status: 'PAUSED',
+      eligibilityStatus: 'SUSPENDED',
+      hasConflict: false,
+      conflictReason: '',
+    };
+  }
+
+  if (!expiryKey) {
+    return {
+      status: isExplicitlyExpired ? 'EXPIRED' : isExplicitlyFuture ? 'UPCOMING' : 'PENDING',
+      eligibilityStatus: isExplicitlyExpired ? 'EXPIRED' : isExplicitlyFuture ? 'FUTURE' : 'UNKNOWN',
+      hasConflict: isExplicitlyActive,
+      conflictReason: isExplicitlyActive
+        ? 'Imported status is ACTIVE but expiry date is missing; manual review required.'
+        : '',
+    };
+  }
+
+  if (expiryKey < todayKey) {
+    if (isExplicitlyActive) {
+      hasConflict = true;
+      conflictReason = `Imported status is ACTIVE but membership expired on ${expiryKey} (today is ${todayKey}).`;
+    }
+    return {
+      status: 'EXPIRED',
+      eligibilityStatus: 'EXPIRED',
+      hasConflict,
+      conflictReason,
+    };
+  }
+
+  if (startKey && startKey > todayKey) {
+    if (isExplicitlyExpired) {
+      hasConflict = true;
+      conflictReason = `Imported status is EXPIRED but membership starts in the future (${startKey}).`;
+    }
+    return {
+      status: 'UPCOMING',
+      eligibilityStatus: 'FUTURE',
+      hasConflict,
+      conflictReason,
+    };
+  }
+
+  // Date range spans today -> ACTIVE by date
+  if (isExplicitlyExpired) {
+    hasConflict = true;
+    conflictReason = `Imported status is EXPIRED but membership dates (${startKey || '—'} to ${expiryKey}) are currently valid.`;
+  }
+
+  return {
+    status: 'ACTIVE',
+    eligibilityStatus: 'ACTIVE',
+    hasConflict,
+    conflictReason,
+  };
+};
+
+const getLogicalCategory = (category = 'MEMBERS') => {
+  const upper = String(category || 'MEMBERS').toUpperCase();
+  if (MEMBER_CATEGORY_GROUP.includes(upper)) return 'MEMBERS';
+  return upper;
+};
+
+const getLogicalCategoryFilter = (category = 'MEMBERS') => {
+  const logical = getLogicalCategory(category);
+  return logical === 'MEMBERS' ? { $in: MEMBER_CATEGORY_GROUP } : logical;
+};
+
+const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, sourceId = '', sourcePlatform = 'GENERIC_SPREADSHEET', rowIndex = 0 }) => {
+  const effectiveCategory = getLogicalCategory(category);
+  const platformKey = String(sourcePlatform || 'GENERIC_SPREADSHEET').trim().toUpperCase();
   const memberKey = String(
     normalized.legacyMemberId || normalized.biometricPin || normalized.memberRef || normalized.phone || normalized.email || normalized.fullName || ''
   )
@@ -92,32 +234,47 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, s
   let baseKey = '';
   let useOccurrence = false;
 
-  if (category === 'PAYMENTS') {
+  if (effectiveCategory === 'PAYMENTS') {
     if (normalized.transactionRef) {
-      baseKey = `PAY:REF:${String(normalized.transactionRef).trim().toUpperCase()}`;
+      baseKey = `PAY:REF:${platformKey}:${String(normalized.transactionRef).trim().toUpperCase()}`;
     } else {
       const dt = normalized.paymentDate ? new Date(normalized.paymentDate).toISOString().slice(0, 10) : '';
       baseKey = `PAY:CANON:${memberKey}:${dt}:${Number(normalized.amount || 0).toFixed(2)}:${normalized.paymentMethod || 'CASH'}`;
       useOccurrence = true;
     }
-  } else if (category === 'ATTENDANCE') {
+  } else if (effectiveCategory === 'ATTENDANCE') {
     const dt = normalized.eventTime ? new Date(normalized.eventTime).toISOString() : '';
     baseKey = `ATT:CANON:${memberKey}:${dt}:${normalized.eventType || 'UNKNOWN'}:${normalized.deviceSerial || ''}`;
     useOccurrence = true;
-  } else if (category === 'MEMBERSHIPS') {
-    const sDt = normalized.startDate ? new Date(normalized.startDate).toISOString().slice(0, 10) : '';
-    const eDt = normalized.expiryDate ? new Date(normalized.expiryDate).toISOString().slice(0, 10) : '';
-    baseKey = `MS:CANON:${memberKey}:${String(normalized.planName || '').trim().toUpperCase()}:${sDt}:${eDt}`;
-  } else if (category === 'MEMBERS') {
+  } else if (effectiveCategory === 'MEMBERSHIP_PLANS') {
+    const srcPlanId = String(normalized.sourcePlanId || '').trim().toUpperCase();
+    if (srcPlanId) {
+      baseKey = `PLAN:ID:${platformKey}:${srcPlanId}`;
+    } else {
+      const pName = String(normalized.planName || '').trim().toUpperCase();
+      const dur = normalized.durationDays ?? 'NONE';
+      const pr = normalized.price ?? 'NONE';
+      baseKey = `PLAN:NAME:${pName}:${dur}:${pr}`;
+    }
+  } else if (effectiveCategory === 'MEMBERSHIPS') {
+    const srcMemId = String(normalized.sourceMembershipId || '').trim().toUpperCase();
+    if (srcMemId) {
+      baseKey = `MS:ID:${platformKey}:${srcMemId}`;
+    } else {
+      const sDt = normalized.startDate ? new Date(normalized.startDate).toISOString().slice(0, 10) : '';
+      const eDt = normalized.expiryDate ? new Date(normalized.expiryDate).toISOString().slice(0, 10) : '';
+      baseKey = `MS:CANON:${memberKey}:${String(normalized.planName || '').trim().toUpperCase()}:${sDt}:${eDt}`;
+    }
+  } else if (effectiveCategory === 'MEMBERS') {
     baseKey = `MEM:CANON:${memberKey}`;
-  } else if (category === 'BIOMETRIC_MAPPINGS') {
+  } else if (effectiveCategory === 'BIOMETRIC_MAPPINGS') {
     baseKey = `BIO:CANON:${normalized.biometricPin || ''}:${normalized.deviceSerial || ''}`;
-  } else if (category === 'TRAINERS') {
+  } else if (effectiveCategory === 'TRAINERS') {
     baseKey = `TRN:CANON:${normalized.email || normalized.phone || normalized.fullName || ''}`;
-  } else if (category === 'EMPLOYEES') {
+  } else if (effectiveCategory === 'EMPLOYEES') {
     baseKey = `EMP:CANON:${normalized.legacyEmployeeId || normalized.phone || normalized.email || normalized.fullName || ''}`;
   } else {
-    baseKey = `${category}:${memberKey}`;
+    baseKey = `${effectiveCategory}:${memberKey}`;
     useOccurrence = true;
   }
 
@@ -205,11 +362,57 @@ const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO'
     out.membershipDuration = Number.isFinite(dur) && dur > 0 ? dur : null;
   }
 
-  if (category === 'MEMBERS' || category === 'MEMBERSHIPS') {
+  if (category === 'MEMBERSHIP_PLANS') {
+    out.sourcePlanId = String(out.sourcePlanId || '').trim();
+    out.planName = normalizePlanName(out.planName);
+    out.description = String(out.description || '').trim();
+    const rawUnit = String(out.durationUnit || '').trim().toUpperCase();
+    out.durationUnit = ['DAY', 'DAYS', 'WEEK', 'WEEKS', 'MONTH', 'MONTHS', 'YEAR', 'YEARS'].includes(rawUnit)
+      ? rawUnit.replace(/S$/, '')
+      : '';
+    if (out.durationDays !== undefined && out.durationDays !== '') {
+      const rawDurStr = String(out.durationDays).trim().toLowerCase();
+      const numMatch = rawDurStr.match(/(\d+(?:\.\d+)?)/);
+      const parsedNum = numMatch ? Number(numMatch[1]) : NaN;
+      if (Number.isFinite(parsedNum) && parsedNum > 0) {
+        if (out.durationUnit === 'YEAR' || /year|yr/.test(rawDurStr)) out.durationDays = Math.round(parsedNum * 365);
+        else if (out.durationUnit === 'MONTH' || /month|mo/.test(rawDurStr)) out.durationDays = Math.round(parsedNum * 30);
+        else if (out.durationUnit === 'WEEK' || /week|wk/.test(rawDurStr)) out.durationDays = Math.round(parsedNum * 7);
+        else out.durationDays = Math.round(parsedNum);
+      } else {
+        out.durationDays = null;
+      }
+    } else {
+      out.durationDays = null;
+    }
+    const parseOptNum = (v) => {
+      if (v === undefined || v === null || String(v).trim() === '') return null;
+      const n = normalizeCurrency(v);
+      return Number.isFinite(n) ? n : NaN;
+    };
+    out.price = parseOptNum(out.price);
+    out.joiningFee = parseOptNum(out.joiningFee);
+    out.taxRatePercent = parseOptNum(out.taxRatePercent);
+    out.discountAmount = parseOptNum(out.discountAmount);
+    const rawSt = String(out.status || 'ACTIVE').trim().toUpperCase();
+    out.status = ['INACTIVE', 'ARCHIVED', 'DISCONTINUED', 'EXPIRED', 'DISABLED'].includes(rawSt)
+      ? 'DISCONTINUED'
+      : 'ACTIVE';
+    const rawBio = String(out.biometricAccessEligible ?? '').trim().toUpperCase();
+    out.biometricAccessEligible = ['NO', 'FALSE', '0', 'N'].includes(rawBio) ? false : true;
+    const rawAccess = String(out.accessType || '').trim().toUpperCase();
+    out.accessType = ['ALL_BRANCHES', 'SELECTED_BRANCHES', 'SINGLE_BRANCH'].includes(rawAccess)
+      ? rawAccess
+      : 'SINGLE_BRANCH';
+  } else if (category === 'MEMBERS' || category === 'MEMBERSHIPS') {
+    if (out.sourceMembershipId !== undefined) out.sourceMembershipId = String(out.sourceMembershipId || '').trim();
+    if (out.freezeReason !== undefined) out.freezeReason = String(out.freezeReason || '').trim();
     if (out.dateOfBirth) out.dateOfBirth = parseFlexibleDate(out.dateOfBirth, dateFormat);
     if (out.joiningDate) out.joiningDate = parseFlexibleDate(out.joiningDate, dateFormat);
     if (out.startDate) out.startDate = parseFlexibleDate(out.startDate, dateFormat);
     if (out.expiryDate) out.expiryDate = parseFlexibleDate(out.expiryDate, dateFormat);
+    if (out.freezeStartDate) out.freezeStartDate = parseFlexibleDate(out.freezeStartDate, dateFormat);
+    if (out.freezeEndDate) out.freezeEndDate = parseFlexibleDate(out.freezeEndDate, dateFormat);
     if (out.paymentDate) out.paymentDate = parseFlexibleDate(out.paymentDate, dateFormat);
     if (out.amount !== undefined) out.amount = normalizeCurrency(out.amount);
     if (out.discountAmount !== undefined) out.discountAmount = normalizeCurrency(out.discountAmount);
@@ -219,18 +422,26 @@ const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO'
     if (out.transactionRef !== undefined) out.transactionRef = String(out.transactionRef || '').trim();
     if (out.membershipStatus) {
       const ms = String(out.membershipStatus).trim().toUpperCase();
-      out.membershipStatus = ['ACTIVE', 'EXPIRED', 'PAUSED', 'FROZEN', 'CANCELLED', 'PENDING'].includes(ms) ? ms : '';
+      out.membershipStatus = ['ACTIVE', 'EXPIRED', 'PAUSED', 'SUSPENDED', 'FROZEN', 'CANCELLED', 'PENDING', 'UPCOMING', 'FUTURE'].includes(ms) ? ms : '';
     }
-    if (out.status) {
+    if (category === 'MEMBERSHIPS') {
+      const rawSt = String(out.status || out.membershipStatus || '').trim().toUpperCase();
+      out.importedStatus = rawSt;
+      const evalRes = evaluateImportedMembershipStatus({
+        startDate: out.startDate,
+        expiryDate: out.expiryDate,
+        importedStatus: rawSt,
+        freezeStartDate: out.freezeStartDate,
+        freezeEndDate: out.freezeEndDate,
+        timezone: sessionConfig?.timezone || 'Asia/Kolkata',
+      });
+      out.status = evalRes.status;
+      out.eligibilityStatus = evalRes.eligibilityStatus;
+      out.statusConflict = evalRes.hasConflict;
+      out.statusConflictReason = evalRes.conflictReason;
+    } else if (out.status) {
       const s = String(out.status).trim().toUpperCase();
-      out.status =
-        category === 'MEMBERSHIPS'
-          ? ['ACTIVE', 'EXPIRED', 'PAUSED', 'FROZEN', 'CANCELLED', 'PENDING'].includes(s)
-            ? s
-            : 'ACTIVE'
-          : ['ACTIVE', 'SUSPENDED', 'INACTIVE'].includes(s)
-            ? s
-            : 'ACTIVE';
+      out.status = ['ACTIVE', 'SUSPENDED', 'INACTIVE'].includes(s) ? s : 'ACTIVE';
     } else if (category === 'MEMBERS') {
       out.status = 'ACTIVE';
     }
@@ -321,6 +532,17 @@ const validateNormalizedRow = ({ category, normalized, scenario = 'SOFTWARE_ONLY
     if (normalized.biometricPin && isReservedMemberId(normalized.biometricPin)) {
       errors.push(`Biometric PIN "${normalized.biometricPin}" is a reserved system PIN.`);
     }
+  } else if (category === 'MEMBERSHIP_PLANS') {
+    if (!normalized.planName) errors.push('Plan name is required.');
+    if (normalized.durationDays !== null && (!Number.isFinite(normalized.durationDays) || normalized.durationDays <= 0)) {
+      errors.push('Duration must be a positive number of days.');
+    }
+    if (normalized.price !== null && (Number.isNaN(normalized.price) || normalized.price < 0)) {
+      errors.push('Plan price must be a non-negative number.');
+    }
+    if (normalized.taxRatePercent !== null && (Number.isNaN(normalized.taxRatePercent) || normalized.taxRatePercent < 0 || normalized.taxRatePercent > 100)) {
+      errors.push('Tax rate must be between 0 and 100.');
+    }
   } else if (category === 'MEMBERSHIPS') {
     const hasMemberIdentity = Boolean(normalized.memberRef || normalized.legacyMemberId || normalized.phone || normalized.fullName);
     if (!hasMemberIdentity) errors.push('Member reference (Member ID, Phone, or Name) is required.');
@@ -375,12 +597,26 @@ const validateNormalizedRow = ({ category, normalized, scenario = 'SOFTWARE_ONLY
 const stageAndReconcileSourceRows = async ({
   session,
   sourceId,
+  sourceFileName = '',
+  rowNumbers = [],
+  headerRowOffset = 1,
   category,
   rows,
   mapping,
 }) => {
   const tenantId = session.tenantId;
   const dateFormat = session.config?.dateFormat || 'AUTO';
+  const effectiveCategory = getLogicalCategory(category);
+  const resolvedSourceFileName =
+    sourceFileName ||
+    (Array.isArray(session.sources)
+      ? (session.sources.find((s) => s.sourceId === sourceId)?.fileName || '')
+      : '');
+  const resolvedHeaderOffset =
+    headerRowOffset ||
+    (Array.isArray(session.sources)
+      ? (session.sources.find((s) => s.sourceId === sourceId)?.detectedHeaderRow || 1)
+      : 1);
 
   const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
   const BiometricDevice = require('../models/BiometricDevice');
@@ -497,29 +733,121 @@ const stageAndReconcileSourceRows = async ({
     if (!e.isDeleted && e.biometricUserId) empByPin.set(String(e.biometricUserId).trim(), e);
   }
 
-  // Track source-internal duplicates & occurrence counts
+  // Track source-internal & cross-file duplicates within the same migration session
   const seenSourcePins = new Map();
   const seenSourceLegacyIds = new Map();
   const seenSourcePhones = new Map();
-  const seenIdentityKeys = new Set();
+  const seenIdentityKeys = new Map();
   const occurrenceMap = new Map();
 
+  // Preload already-staged records from OTHER files in this same session for cross-file duplicate detection
+  const existingSessionRows = await MigrationStagingRecord.find({
+    tenantId,
+    sessionId: session._id,
+    sourceId: { $ne: sourceId },
+    category: getLogicalCategoryFilter(category),
+  })
+    .select('_id sourceId sourceFileName sourceRowNumber rowIndex sourceIdentityKey normalizedData.biometricPin normalizedData.legacyMemberId normalizedData.legacyEmployeeId normalizedData.phone normalizedData.fullName')
+    .lean();
+
+  // Also preload cross-category staged identities in the same session:
+  // - staged MEMBERS for MEMBERSHIPS matching & EMPLOYEES PIN collision checks
+  // - staged EMPLOYEES for MEMBERS PIN collision checks
+  const crossCategoryStagedMembers =
+    effectiveCategory === 'MEMBERSHIPS' || effectiveCategory === 'EMPLOYEES'
+      ? await MigrationStagingRecord.find({
+          tenantId,
+          sessionId: session._id,
+          category: { $in: MEMBER_CATEGORY_GROUP },
+          validationStatus: { $ne: 'INVALID' },
+        })
+          .select('sourceFileName sourceRowNumber normalizedData.legacyMemberId normalizedData.biometricPin normalizedData.fullName normalizedData.phone')
+          .lean()
+      : [];
+  const crossCategoryStagedEmployees =
+    effectiveCategory === 'MEMBERS'
+      ? await MigrationStagingRecord.find({
+          tenantId,
+          sessionId: session._id,
+          category: 'EMPLOYEES',
+          validationStatus: { $ne: 'INVALID' },
+        })
+          .select('sourceFileName sourceRowNumber normalizedData.legacyEmployeeId normalizedData.biometricPin normalizedData.fullName')
+          .lean()
+      : [];
+
+  const stagedMemberByRef = new Map();
+  const stagedMemberPins = new Set();
+  for (const sm of crossCategoryStagedMembers) {
+    const nd = sm.normalizedData || {};
+    const leg = String(nd.legacyMemberId || '').trim().toUpperCase();
+    const pin = String(nd.biometricPin || '').trim();
+    if (leg) stagedMemberByRef.set(leg, nd);
+    if (pin) {
+      stagedMemberByRef.set(pin.toUpperCase(), nd);
+      stagedMemberPins.add(pin);
+    }
+  }
+  const stagedEmployeePins = new Set(
+    crossCategoryStagedEmployees
+      .map((se) => String(se.normalizedData?.biometricPin || '').trim())
+      .filter(Boolean)
+  );
+
+  for (const er of existingSessionRows) {
+    const nd = er.normalizedData || {};
+    const meta = {
+      recordId: er._id || null,
+      sourceId: er.sourceId || '',
+      fileName: er.sourceFileName || er.sourceId || 'previous file',
+      rowNumber: er.sourceRowNumber || (Number(er.rowIndex || 0) + 1),
+      fullName: String(nd.fullName || '').trim(),
+      legId: String(nd.legacyMemberId || nd.legacyEmployeeId || '').trim(),
+      pin: String(nd.biometricPin || '').trim(),
+      isOtherFile: true,
+    };
+    if (er.sourceIdentityKey && !seenIdentityKeys.has(er.sourceIdentityKey)) {
+      seenIdentityKeys.set(er.sourceIdentityKey, meta);
+    }
+    if (meta.pin && !seenSourcePins.has(meta.pin)) {
+      seenSourcePins.set(meta.pin, meta);
+    }
+    if (meta.legId) {
+      const legKey = effectiveCategory === 'EMPLOYEES' ? meta.legId.toUpperCase() : meta.legId;
+      if (!seenSourceLegacyIds.has(legKey)) {
+        seenSourceLegacyIds.set(legKey, meta);
+      }
+    }
+    if (nd.phone) {
+      const normP = normalizePhone(nd.phone);
+      if (normP) {
+        if (!seenSourcePhones.has(normP)) seenSourcePhones.set(normP, []);
+        seenSourcePhones.get(normP).push(meta);
+      }
+    }
+  }
+
   const preNormalized = rows.map((rawRow, rowIdx) => {
-    const normalized = applyMappingToRow({ rawRow, mapping, category, dateFormat, sessionConfig: session.config });
-    const validationErrors = validateNormalizedRow({ category, normalized, scenario: session.scenario });
+    const normalized = applyMappingToRow({ rawRow, mapping, category: effectiveCategory, dateFormat, sessionConfig: session.config });
+    const validationErrors = validateNormalizedRow({ category: effectiveCategory, normalized, scenario: session.scenario });
+    const sourceRowNumber =
+      Array.isArray(rowNumbers) && Number(rowNumbers[rowIdx]) > 0
+        ? Number(rowNumbers[rowIdx])
+        : resolvedHeaderOffset + rowIdx + 1;
     const { sourceIdentityKey, fingerprint } = computeCanonicalSourceIdentity({
-      category,
+      category: effectiveCategory,
       normalized,
       occurrenceMap,
       sourceId,
+      sourcePlatform: session.sourcePlatform || session.config?.sourcePlatform || 'GENERIC_SPREADSHEET',
       rowIndex: rowIdx,
     });
-    return { rawRow, normalized, validationErrors, sourceIdentityKey, fingerprint };
+    return { rawRow, normalized, validationErrors, sourceIdentityKey, fingerprint, sourceRowNumber };
   });
 
   // Cross-session duplicate detection: only treat prior processed records as Existing Match
   // if the target profile STILL exists and is NOT deleted!
-  const existingMembershipClientIds = category === 'MEMBERS'
+  const existingMembershipClientIds = effectiveCategory === 'MEMBERS'
     ? new Set(
         (await Membership.distinct('clientProfileId', { tenantId, status: { $ne: 'CANCELLED' } }))
           .filter(Boolean)
@@ -569,27 +897,76 @@ const stageAndReconcileSourceRows = async ({
     }
   }
 
+    const existingPlansForRecon =
+      effectiveCategory === 'MEMBERSHIP_PLANS'
+        ? await MembershipPlan.find({ tenantId })
+            .select('_id name code sourcePlanId sourcePlatform durationDays price isActive isArchived')
+            .lean()
+        : [];
+    const existingPlanBySourceId = new Map();
+    const existingPlansByName = new Map();
+    for (const ep of existingPlansForRecon) {
+      if (ep.sourcePlanId) {
+        const key = `${String(ep.sourcePlatform || '').trim().toUpperCase()}:${String(ep.sourcePlanId).trim().toUpperCase()}`;
+        existingPlanBySourceId.set(key, ep);
+      }
+      const nKey = String(ep.name || '').trim().toLowerCase();
+      if (nKey) {
+        if (!existingPlansByName.has(nKey)) existingPlansByName.set(nKey, []);
+        existingPlansByName.get(nKey).push(ep);
+      }
+    }
+
   const stagingDocs = [];
-  const BATCH_SIZE = 200;
+  const BATCH_SIZE = Number(process.env.MIGRATION_BATCH_SIZE) || 200;
+  let crossFileDuplicateCount = 0;
 
   for (let i = 0; i < preNormalized.length; i += 1) {
-    const { rawRow, normalized, validationErrors, sourceIdentityKey, fingerprint } = preNormalized[i];
+    const { rawRow, normalized, validationErrors, sourceIdentityKey, fingerprint, sourceRowNumber } = preNormalized[i];
 
     let validationStatus = validationErrors.length > 0 ? 'INVALID' : 'VALID';
-    const isDuplicateInFile = seenIdentityKeys.has(sourceIdentityKey);
-    const livePriorTarget = !isDuplicateInFile ? priorLiveTargetByKey.get(sourceIdentityKey) : null;
-    const softDeletedPrior = !isDuplicateInFile && !livePriorTarget ? priorSoftDeletedByKey.get(sourceIdentityKey) : null;
-    const wasPermanentlyDeleted = !isDuplicateInFile && !livePriorTarget && !softDeletedPrior && priorPermanentlyDeletedKeys.has(sourceIdentityKey);
+    let duplicateOfRecordId = null;
+    let duplicateOfSourceId = '';
+    let duplicateOfFileName = '';
+    let duplicateOfRowNumber = null;
+
+    const priorSeenMeta = seenIdentityKeys.get(sourceIdentityKey) || null;
+    const isDuplicateInSession = Boolean(priorSeenMeta);
+    const livePriorTarget = !isDuplicateInSession ? priorLiveTargetByKey.get(sourceIdentityKey) : null;
+    const softDeletedPrior = !isDuplicateInSession && !livePriorTarget ? priorSoftDeletedByKey.get(sourceIdentityKey) : null;
+    const wasPermanentlyDeleted = !isDuplicateInSession && !livePriorTarget && !softDeletedPrior && priorPermanentlyDeletedKeys.has(sourceIdentityKey);
     const isPriorImported = Boolean(livePriorTarget);
 
-    if (isDuplicateInFile) {
+    if (isDuplicateInSession) {
       validationStatus = 'DUPLICATE';
-      validationErrors.push('Duplicate row within uploaded file.');
-    } else if (isPriorImported && ['PAYMENTS', 'ATTENDANCE', 'MEMBERSHIPS'].includes(category)) {
+      duplicateOfRecordId = priorSeenMeta.recordId || null;
+      duplicateOfSourceId = priorSeenMeta.sourceId || '';
+      duplicateOfFileName = priorSeenMeta.fileName || '';
+      duplicateOfRowNumber = priorSeenMeta.rowNumber || null;
+      if (priorSeenMeta.isOtherFile) {
+        crossFileDuplicateCount += 1;
+        validationErrors.push(
+          `Duplicate record across files (already seen in "${priorSeenMeta.fileName}" at row ${priorSeenMeta.rowNumber}).`
+        );
+      } else {
+        validationErrors.push(`Duplicate row within uploaded file (first seen at row ${priorSeenMeta.rowNumber}).`);
+      }
+    } else if (isPriorImported && ['PAYMENTS', 'ATTENDANCE', 'MEMBERSHIPS'].includes(effectiveCategory)) {
       validationStatus = 'DUPLICATE';
       validationErrors.push('Already imported in a previous migration session.');
     }
-    seenIdentityKeys.add(sourceIdentityKey);
+    if (!seenIdentityKeys.has(sourceIdentityKey)) {
+      seenIdentityKeys.set(sourceIdentityKey, {
+        recordId: null,
+        sourceId,
+        fileName: resolvedSourceFileName || sourceId,
+        rowNumber: sourceRowNumber,
+        fullName: String(normalized.fullName || '').trim(),
+        legId: String(normalized.legacyMemberId || normalized.legacyEmployeeId || '').trim(),
+        pin: String(normalized.biometricPin || '').trim(),
+        isOtherFile: false,
+      });
+    }
 
     let matchStatus = 'NEW_MEMBER';
     const matchEvidence = [];
@@ -601,8 +978,8 @@ const stageAndReconcileSourceRows = async ({
     if (isPriorImported) {
       matchStatus = 'VERIFIED_MATCH';
       resolutionAction = 'SKIP';
-      if (category === 'MEMBERS' && livePriorTarget?._id) matchedClientProfileId = livePriorTarget._id;
-      if (category === 'EMPLOYEES' && livePriorTarget?._id) matchedEmployeeId = livePriorTarget._id;
+      if (effectiveCategory === 'MEMBERS' && livePriorTarget?._id) matchedClientProfileId = livePriorTarget._id;
+      if (effectiveCategory === 'EMPLOYEES' && livePriorTarget?._id) matchedEmployeeId = livePriorTarget._id;
       matchEvidence.push('Existing Match — Current profile found in GymOS.');
     } else if (softDeletedPrior) {
       matchStatus = 'ARCHIVED_MATCH';
@@ -613,39 +990,115 @@ const stageAndReconcileSourceRows = async ({
       matchEvidence.push('New Member — Previously imported profile was permanently deleted.');
     }
 
-    if (category === 'MEMBERS' || category === 'BIOMETRIC_MAPPINGS') {
+    if (effectiveCategory === 'MEMBERS' || effectiveCategory === 'BIOMETRIC_MAPPINGS') {
       const pin = normalized.biometricPin || '';
       const legId = normalized.legacyMemberId || '';
       const phone = normalized.phone || '';
       const email = normalized.email || '';
 
-      // Source duplicate PIN / Legacy ID checks
+      // Source & cross-file duplicate PIN / Legacy ID checks
       if (pin) {
         if (seenSourcePins.has(pin)) {
+          const pinMeta = seenSourcePins.get(pin);
           validationStatus = 'DUPLICATE';
-          validationErrors.push(`Duplicate biometric PIN "${pin}" in source (first seen at row ${seenSourcePins.get(pin) + 1}).`);
+          if (!duplicateOfSourceId) {
+            duplicateOfRecordId = pinMeta.recordId || null;
+            duplicateOfSourceId = pinMeta.sourceId || '';
+            duplicateOfFileName = pinMeta.fileName || '';
+            duplicateOfRowNumber = pinMeta.rowNumber || null;
+          }
+          if (pinMeta.isOtherFile) {
+            if (!isDuplicateInSession) crossFileDuplicateCount += 1;
+            validationErrors.push(
+              `Duplicate biometric PIN "${pin}" across files (first seen in "${pinMeta.fileName}" at row ${pinMeta.rowNumber}).`
+            );
+          } else {
+            validationErrors.push(`Duplicate biometric PIN "${pin}" in source (first seen at row ${pinMeta.rowNumber}).`);
+          }
         } else {
-          seenSourcePins.set(pin, i);
+          seenSourcePins.set(pin, {
+            recordId: null,
+            sourceId,
+            fileName: resolvedSourceFileName || sourceId,
+            rowNumber: sourceRowNumber,
+            fullName: String(normalized.fullName || '').trim(),
+            legId,
+            pin,
+            isOtherFile: false,
+          });
         }
       }
       if (legId) {
         if (seenSourceLegacyIds.has(legId)) {
+          const legMeta = seenSourceLegacyIds.get(legId);
           validationStatus = 'DUPLICATE';
-          validationErrors.push(`Duplicate Legacy Member ID "${legId}" in source.`);
+          if (!duplicateOfSourceId) {
+            duplicateOfRecordId = legMeta.recordId || null;
+            duplicateOfSourceId = legMeta.sourceId || '';
+            duplicateOfFileName = legMeta.fileName || '';
+            duplicateOfRowNumber = legMeta.rowNumber || null;
+          }
+          if (legMeta.isOtherFile) {
+            if (!isDuplicateInSession && !seenSourcePins.get(pin)?.isOtherFile) crossFileDuplicateCount += 1;
+            validationErrors.push(
+              `Duplicate Legacy Member ID "${legId}" across files (first seen in "${legMeta.fileName}" at row ${legMeta.rowNumber}).`
+            );
+          } else {
+            validationErrors.push(`Duplicate Legacy Member ID "${legId}" in source (first seen at row ${legMeta.rowNumber}).`);
+          }
         } else {
-          seenSourceLegacyIds.set(legId, i);
+          seenSourceLegacyIds.set(legId, {
+            recordId: null,
+            sourceId,
+            fileName: resolvedSourceFileName || sourceId,
+            rowNumber: sourceRowNumber,
+            fullName: String(normalized.fullName || '').trim(),
+            legId,
+            pin,
+            isOtherFile: false,
+          });
         }
       }
 
-      // Collision with staff PIN or pending biometric device deletion
+      // Cross-file / in-session shared phone check: NEVER merge two different people solely on phone!
+      const sessionPhoneMatches = phone ? (seenSourcePhones.get(phone) || []) : [];
+      const conflictingPhonePeer =
+        !isDuplicateInSession &&
+        validationStatus === 'VALID' &&
+        sessionPhoneMatches.find((peer) => {
+          const diffId =
+            (legId && peer.legId && legId !== peer.legId) ||
+            (pin && peer.pin && pin !== peer.pin);
+          const sameName = areNamesLikelySamePerson(normalized.fullName, peer.fullName);
+          return diffId || !sameName;
+        });
+      if (phone) {
+        if (!seenSourcePhones.has(phone)) seenSourcePhones.set(phone, []);
+        seenSourcePhones.get(phone).push({
+          recordId: null,
+          sourceId,
+          fileName: resolvedSourceFileName || sourceId,
+          rowNumber: sourceRowNumber,
+          fullName: String(normalized.fullName || '').trim(),
+          legId,
+          pin,
+          isOtherFile: false,
+        });
+      }
+
+      // Collision with staff PIN (existing OR staged in same session) or pending biometric device deletion
       if (pin && pendingDeletePins.has(pin)) {
         matchStatus = 'PIN_CONFLICT';
         resolutionAction = 'PENDING';
         matchEvidence.push(`Biometric cleanup pending on device for PIN "${pin}". Complete or acknowledge deletion before re-importing.`);
-      } else if (pin && staffPins.has(pin)) {
+      } else if (pin && (staffPins.has(pin) || stagedEmployeePins.has(pin))) {
         matchStatus = 'PIN_CONFLICT';
         resolutionAction = 'PENDING';
-        matchEvidence.push(`Biometric Conflict — PIN "${pin}" is already assigned to a Trainer or Employee.`);
+        matchEvidence.push(
+          stagedEmployeePins.has(pin) && !staffPins.has(pin)
+            ? `Biometric Conflict — PIN "${pin}" is also assigned to an employee in this migration session.`
+            : `Biometric Conflict — PIN "${pin}" is already assigned to a Trainer or Employee.`
+        );
       } else {
         const pinMappings = pin ? (mappingByPin.get(pin) || []) : [];
         const livePinClientIds = Array.from(
@@ -778,6 +1231,12 @@ const stageAndReconcileSourceRows = async ({
         } else if (category === 'BIOMETRIC_MAPPINGS' && !normalized.memberRef && !phone && !email) {
           matchStatus = 'UNMATCHED_BIOMETRIC';
           matchEvidence.push('Biometric device user without software member match.');
+        } else if (conflictingPhonePeer) {
+          matchStatus = 'SHARED_CONTACT_MATCH';
+          resolutionAction = 'PENDING';
+          matchEvidence.push(
+            `Shared Phone Number — Phone ${phone} also appears in "${conflictingPhonePeer.fileName}" (row ${conflictingPhonePeer.rowNumber}, "${conflictingPhonePeer.fullName || 'Unknown'}"). Never auto-merged; confirm whether these are different people.`
+          );
         } else if (!isPriorImported && !softDeletedPrior) {
           matchStatus = 'NEW_MEMBER';
           resolutionAction = 'CREATE_NEW';
@@ -800,7 +1259,7 @@ const stageAndReconcileSourceRows = async ({
           resolutionAction = session.config?.conflictPolicy === 'SKIP' ? 'SKIP' : 'LINK_EXISTING';
         }
       }
-    } else if (category === 'EMPLOYEES') {
+    } else if (effectiveCategory === 'EMPLOYEES') {
       const pin = normalized.biometricPin || '';
       const legId = String(normalized.legacyEmployeeId || '').trim().toUpperCase();
       const phone = normalized.phone || '';
@@ -864,10 +1323,14 @@ const stageAndReconcileSourceRows = async ({
         matchEvidence.push(
           `Alphanumeric PIN "${pin}" is incompatible with numeric-only device "${incompatDev?.deviceName || incompatDev?.model}". Map a numeric Biometric PIN or select a compatible device.`
         );
-      } else if (pin && memberPinSet.has(pin)) {
+      } else if (pin && (memberPinSet.has(pin) || stagedMemberPins.has(pin))) {
         matchStatus = 'PIN_ASSIGNED_TO_ACTIVE_MEMBER';
         resolutionAction = 'PENDING';
-        matchEvidence.push(`Biometric PIN "${pin}" is already assigned to an active gym member. Member and employee PINs cannot collide.`);
+        matchEvidence.push(
+          stagedMemberPins.has(pin) && !memberPinSet.has(pin)
+            ? `Biometric PIN "${pin}" is also assigned to a member in this migration session. Member and employee PINs cannot collide.`
+            : `Biometric PIN "${pin}" is already assigned to an active gym member. Member and employee PINs cannot collide.`
+        );
       } else if (pin && empByPin.has(pin) && (!matchedEmp || String(empByPin.get(pin)._id) !== String(matchedEmp._id))) {
         const owner = empByPin.get(pin);
         matchStatus = 'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE';
@@ -927,7 +1390,91 @@ const stageAndReconcileSourceRows = async ({
       if (!isPriorImported) {
         resolutionAction = validationStatus === 'VALID' ? 'CREATE_NEW' : 'SKIP';
       }
-      if (['MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE'].includes(category) && normalized.memberRef) {
+      if (effectiveCategory === 'MEMBERSHIP_PLANS') {
+        const platformKey = String(session.sourcePlatform || session.config?.sourcePlatform || 'GENERIC_SPREADSHEET').trim().toUpperCase();
+        const srcPlanId = String(normalized.sourcePlanId || '').trim().toUpperCase();
+        const nameKey = String(normalized.planName || '').trim().toLowerCase();
+        const bySrcId = srcPlanId ? existingPlanBySourceId.get(`${platformKey}:${srcPlanId}`) : null;
+        const nameCandidates = nameKey ? (existingPlansByName.get(nameKey) || []) : [];
+
+        if (bySrcId) {
+          matchStatus = 'VERIFIED_MATCH';
+          resolutionAction = session.config?.conflictPolicy === 'SKIP' ? 'SKIP' : 'LINK_EXISTING';
+          matchEvidence.push(`Existing Plan — Matched by source Plan ID "${normalized.sourcePlanId}" (${bySrcId.name}).`);
+        } else if (nameCandidates.length > 0) {
+          const exactCompat = nameCandidates.find((ep) => {
+            const durOk = normalized.durationDays === null || ep.durationDays === normalized.durationDays;
+            const priceOk = normalized.price === null || ep.price === normalized.price;
+            return durOk && priceOk;
+          });
+          if (exactCompat) {
+            matchStatus = 'VERIFIED_MATCH';
+            resolutionAction = session.config?.conflictPolicy === 'SKIP' ? 'SKIP' : 'LINK_EXISTING';
+            matchEvidence.push(`Existing Plan — Compatible match "${exactCompat.name}" (${exactCompat.durationDays}d, ${exactCompat.price}).`);
+          } else {
+            // Same name exists with different price or duration -> NEVER silently merge!
+            matchStatus = 'PLAN_CONFLICT';
+            resolutionAction = 'PENDING';
+            matchEvidence.push(
+              `Plan Conflict — "${normalized.planName}" already exists with different duration or price. Map manually or rename before import.`
+            );
+          }
+        } else if (!isPriorImported && validationStatus === 'VALID') {
+          matchStatus = 'NEW_MEMBER';
+          resolutionAction = 'CREATE_NEW';
+          matchEvidence.push(
+            normalized.price === null
+              ? 'New Plan — Price not provided; will be flagged NEEDS_CONFIGURATION (never invented).'
+              : 'New Plan — No existing matching plan found.'
+          );
+        }
+      } else if (effectiveCategory === 'MEMBERSHIPS') {
+        const ref = String(normalized.memberRef || normalized.legacyMemberId || normalized.biometricPin || '').trim();
+        const refUpper = ref.toUpperCase();
+        const pinRef = String(normalized.biometricPin || '').trim();
+        const stripZeros = (v) => String(v || '').trim().replace(/^0+(?=\d)/, '');
+
+        // Priority: 1. exact legacyMemberId -> 2. exact clientId -> 3. verified biometricPin mapping -> 4. staged member in session
+        const directByLegacy = refUpper ? (byLegacyId.get(refUpper) || (/^\d+$/.test(ref) ? byLegacyId.get(stripZeros(ref)) : null)) : null;
+        const directByClient = ref ? (byClientId.get(ref) || (/^\d+$/.test(ref) ? byClientId.get(stripZeros(ref)) : null)) : null;
+        const pinMappings = pinRef ? (mappingByPin.get(pinRef) || []) : [];
+        const pinClientIds = Array.from(new Set(pinMappings.map((m) => (m.clientProfileId ? String(m.clientProfileId) : '')).filter((cid) => cid && clientByIdMap.has(cid))));
+        const directByPin = pinClientIds.length === 1 ? clientByIdMap.get(pinClientIds[0]) : null;
+        const direct = directByLegacy || directByClient || directByPin || null;
+
+        if (direct) {
+          matchStatus = 'VERIFIED_MATCH';
+          matchedClientProfileId = direct._id;
+          matchEvidence.push(`Matched existing member ${direct.clientId || direct.legacyMemberId || direct.name}`);
+        } else if (refUpper && stagedMemberByRef.has(refUpper)) {
+          const sm = stagedMemberByRef.get(refUpper);
+          matchStatus = 'VERIFIED_MATCH';
+          matchEvidence.push(`Matched staged member "${sm.fullName || ref}" in this migration session.`);
+        } else if (normalized.phone) {
+          const phoneHits = byPhone.get(normalizeIndianPhone(normalized.phone)) || [];
+          if (phoneHits.length > 0) {
+            // NEVER auto-link memberships solely on phone number!
+            matchStatus = 'SHARED_CONTACT_MATCH';
+            resolutionAction = 'PENDING';
+            matchEvidence.push(
+              `Secondary phone match only (${normalized.phone}) — confirm member identity manually before linking membership.`
+            );
+          } else {
+            matchStatus = 'UNMATCHED_MEMBER';
+            matchEvidence.push(`No matching member found yet for "${ref || normalized.phone}"; retained for reconciliation.`);
+          }
+        } else {
+          matchStatus = 'UNMATCHED_MEMBER';
+          matchEvidence.push(`No matching member found yet for "${ref || 'missing ref'}"; retained for reconciliation.`);
+        }
+
+        // Flag status vs date conflicts for manual review (never let ACTIVE override expired dates!)
+        if (validationStatus === 'VALID' && normalized.statusConflict) {
+          matchStatus = 'MANUAL_REVIEW';
+          resolutionAction = 'PENDING';
+          matchEvidence.push(normalized.statusConflictReason || 'Imported membership status conflicts with dates.');
+        }
+      } else if (['PAYMENTS', 'ATTENDANCE'].includes(category) && normalized.memberRef) {
         const ref = normalized.memberRef;
         const refPhone = normalizeIndianPhone(ref);
         const direct = byClientId.get(ref) || byLegacyId.get(ref.toUpperCase()) || ((byPhone.get(refPhone) || []).length === 1 ? byPhone.get(refPhone)[0] : null);
@@ -959,6 +1506,8 @@ const stageAndReconcileSourceRows = async ({
       tenantId,
       sessionId: session._id,
       sourceId,
+      sourceFileName: resolvedSourceFileName,
+      sourceRowNumber,
       category,
       rowIndex: i,
       fingerprint,
@@ -967,6 +1516,10 @@ const stageAndReconcileSourceRows = async ({
       normalizedData: normalized,
       validationStatus,
       validationErrors,
+      duplicateOfRecordId,
+      duplicateOfSourceId,
+      duplicateOfFileName,
+      duplicateOfRowNumber,
       matchStatus,
       matchEvidence,
       matchedClientProfileId,
@@ -999,9 +1552,11 @@ const stageAndReconcileSourceRows = async ({
 
   return {
     stagedCount: stagingDocs.length,
+    sourceFileName: resolvedSourceFileName,
     validCount: stagingDocs.filter((d) => d.validationStatus === 'VALID').length,
     invalidCount: stagingDocs.filter((d) => d.validationStatus === 'INVALID').length,
     duplicateCount: stagingDocs.filter((d) => d.validationStatus === 'DUPLICATE').length,
+    crossFileDuplicateCount,
     conflictCount: stagingDocs.filter((d) =>
       [
         'EXISTING_CONFLICT',
@@ -1012,6 +1567,8 @@ const stageAndReconcileSourceRows = async ({
         'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
         'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
         'STALE_DEVICE_ASSOCIATION',
+        'SHARED_CONTACT_MATCH',
+        'PLAN_CONFLICT',
         'SUGGESTED_MATCH',
         'MANUAL_REVIEW',
       ].includes(d.matchStatus)
@@ -2071,7 +2628,7 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
     : tenantId;
 
   const rows = await MigrationStagingRecord.find({ sessionId: sid, tenantId: tid })
-    .select('validationStatus matchStatus originalMatchStatus resolutionAction resolvedAt executionStatus matchedClientProfileId')
+    .select('category validationStatus matchStatus originalMatchStatus resolutionAction resolvedAt executionStatus matchedClientProfileId normalizedData.eligibilityStatus normalizedData.statusConflict')
     .lean();
 
   const summary = {
@@ -2092,9 +2649,35 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
     recordsToSkip: 0,
     migratedCount: 0,
     failedCount: 0,
+    byCategory: {},
+    membershipEligibility: {
+      active: 0,
+      expired: 0,
+      future: 0,
+      frozen: 0,
+      suspended: 0,
+      cancelled: 0,
+      unresolved: 0,
+      dateConflicts: 0,
+      unmatchedMembers: 0,
+    },
   };
 
   for (const r of rows) {
+    const catKey = getLogicalCategory(r.category || 'MEMBERS');
+    summary.byCategory[catKey] = (summary.byCategory[catKey] || 0) + 1;
+    if (r.category === 'MEMBERSHIPS') {
+      const es = String(r.normalizedData?.eligibilityStatus || '').toUpperCase();
+      if (es === 'ACTIVE') summary.membershipEligibility.active += 1;
+      else if (es === 'EXPIRED') summary.membershipEligibility.expired += 1;
+      else if (es === 'FUTURE') summary.membershipEligibility.future += 1;
+      else if (es === 'FROZEN') summary.membershipEligibility.frozen += 1;
+      else if (es === 'SUSPENDED') summary.membershipEligibility.suspended += 1;
+      else if (es === 'CANCELLED') summary.membershipEligibility.cancelled += 1;
+      else summary.membershipEligibility.unresolved += 1;
+      if (r.normalizedData?.statusConflict) summary.membershipEligibility.dateConflicts += 1;
+      if (r.matchStatus === 'UNMATCHED_MEMBER') summary.membershipEligibility.unmatchedMembers += 1;
+    }
     if (r.executionStatus === 'PROCESSED') summary.migratedCount += 1;
     if (r.executionStatus === 'FAILED') summary.failedCount += 1;
 
@@ -2306,7 +2889,114 @@ const diagnoseAndRepairStaleMemberReferences = async ({ tenantId, dryRun = true 
   return summary;
 };
 
+const recalculateSessionTotals = async (sessionOrId, tenantId) => {
+  const session =
+    typeof sessionOrId === 'object' && sessionOrId !== null && typeof sessionOrId.save === 'function'
+      ? sessionOrId
+      : await MigrationSession.findOne({ _id: sessionOrId, tenantId });
+  if (!session) return null;
+
+  const perSourceRows = await MigrationStagingRecord.aggregate([
+    { $match: { sessionId: session._id, tenantId: session.tenantId } },
+    {
+      $group: {
+        _id: '$sourceId',
+        total: { $sum: 1 },
+        valid: { $sum: { $cond: [{ $eq: ['$validationStatus', 'VALID'] }, 1, 0] } },
+        invalid: { $sum: { $cond: [{ $eq: ['$validationStatus', 'INVALID'] }, 1, 0] } },
+        duplicate: { $sum: { $cond: [{ $eq: ['$validationStatus', 'DUPLICATE'] }, 1, 0] } },
+        conflict: {
+          $sum: {
+            $cond: [
+              {
+                $in: [
+                  '$matchStatus',
+                  [
+                    'EXISTING_CONFLICT',
+                    'PIN_CONFLICT',
+                    'DEVICE_CONFLICT',
+                    'DEVICE_PIN_INCOMPATIBLE',
+                    'DEVICE_PIN_ALREADY_EXISTS',
+                    'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+                    'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+                    'STALE_DEVICE_ASSOCIATION',
+                    'SHARED_CONTACT_MATCH',
+                    'SUGGESTED_MATCH',
+                    'MANUAL_REVIEW',
+                  ],
+                ],
+              },
+              1,
+              0,
+            ],
+          },
+        },
+        processed: {
+          $sum: {
+            $cond: [{ $in: ['$executionStatus', ['PROCESSED', 'FAILED', 'SKIPPED']] }, 1, 0],
+          },
+        },
+        succeeded: { $sum: { $cond: [{ $eq: ['$executionStatus', 'PROCESSED'] }, 1, 0] } },
+        failed: { $sum: { $cond: [{ $eq: ['$executionStatus', 'FAILED'] }, 1, 0] } },
+        skipped: { $sum: { $cond: [{ $eq: ['$executionStatus', 'SKIPPED'] }, 1, 0] } },
+      },
+    },
+  ]);
+
+  const statsBySource = new Map(perSourceRows.map((r) => [String(r._id || ''), r]));
+  let totalRecords = 0;
+  let validRecords = 0;
+  let invalidRecords = 0;
+  let duplicateRecords = 0;
+  let processedRecords = 0;
+  let successfulRecords = 0;
+  let failedRecords = 0;
+  let skippedRecords = 0;
+  let duplicateFileCount = 0;
+
+  for (const r of perSourceRows) {
+    totalRecords += r.total || 0;
+    validRecords += r.valid || 0;
+    invalidRecords += r.invalid || 0;
+    duplicateRecords += r.duplicate || 0;
+    processedRecords += r.processed || 0;
+    successfulRecords += r.succeeded || 0;
+    failedRecords += r.failed || 0;
+    skippedRecords += r.skipped || 0;
+  }
+
+  for (const src of session.sources || []) {
+    const s = statsBySource.get(String(src.sourceId || ''));
+    if (s) {
+      src.rowCount = s.total;
+      src.validCount = s.valid;
+      src.invalidCount = s.invalid;
+      src.duplicateCount = s.duplicate;
+      src.conflictCount = s.conflict;
+    }
+    if (src.validationStatus === 'DUPLICATE') duplicateFileCount += 1;
+  }
+
+  session.totals = {
+    fileCount: (session.sources || []).length,
+    duplicateFileCount,
+    totalRecords,
+    validRecords,
+    invalidRecords,
+    duplicateRecords,
+    processedRecords,
+    successfulRecords,
+    failedRecords,
+    skippedRecords,
+  };
+  await session.save();
+  return session.totals;
+};
+
 module.exports = {
+  MEMBER_CATEGORY_GROUP,
+  getLogicalCategory,
+  evaluateImportedMembershipStatus,
   BLOCKING_MATCH_STATUSES,
   NON_AUTO_MERGE_STATUSES,
   areNamesLikelySamePerson,
@@ -2314,6 +3004,7 @@ module.exports = {
   validateNormalizedRow,
   validateCandidateIdentifier,
   stageAndReconcileSourceRows,
+  recalculateSessionTotals,
   getStagingConflictDetail,
   resolveStagingConflict,
   undoStagingResolution,

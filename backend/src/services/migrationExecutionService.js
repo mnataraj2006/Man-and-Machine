@@ -17,6 +17,7 @@ const OutboxEvent = require('../models/OutboxEvent');
 const MigrationSession = require('../models/MigrationSession');
 const MigrationStagingRecord = require('../models/MigrationStagingRecord');
 const memberIdService = require('./memberIdService');
+const { evaluateImportedMembershipStatus } = require('./migrationReconciliationService');
 const biometricCompatibilityService = require('./biometricCompatibilityService');
 const { syncEnrollmentDeviceUser, admsRemoteAdapter } = require('./biometricDeviceSyncService');
 const { processOutboxBatch } = require('./outboxService');
@@ -349,6 +350,9 @@ const generateMigrationPreview = async ({ sessionId, tenantId, actorUserId = nul
   const records = await MigrationStagingRecord.find({ sessionId: session._id, tenantId }).lean();
 
   const summary = {
+    sourcePlatform: session.sourcePlatform || session.config?.sourcePlatform || 'GENERIC_SPREADSHEET',
+    fileCount: (session.sources || []).length,
+    byCategory: {},
     totalRecords: records.length,
     validRecords: 0,
     invalidRecords: 0,
@@ -378,6 +382,8 @@ const generateMigrationPreview = async ({ sessionId, tenantId, actorUserId = nul
   };
 
   for (const r of records) {
+    const catKey = r.category || 'MEMBERS';
+    summary.byCategory[catKey] = (summary.byCategory[catKey] || 0) + 1;
     if (r.validationStatus === 'INVALID') {
       summary.invalidRecords += 1;
       continue;
@@ -636,6 +642,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
     TrainerProfile.find({ tenantId }).populate('userId', 'name').select('_id userId').lean(),
   ]);
   const planByName = new Map(plans.map((p) => [String(p.name || '').trim().toLowerCase(), p]));
+  const pendingPlanCreates = new Map();
   const deviceBySerial = new Map(devices.map((d) => [String(d.serialNumber || '').trim().toUpperCase(), d]));
   const defaultDevice = devices.find((d) => String(d.branchId) === String(destBranchId) && d.isActive) || devices[0] || null;
   const branchByKey = new Map();
@@ -685,10 +692,20 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
     return found;
   };
 
-  const CATEGORY_ORDER = ['MEMBERS', 'BIOMETRIC_MAPPINGS', 'TRAINERS', 'EMPLOYEES', 'MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE'];
+  const CATEGORY_ORDER = [
+    'MEMBERSHIP_PLANS',
+    'MEMBERS',
+    'TRAINERS',
+    'EMPLOYEES',
+    'MEMBERSHIPS',
+    'PAYMENTS',
+    'ATTENDANCE',
+    'BIOMETRIC_MAPPINGS',
+  ];
   let maxNumericImported = 0;
 
   let totalCommittedOutboxEvents = 0;
+  const affectedMembershipClientIds = new Set();
 
   for (const category of CATEGORY_ORDER) {
     let hasMore = true;
@@ -700,14 +717,19 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
         return freshSession;
       }
 
+      const categoryFilter =
+        category === 'MEMBERS'
+          ? { $in: ['MEMBERS', 'ACTIVE_MEMBERS', 'ALL_MEMBERS'] }
+          : category;
+
       const batch = await MigrationStagingRecord.find({
         sessionId: session._id,
         tenantId,
-        category,
+        category: categoryFilter,
         validationStatus: 'VALID',
         executionStatus: 'PENDING',
       })
-        .sort({ rowIndex: 1 })
+        .sort({ sourceId: 1, rowIndex: 1 })
         .limit(batchSize)
         .lean();
 
@@ -948,7 +970,75 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
 
           const d = rec.normalizedData || {};
 
-          if (category === 'MEMBERS') {
+          if (category === 'MEMBERSHIP_PLANS') {
+            const srcPlanId = String(d.sourcePlanId || '').trim();
+            const srcPlatform = String(session.sourcePlatform || session.config?.sourcePlatform || '').trim();
+            const planNameClean = String(d.planName || '').trim();
+            if (!planNameClean) throw new Error('Plan name is required.');
+
+            const existingPlan =
+              (srcPlanId &&
+                plans.find(
+                  (p) =>
+                    String(p.sourcePlanId || '').trim().toUpperCase() === srcPlanId.toUpperCase() &&
+                    String(p.sourcePlatform || '').trim().toUpperCase() === srcPlatform.toUpperCase()
+                )) ||
+              planByName.get(planNameClean.toLowerCase()) ||
+              null;
+
+            if (existingPlan) {
+              const durMismatch = d.durationDays !== null && d.durationDays !== undefined && existingPlan.durationDays !== d.durationDays;
+              const priceMismatch = d.price !== null && d.price !== undefined && existingPlan.price !== d.price;
+              if (durMismatch || priceMismatch) {
+                throw new Error(
+                  `Plan "${planNameClean}" conflicts with existing plan (${existingPlan.durationDays}d, ${existingPlan.price}). Resolve manually before importing.`
+                );
+              }
+              queueStagingUpdate(rec._id, {
+                executionStatus: 'SKIPPED',
+                createdTargetModel: 'MembershipPlan',
+                createdTargetId: existingPlan._id,
+              });
+              batchSkipped += 1;
+              return;
+            }
+
+            const hasPrice = d.price !== null && d.price !== undefined && Number.isFinite(Number(d.price));
+            const priceVal = hasPrice ? Math.max(0, Number(d.price)) : 0;
+            const durationDays =
+              d.durationDays !== null && d.durationDays !== undefined && Number(d.durationDays) > 0
+                ? Math.round(Number(d.durationDays))
+                : 30;
+            const isDiscontinued = String(d.status || '').toUpperCase() === 'DISCONTINUED';
+            const planBranchId = resolveTargetBranchId(d);
+            const planDoc = await MembershipPlan.create({
+              tenantId,
+              name: planNameClean,
+              code: srcPlanId ? srcPlanId.toUpperCase().slice(0, 32) : '',
+              description: String(d.description || '').trim(),
+              durationDays,
+              durationMonths: Math.max(1, Math.round(durationDays / 30)),
+              price: priceVal,
+              isFree: hasPrice && priceVal === 0,
+              pricingStatus: hasPrice ? (priceVal === 0 ? 'FREE' : 'CONFIGURED') : 'NEEDS_CONFIGURATION',
+              taxRatePercent: d.taxRatePercent !== null && Number.isFinite(Number(d.taxRatePercent)) ? Number(d.taxRatePercent) : 0,
+              accessType: d.accessType || 'SINGLE_BRANCH',
+              branchId: d.accessType === 'ALL_BRANCHES' ? null : planBranchId,
+              biometricAccessEligible: d.biometricAccessEligible !== false,
+              isActive: !isDiscontinued,
+              isArchived: isDiscontinued,
+              archivedAt: isDiscontinued ? new Date() : null,
+              sourcePlanId: srcPlanId,
+              sourcePlatform: srcPlatform,
+              migrationSessionId: session._id,
+              createdBy: actorUserId || null,
+            });
+            const leanPlan = planDoc.toObject();
+            plans.push(leanPlan);
+            planByName.set(planNameClean.toLowerCase(), leanPlan);
+            rec.createdTargetModel = 'MembershipPlan';
+            rec.createdTargetId = planDoc._id;
+          } else if (category === 'MEMBERS') {
             let targetProfile = null;
             let createdNewProfile = false;
             const biometricMode = session.config?.biometricMode || 'MEMBER_ONLY';
@@ -1183,38 +1273,61 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 if (!resolvedPlan) {
                   const targetName =
                     (planCfg && typeof planCfg === 'object' && planCfg.targetPlanName) || effectivePlanInput;
-                  resolvedPlan = planByName.get(targetName.toLowerCase()) || null;
+                  const planKeyLower = targetName.toLowerCase();
+                  resolvedPlan = planByName.get(planKeyLower) || null;
                   if (!resolvedPlan) {
-                    const { classifyPlanType } = require('../utils/planClassification');
-                    const inferredDays =
-                      rawStartDate && rawExpiryDate
-                        ? Math.max(1, Math.round((new Date(rawExpiryDate).getTime() - new Date(rawStartDate).getTime()) / 86400000) || 30)
-                        : 30;
-                    const finalDurationDays = Number(planCfg?.durationDays || d.membershipDuration || inferredDays);
-                    const rawCfgPrice = planCfg?.price;
-                    const hasExplicitPrice =
-                      rawCfgPrice !== undefined && rawCfgPrice !== null && rawCfgPrice !== '' && Number(rawCfgPrice) >= 0;
-                    const numericPrice = hasExplicitPrice ? Number(rawCfgPrice) : 0;
-                    const explicitFree = Boolean(planCfg?.isFree) && numericPrice === 0;
-                    const pricingStatus = explicitFree
-                      ? 'FREE'
-                      : numericPrice > 0
-                        ? 'CONFIGURED'
-                        : 'NEEDS_CONFIGURATION';
+                    if (pendingPlanCreates.has(planKeyLower)) {
+                      resolvedPlan = await pendingPlanCreates.get(planKeyLower);
+                    } else {
+                      const createPromise = (async () => {
+                        const existingDbPlan = await MembershipPlan.findOne({
+                          tenantId,
+                          name: new RegExp(`^${targetName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+                        }).lean();
+                        if (existingDbPlan) {
+                          plans.push(existingDbPlan);
+                          planByName.set(planKeyLower, existingDbPlan);
+                          return existingDbPlan;
+                        }
+                        const { classifyPlanType } = require('../utils/planClassification');
+                        const inferredDays =
+                          rawStartDate && rawExpiryDate
+                            ? Math.max(1, Math.round((new Date(rawExpiryDate).getTime() - new Date(rawStartDate).getTime()) / 86400000) || 30)
+                            : 30;
+                        const finalDurationDays = Number(planCfg?.durationDays || d.membershipDuration || inferredDays);
+                        const rawCfgPrice = planCfg?.price;
+                        const hasExplicitPrice =
+                          rawCfgPrice !== undefined && rawCfgPrice !== null && rawCfgPrice !== '' && Number(rawCfgPrice) >= 0;
+                        const numericPrice = hasExplicitPrice ? Number(rawCfgPrice) : 0;
+                        const explicitFree = Boolean(planCfg?.isFree) && numericPrice === 0;
+                        const pricingStatus = explicitFree
+                          ? 'FREE'
+                          : numericPrice > 0
+                            ? 'CONFIGURED'
+                            : 'NEEDS_CONFIGURATION';
 
-                    resolvedPlan = await MembershipPlan.create({
-                      tenantId,
-                      branchId: destBranchId,
-                      name: targetName,
-                      planType: classifyPlanType(finalDurationDays, planCfg?.planType),
-                      durationDays: finalDurationDays,
-                      price: numericPrice,
-                      isFree: explicitFree,
-                      pricingStatus,
-                      isActive: true,
-                    });
-                    plans.push(resolvedPlan);
-                    planByName.set(targetName.toLowerCase(), resolvedPlan);
+                        const created = await MembershipPlan.create({
+                          tenantId,
+                          branchId: destBranchId,
+                          name: targetName,
+                          planType: classifyPlanType(finalDurationDays, planCfg?.planType),
+                          durationDays: finalDurationDays,
+                          price: numericPrice,
+                          isFree: explicitFree,
+                          pricingStatus,
+                          isActive: true,
+                        });
+                        plans.push(created);
+                        planByName.set(planKeyLower, created);
+                        return created;
+                      })();
+                      pendingPlanCreates.set(planKeyLower, createPromise);
+                      try {
+                        resolvedPlan = await createPromise;
+                      } finally {
+                        pendingPlanCreates.delete(planKeyLower);
+                      }
+                    }
                   }
                 }
 
@@ -1430,24 +1543,84 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               );
             }
           } else if (category === 'MEMBERSHIPS') {
-            const profile = rec.matchedClientProfileId
+            const memberRefStr = String(d.memberRef || d.legacyMemberId || d.biometricPin || '').trim();
+            let profile = rec.matchedClientProfileId
               ? await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId }).lean()
-              : await resolveMemberProfile(d.memberRef);
-            if (!profile) throw new Error(`Member not found for reference "${d.memberRef}".`);
+              : null;
 
-            const mappedPlanId = session.config?.planMappings?.[d.planName];
-            const plan = (mappedPlanId && plans.find((p) => String(p._id) === String(mappedPlanId))) ||
-              planByName.get(String(d.planName || '').trim().toLowerCase()) ||
+            if (!profile && memberRefStr) {
+              // Priority: 1. exact legacyMemberId -> 2. exact clientId -> 3. verified BiometricUserMapping PIN
+              // Never auto-link solely by phone number during membership execution!
+              profile = await ClientProfile.findOne({
+                tenantId,
+                $or: [
+                  { legacyMemberId: memberRefStr.toUpperCase() },
+                  { clientId: memberRefStr },
+                ],
+              }).lean();
+              if (!profile && d.biometricPin) {
+                const bioMap = await BiometricUserMapping.findOne({
+                  tenantId,
+                  biometricUserId: String(d.biometricPin).trim(),
+                  status: 'ACTIVE',
+                  subjectType: { $in: ['CLIENT', null] },
+                }).select('clientProfileId').lean();
+                if (bioMap?.clientProfileId) {
+                  profile = await ClientProfile.findOne({ _id: bioMap.clientProfileId, tenantId }).lean();
+                }
+              }
+            }
+
+            if (!profile) {
+              throw new Error(`Member not found for membership reference "${memberRefStr || 'missing'}".`);
+            }
+
+            const planKey = String(d.planName || '').trim();
+            const rawPlanMapping =
+              session.config?.planMappings?.[planKey] ??
+              session.config?.planMappings?.[planKey.toLowerCase()] ??
               null;
+            let plan = null;
+            if (typeof rawPlanMapping === 'string') {
+              plan = plans.find((p) => String(p._id) === String(rawPlanMapping)) || null;
+            } else if (rawPlanMapping && typeof rawPlanMapping === 'object') {
+              if (rawPlanMapping.action === 'SKIP') {
+                queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
+                batchSkipped += 1;
+                return;
+              }
+              if (rawPlanMapping.action === 'MAP_EXISTING' && rawPlanMapping.targetPlanId) {
+                plan = plans.find((p) => String(p._id) === String(rawPlanMapping.targetPlanId)) || null;
+              }
+            }
+            if (!plan && planKey) {
+              plan = planByName.get(planKey.toLowerCase()) || null;
+            }
 
-            const status = d.status || (d.expiryDate && new Date(d.expiryDate) < new Date() ? 'EXPIRED' : 'ACTIVE');
+            const evalStatus = evaluateImportedMembershipStatus({
+              startDate: d.startDate,
+              expiryDate: d.expiryDate,
+              importedStatus: d.importedStatus || d.status || d.membershipStatus || '',
+              freezeStartDate: d.freezeStartDate,
+              freezeEndDate: d.freezeEndDate,
+              timezone: session.config?.timezone || 'Asia/Kolkata',
+            });
+            const status = evalStatus.status;
             const resolvedPlanName = plan?.name || d.planName;
+            const sourceMembershipId = String(d.sourceMembershipId || '').trim();
+            const sourcePlatformKey = String(session.sourcePlatform || session.config?.sourcePlatform || 'GENERIC_SPREADSHEET').trim().toUpperCase();
             const memCanonicalKey = rec.sourceIdentityKey || rec.fingerprint;
-            const memIdempotencyKey = memCanonicalKey ? `mig-mem:${memCanonicalKey}` : undefined;
+            const memIdempotencyKey = sourceMembershipId
+              ? `mig-mem-id:${sourcePlatformKey}:${sourceMembershipId.toUpperCase()}`
+              : memCanonicalKey
+                ? `mig-mem:${memCanonicalKey}`
+                : undefined;
+
             const existingMembership = await Membership.findOne({
               tenantId,
               $or: [
                 ...(memIdempotencyKey ? [{ idempotencyKey: memIdempotencyKey }] : []),
+                ...(sourceMembershipId ? [{ sourceMembershipId, sourcePlatform: session.sourcePlatform || session.config?.sourcePlatform || '' }] : []),
                 {
                   clientProfileId: profile._id,
                   planName: resolvedPlanName,
@@ -1457,10 +1630,33 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               ],
             }).lean();
             if (existingMembership) {
-              queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
+              queueStagingUpdate(rec._id, {
+                executionStatus: 'SKIPPED',
+                createdTargetModel: 'Membership',
+                createdTargetId: existingMembership._id,
+              });
               batchSkipped += 1;
               return;
             }
+
+            const computedDurationDays =
+              d.membershipDuration ||
+              (d.startDate && d.expiryDate
+                ? Math.max(1, Math.round((new Date(d.expiryDate) - new Date(d.startDate)) / 86400000))
+                : plan?.durationDays || 30);
+
+            const freezeHistory =
+              d.freezeStartDate || evalStatus.eligibilityStatus === 'FROZEN'
+                ? [
+                    {
+                      action: 'FREEZE',
+                      frozenAt: d.freezeStartDate || d.startDate || null,
+                      resumedAt: d.freezeEndDate || null,
+                      reason: d.freezeReason || 'Imported freeze status',
+                    },
+                  ]
+                : [];
+
             const fin = buildMigratedMembershipFinancials(d, plan, { defaultPaidToAmount: true });
             const m = await Membership.create({
               tenantId,
@@ -1471,12 +1667,20 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               planName: resolvedPlanName,
               startDate: d.startDate,
               expiryDate: d.expiryDate,
+              durationDays: computedDurationDays,
               status,
+              eligibilityStatus: evalStatus.eligibilityStatus,
+              sourceMembershipId,
+              sourceMemberId: String(d.memberRef || d.legacyMemberId || profile.legacyMemberId || profile.clientId || '').trim(),
+              sourcePlatform: String(session.sourcePlatform || session.config?.sourcePlatform || '').trim(),
+              migrationSessionId: session._id,
+              ...(freezeHistory.length > 0 ? { freezeHistory } : {}),
               ...(memIdempotencyKey ? { idempotencyKey: memIdempotencyKey } : {}),
               ...fin,
             });
             rec.createdTargetModel = 'Membership';
             rec.createdTargetId = m._id;
+            affectedMembershipClientIds.add(String(profile._id));
           } else if (category === 'PAYMENTS') {
             if (session.config?.importHistoricalFinancials === false) {
               queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
@@ -2487,6 +2691,10 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             'progress.failed': batchFailed,
             'progress.skipped': batchSkipped,
             'progress.lastCheckpointBatch': 1,
+            'totals.processedRecords': batchSucceeded + batchFailed + batchSkipped,
+            'totals.successfulRecords': batchSucceeded,
+            'totals.failedRecords': batchFailed,
+            'totals.skippedRecords': batchSkipped,
           },
           $set: {
             'progress.stage': `IMPORTING_${category}`,
@@ -2508,7 +2716,57 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
     }
   }
 
-  // Trigger durable background biometric provisioning ONCE after all DB batches finish
+  // Post-reconciliation biometric access evaluation:
+  // Enqueue durable MEMBER_BIOMETRIC_ACCESS_SYNC events for every member affected by imported MEMBERSHIPS
+  // (covers incremental membership imports & prevents premature VALID assignment before reconciliation completes).
+  if (affectedMembershipClientIds.size > 0 && session.config?.syncBiometricsAfterMigration !== false) {
+    const nowTs = new Date();
+    const accessSyncOps = Array.from(affectedMembershipClientIds).map((clientIdStr) => {
+      const idempotencyKey = `mig-bio-access:${String(session._id)}:${clientIdStr}`;
+      return {
+        updateOne: {
+          filter: {
+            tenantId,
+            eventType: 'MEMBER_BIOMETRIC_ACCESS_SYNC',
+            idempotencyKey,
+          },
+          update: {
+            $setOnInsert: {
+              tenantId,
+              eventType: 'MEMBER_BIOMETRIC_ACCESS_SYNC',
+              entityType: 'ClientProfile',
+              entityId: new mongoose.Types.ObjectId(clientIdStr),
+              idempotencyKey,
+              payload: {
+                sessionId: String(session._id),
+                clientId: clientIdStr,
+                branchId: destBranchId ? String(destBranchId) : null,
+                reason: 'MIGRATION_MEMBERSHIP_RECONCILED',
+                triggeredBy: actorUserId ? String(actorUserId) : null,
+              },
+              status: 'PENDING',
+              attemptCount: 0,
+              maxAttempts: 5,
+              nextRetryAt: nowTs,
+              leaseExpiresAt: null,
+              lockedBy: '',
+              lastError: '',
+              completedAt: null,
+              createdAt: nowTs,
+              updatedAt: nowTs,
+            },
+          },
+          upsert: true,
+        },
+      };
+    });
+    if (accessSyncOps.length > 0) {
+      await OutboxEvent.collection.bulkWrite(accessSyncOps, { ordered: false }).catch(() => {});
+      totalCommittedOutboxEvents += accessSyncOps.length;
+    }
+  }
+
+  // Trigger durable background biometric provisioning & access sync ONCE after all DB batches finish
   // so outbox writes never compete with bulk migration inserts.
   if (totalCommittedOutboxEvents > 0) {
     scheduleMigrationBiometricOutboxDispatch({
@@ -2579,7 +2837,9 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
         'progress.succeeded': processedCount,
         'progress.failed': failedCount,
         'progress.skipped': skippedCount,
-        'previewSummary.excludedCount': excludedCount,
+        ...(session.previewSummary && typeof session.previewSummary === 'object'
+          ? { 'previewSummary.excludedCount': excludedCount }
+          : { previewSummary: { excludedCount } }),
         'progress.completedAt': new Date(),
         'executionLease.ownerId': null,
         'executionLease.expiresAt': null,
@@ -2844,7 +3104,7 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
       .select('deviceId biometricUserId subjectType clientProfileId employeeId')
       .lean(),
     BiometricDeviceSyncJob.find({ tenantId, $or: orTargetFilter })
-      .select('deviceId biometricUserId status responseStatus createdAt updatedAt')
+      .select('deviceId biometricUserId status responseStatus attemptCount createdAt updatedAt')
       .sort({ updatedAt: -1, createdAt: -1 })
       .lean(),
     BiometricEnrollment.find({ tenantId, $or: orTargetFilter })
@@ -2895,10 +3155,16 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
       });
     }
   }
-  const queued = syncJobs.filter((j) => j.status === 'PENDING').length;
+  const queued = syncJobs.filter((j) => j.status === 'PENDING' && Number(j.attemptCount || 0) === 0).length;
+  const retrying = syncJobs.filter((j) => j.status === 'PENDING' && Number(j.attemptCount || 0) > 0).length;
   const processing = syncJobs.filter((j) => j.status === 'SENT').length;
-  const acknowledged = syncJobs.filter((j) => ['ACKNOWLEDGED', 'VERIFIED'].includes(j.status)).length;
+  const acknowledgedOnly = syncJobs.filter((j) => j.status === 'ACKNOWLEDGED').length;
+  const verified = syncJobs.filter((j) => j.status === 'VERIFIED').length;
+  const acknowledged = acknowledgedOnly + verified;
   const failed = syncJobs.filter((j) => j.status === 'FAILED').length;
+  const blocked = syncJobs.filter((j) =>
+    ['IDENTITY_UNVERIFIED', 'IDENTITY_CONFLICT', 'PIN_MAPPING_CONFLICT'].includes(j.responseStatus)
+  ).length;
   // Individual subject-device association reconciliation (replaces aggregate count subtraction)
   const unprocessed = missingJobAssociations.length;
   const isEnrolledPhysical = (e) =>
@@ -2944,10 +3210,14 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
   return {
     totalAssociations: mappings,
     queued,
+    retrying,
     processing,
     synchronizing: processing,
     acknowledged,
+    acknowledgedOnly,
+    verified,
     failed,
+    blocked,
     unprocessed,
     missingJobAssociations: missingJobAssociations.slice(0, 25),
     outboxPending,

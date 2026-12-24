@@ -4,6 +4,7 @@ const MigrationStagingRecord = require('../models/MigrationStagingRecord');
 const MigrationTemplatePreset = require('../models/MigrationTemplatePreset');
 const BiometricDevice = require('../models/BiometricDevice');
 const {
+  MAX_FILES_PER_SESSION,
   parseMigrationFile,
   inspectFinancialWorkbook,
   generateImportTemplate,
@@ -22,6 +23,7 @@ const ClientProfile = require('../models/ClientProfile');
 const {
   BLOCKING_MATCH_STATUSES,
   stageAndReconcileSourceRows,
+  recalculateSessionTotals,
   getStagingConflictDetail,
   resolveStagingConflict,
   undoStagingResolution,
@@ -188,6 +190,7 @@ exports.createSession = async (req, res) => {
       name: String(name).trim(),
       migrationType: cleanType,
       scenario,
+      sourcePlatform: req.body?.sourcePlatform || 'GENERIC_SPREADSHEET',
       status: 'DRAFT',
       config: {
         destinationBranchId: targetBranchId,
@@ -411,6 +414,45 @@ exports.uploadSourceFile = async (req, res) => {
       category,
     });
 
+    if ((session.sources || []).length >= MAX_FILES_PER_SESSION) {
+      return res.status(400).json({
+        success: false,
+        code: 'MAX_FILES_PER_SESSION_EXCEEDED',
+        message: `Maximum of ${MAX_FILES_PER_SESSION} files per migration session reached.`,
+      });
+    }
+
+    if (session.status === 'RUNNING') {
+      return res.status(409).json({ success: false, message: 'Cannot upload source data while migration is running.' });
+    }
+
+    // Checksum duplicate detection within the same session and across tenant sessions
+    const allowDuplicateFile = String(req.body.allowDuplicateFile || '').toLowerCase() === 'true';
+    const sameSessionDup = (session.sources || []).find(
+      (s) => s.checksumSha256 && s.checksumSha256 === parsed.checksumSha256
+    );
+    const otherSessionDup = !sameSessionDup
+      ? await MigrationSession.findOne({
+          _id: { $ne: session._id },
+          tenantId,
+          status: { $nin: ['CANCELLED', 'ROLLED_BACK'] },
+          'sources.checksumSha256': parsed.checksumSha256,
+        })
+          .select('_id name status')
+          .lean()
+      : null;
+
+    if (sameSessionDup && !allowDuplicateFile) {
+      return res.status(409).json({
+        success: false,
+        code: 'DUPLICATE_FILE_UPLOAD',
+        duplicateFile: true,
+        duplicateOfSourceId: sameSessionDup.sourceId,
+        duplicateOfFileName: sameSessionDup.fileName,
+        message: `File "${req.file.originalname}" is identical to already uploaded file "${sameSessionDup.fileName}" in this session.`,
+      });
+    }
+
     const sourceId = `src-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const mappingSuggestion = suggestColumnMappings({
       category,
@@ -419,14 +461,26 @@ exports.uploadSourceFile = async (req, res) => {
       sampleRows: parsed.rows.slice(0, 5),
     });
 
+    const sourceValidationStatus = sameSessionDup || otherSessionDup ? 'DUPLICATE' : 'VALID';
+    const sourceValidationMessage = sameSessionDup
+      ? `Identical content to "${sameSessionDup.fileName}" in this session.`
+      : otherSessionDup
+        ? `Identical file was previously uploaded in session "${otherSessionDup.name}".`
+        : '';
+
     session.sources.push({
       sourceId,
       category,
       sourceType: parsed.sourceType,
       fileName: parsed.fileName,
+      fileSizeBytes: parsed.fileSizeBytes || req.file.size || req.file.buffer?.length || 0,
       sheetName: parsed.selectedSheet,
       checksumSha256: parsed.checksumSha256,
       rowCount: parsed.rows.length,
+      validationStatus: sourceValidationStatus,
+      validationMessage: sourceValidationMessage,
+      duplicateOfSourceId: sameSessionDup?.sourceId || '',
+      duplicateOfSessionId: otherSessionDup?._id || null,
       detectedHeaderRow: parsed.detectedHeaderRow || 1,
       headerConfidence: parsed.headerConfidence || 'HIGH',
       candidateHeaderRows: parsed.candidateHeaderRows || [],
@@ -438,9 +492,7 @@ exports.uploadSourceFile = async (req, res) => {
     const currentMappings = session.columnMappings || {};
     currentMappings[sourceId] = mappingSuggestion.mappings;
     session.columnMappings = currentMappings;
-    if (session.status === 'RUNNING') {
-      return res.status(409).json({ success: false, message: 'Cannot upload source data while migration is running.' });
-    }
+    session.markModified('columnMappings');
     if (['DRAFT', 'UPLOADING', 'APPROVED', 'READY', 'REVIEW_REQUIRED'].includes(session.status)) {
       session.status = 'MAPPING';
       session.approval = { approvedBy: null, approvedAt: null, note: '', configHash: '', previewHash: '' };
@@ -456,6 +508,7 @@ exports.uploadSourceFile = async (req, res) => {
         fileName: parsed.fileName,
         rowCount: parsed.rows.length,
         detectedHeaderRow: parsed.detectedHeaderRow,
+        duplicateFile: Boolean(sameSessionDup || otherSessionDup),
       },
     });
     await session.save();
@@ -464,10 +517,15 @@ exports.uploadSourceFile = async (req, res) => {
     const staged = await stageAndReconcileSourceRows({
       session,
       sourceId,
+      sourceFileName: parsed.fileName,
+      rowNumbers: parsed.rowNumbers || [],
+      headerRowOffset: parsed.detectedHeaderRow || 1,
       category,
       rows: parsed.rows,
       mapping: mappingSuggestion.mappings,
     });
+
+    await recalculateSessionTotals(session, tenantId);
 
     const [planRecon, orgEntities] = await Promise.all([
       extractUniquePlansFromStaging({ sessionId: session._id, tenantId }),
@@ -484,6 +542,8 @@ exports.uploadSourceFile = async (req, res) => {
       candidateHeaderRows: parsed.candidateHeaderRows,
       skippedSummaryRows: parsed.skippedSummaryRows,
       rowCount: parsed.rows.length,
+      duplicateFile: Boolean(sameSessionDup || otherSessionDup),
+      duplicateWarning: sourceValidationMessage || '',
       mappingSuggestion,
       staged,
       extractedPlans: planRecon.extractedPlans,
@@ -493,6 +553,276 @@ exports.uploadSourceFile = async (req, res) => {
     });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message, code: err.code });
+  }
+};
+
+exports.uploadMultipleSourceFiles = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId });
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+    if (session.status === 'RUNNING') {
+      return res.status(409).json({ success: false, message: 'Cannot upload source data while migration is running.' });
+    }
+
+    const files = Array.isArray(req.files) ? req.files : (req.file ? [req.file] : []);
+    if (files.length === 0) {
+      return res.status(400).json({ success: false, message: 'No files uploaded.' });
+    }
+
+    if ((session.sources || []).length + files.length > MAX_FILES_PER_SESSION) {
+      return res.status(400).json({
+        success: false,
+        code: 'MAX_FILES_PER_SESSION_EXCEEDED',
+        message: `Adding ${files.length} file(s) would exceed the limit of ${MAX_FILES_PER_SESSION} files per migration session.`,
+      });
+    }
+
+    const category = String(req.body.category || (session.migrationType === 'FINANCE' ? 'FINANCIAL_COMBINED' : 'MEMBERS')).toUpperCase();
+    const sheetName = String(req.body.sheetName || '');
+    const headerRow = req.body.headerRow ? Number(req.body.headerRow) : null;
+    const allowDuplicateFile = String(req.body.allowDuplicateFile || '').toLowerCase() === 'true';
+
+    const uploadedFiles = [];
+    const failedFiles = [];
+    let lastMappingSuggestion = null;
+
+    for (const file of files) {
+      try {
+        const parsed = await parseMigrationFile({
+          buffer: file.buffer,
+          originalName: file.originalname,
+          sheetName,
+          headerRow,
+          category,
+        });
+
+        const sameSessionDup = (session.sources || []).find(
+          (s) => s.checksumSha256 && s.checksumSha256 === parsed.checksumSha256
+        );
+        const otherSessionDup = !sameSessionDup
+          ? await MigrationSession.findOne({
+              _id: { $ne: session._id },
+              tenantId,
+              status: { $nin: ['CANCELLED', 'ROLLED_BACK'] },
+              'sources.checksumSha256': parsed.checksumSha256,
+            })
+              .select('_id name status')
+              .lean()
+          : null;
+
+        if (sameSessionDup && !allowDuplicateFile) {
+          failedFiles.push({
+            fileName: file.originalname,
+            code: 'DUPLICATE_FILE_UPLOAD',
+            duplicateFile: true,
+            duplicateOfSourceId: sameSessionDup.sourceId,
+            message: `Skipped duplicate file "${file.originalname}" — identical content to "${sameSessionDup.fileName}" already in this session.`,
+          });
+          continue;
+        }
+
+        const sourceId = `src-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const mappingSuggestion = suggestColumnMappings({
+          category,
+          scenario: session.scenario,
+          headers: parsed.headers,
+          sampleRows: parsed.rows.slice(0, 5),
+        });
+        lastMappingSuggestion = mappingSuggestion;
+
+        const sourceValidationStatus = sameSessionDup || otherSessionDup ? 'DUPLICATE' : 'VALID';
+        const sourceValidationMessage = sameSessionDup
+          ? `Identical content to "${sameSessionDup.fileName}" in this session.`
+          : otherSessionDup
+            ? `Identical file was previously uploaded in session "${otherSessionDup.name}".`
+            : '';
+
+        session.sources.push({
+          sourceId,
+          category,
+          sourceType: parsed.sourceType,
+          fileName: parsed.fileName,
+          fileSizeBytes: parsed.fileSizeBytes || file.size || file.buffer?.length || 0,
+          sheetName: parsed.selectedSheet,
+          checksumSha256: parsed.checksumSha256,
+          rowCount: parsed.rows.length,
+          validationStatus: sourceValidationStatus,
+          validationMessage: sourceValidationMessage,
+          duplicateOfSourceId: sameSessionDup?.sourceId || '',
+          duplicateOfSessionId: otherSessionDup?._id || null,
+          detectedHeaderRow: parsed.detectedHeaderRow || 1,
+          headerConfidence: parsed.headerConfidence || 'HIGH',
+          candidateHeaderRows: parsed.candidateHeaderRows || [],
+          skippedSummaryRows: parsed.skippedSummaryRows || [],
+          headers: parsed.headers,
+          sampleRows: parsed.rows.slice(0, 5),
+        });
+
+        const currentMappings = session.columnMappings || {};
+        currentMappings[sourceId] = mappingSuggestion.mappings;
+        session.columnMappings = currentMappings;
+        session.markModified('columnMappings');
+
+        if (['DRAFT', 'UPLOADING', 'APPROVED', 'READY', 'REVIEW_REQUIRED'].includes(session.status)) {
+          session.status = 'MAPPING';
+          session.approval = { approvedBy: null, approvedAt: null, note: '', configHash: '', previewHash: '' };
+        }
+        session.currentStep = Math.max(session.currentStep || 1, 2);
+        await session.save();
+
+        const staged = await stageAndReconcileSourceRows({
+          session,
+          sourceId,
+          sourceFileName: parsed.fileName,
+          rowNumbers: parsed.rowNumbers || [],
+          headerRowOffset: parsed.detectedHeaderRow || 1,
+          category,
+          rows: parsed.rows,
+          mapping: mappingSuggestion.mappings,
+        });
+
+        uploadedFiles.push({
+          sourceId,
+          fileName: parsed.fileName,
+          sourceType: parsed.sourceType,
+          category,
+          selectedSheet: parsed.selectedSheet,
+          detectedHeaderRow: parsed.detectedHeaderRow,
+          headerConfidence: parsed.headerConfidence,
+          rowCount: parsed.rows.length,
+          duplicateFile: Boolean(sameSessionDup || otherSessionDup),
+          duplicateWarning: sourceValidationMessage,
+          mappingSuggestion,
+          staged,
+        });
+
+        session.auditLogs.push({
+          action: 'SOURCE_UPLOADED',
+          actorUserId: req.user._id,
+          timestamp: new Date(),
+          details: {
+            sourceId,
+            category,
+            fileName: parsed.fileName,
+            rowCount: parsed.rows.length,
+            detectedHeaderRow: parsed.detectedHeaderRow,
+            duplicateFile: Boolean(sameSessionDup || otherSessionDup),
+          },
+        });
+      } catch (fileErr) {
+        failedFiles.push({
+          fileName: file.originalname,
+          code: fileErr.code || 'FILE_PARSE_ERROR',
+          message: fileErr.message || `Failed to process "${file.originalname}".`,
+        });
+      }
+    }
+
+    await recalculateSessionTotals(session, tenantId);
+
+    const [planRecon, orgEntities] = await Promise.all([
+      extractUniquePlansFromStaging({ sessionId: session._id, tenantId }),
+      extractOrganizationEntitiesFromStaging({ sessionId: session._id, tenantId }),
+    ]);
+
+    const statusCode = uploadedFiles.length === 0 && failedFiles.length > 0 ? 400 : 200;
+    return res.status(statusCode).json({
+      success: uploadedFiles.length > 0,
+      uploadedFiles,
+      failedFiles,
+      totalUploadedRows: uploadedFiles.reduce((acc, f) => acc + (f.rowCount || 0), 0),
+      mappingSuggestion: lastMappingSuggestion,
+      extractedPlans: planRecon.extractedPlans,
+      existingPlans: planRecon.existingPlans,
+      organizationEntities: orgEntities,
+      session,
+      message:
+        failedFiles.length > 0
+          ? `Uploaded ${uploadedFiles.length} file(s); ${failedFiles.length} failed or skipped.`
+          : `Successfully uploaded ${uploadedFiles.length} file(s).`,
+    });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ success: false, message: err.message, code: err.code });
+  }
+};
+
+exports.removeSourceFile = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const { id: sessionId, sourceId } = req.params;
+    const session = await MigrationSession.findOne({ _id: sessionId, tenantId });
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+
+    if (['RUNNING', 'COMPLETED', 'PARTIALLY_COMPLETED', 'ROLLBACK_IN_PROGRESS', 'ROLLED_BACK'].includes(session.status)) {
+      return res.status(409).json({
+        success: false,
+        message: 'Files cannot be removed after migration execution has started or completed.',
+      });
+    }
+
+    const srcIndex = (session.sources || []).findIndex((s) => s.sourceId === sourceId);
+    if (srcIndex === -1) {
+      return res.status(404).json({ success: false, message: 'Uploaded file not found in this session.' });
+    }
+
+    const processedCount = await MigrationStagingRecord.countDocuments({
+      sessionId: session._id,
+      tenantId,
+      sourceId,
+      executionStatus: 'PROCESSED',
+    });
+    if (processedCount > 0) {
+      return res.status(409).json({
+        success: false,
+        message: 'Cannot remove a file that already has processed records.',
+      });
+    }
+
+    const removedSource = session.sources[srcIndex];
+    session.sources.splice(srcIndex, 1);
+
+    if (session.columnMappings && session.columnMappings[sourceId]) {
+      const nextMappings = { ...session.columnMappings };
+      delete nextMappings[sourceId];
+      session.columnMappings = nextMappings;
+      session.markModified('columnMappings');
+    }
+
+    await MigrationStagingRecord.deleteMany({
+      sessionId: session._id,
+      tenantId,
+      sourceId,
+    });
+
+    if (['APPROVED', 'READY', 'REVIEW_REQUIRED'].includes(session.status)) {
+      session.status = session.sources.length > 0 ? 'MAPPING' : 'DRAFT';
+      session.approval = { approvedBy: null, approvedAt: null, note: '', configHash: '', previewHash: '' };
+    }
+    if (session.sources.length === 0) {
+      session.currentStep = 1;
+    }
+
+    session.auditLogs.push({
+      action: 'SOURCE_REMOVED',
+      actorUserId: req.user._id,
+      timestamp: new Date(),
+      details: { sourceId, fileName: removedSource.fileName },
+    });
+
+    await recalculateSessionTotals(session, tenantId);
+    const planRecon = await extractUniquePlansFromStaging({ sessionId: session._id, tenantId });
+
+    return res.json({
+      success: true,
+      removedSourceId: sourceId,
+      removedFileName: removedSource.fileName,
+      extractedPlans: planRecon.extractedPlans,
+      existingPlans: planRecon.existingPlans,
+      session,
+    });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }
 };
 
@@ -1304,7 +1634,7 @@ exports.restageSession = async (req, res) => {
         sourceId: src.sourceId,
       })
         .sort({ rowIndex: 1 })
-        .select('rowIndex rawRow resolutionAction resolvedAt resolvedBy executionStatus')
+        .select('rowIndex sourceRowNumber sourceFileName rawRow resolutionAction resolvedAt resolvedBy executionStatus')
         .lean();
       if (existingRows.length === 0) continue;
       const priorManualResolutions = new Map();
@@ -1335,6 +1665,9 @@ exports.restageSession = async (req, res) => {
         : await stageAndReconcileSourceRows({
             session,
             sourceId: src.sourceId,
+            sourceFileName: src.fileName || existingRows[0]?.sourceFileName || '',
+            rowNumbers: existingRows.map((r) => r.sourceRowNumber || 0),
+            headerRowOffset: src.detectedHeaderRow || 1,
             category: src.category,
             rows: existingRows.map((r) => r.rawRow),
             mapping,
@@ -1373,8 +1706,9 @@ exports.restageSession = async (req, res) => {
       results.push({ sourceId: src.sourceId, ...staged });
     }
 
+    await recalculateSessionTotals(session, tenantId);
     const planRecon = await extractUniquePlansFromStaging({ sessionId: session._id, tenantId });
-    res.json({ success: true, results, ...planRecon });
+    res.json({ success: true, results, totals: session.totals, ...planRecon });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }

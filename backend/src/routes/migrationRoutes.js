@@ -3,7 +3,7 @@ const multer = require('multer');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const entitlementService = require('../services/saasUsageEntitlementService');
 const migrationController = require('../controllers/migrationController');
-const { MAX_FILE_BYTES } = require('../services/migrationParserService');
+const { MAX_FILE_BYTES, MAX_FILES_PER_UPLOAD } = require('../services/migrationParserService');
 const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 
 const migrationHeavyLimiter = createRateLimiter({
@@ -19,6 +19,11 @@ const router = express.Router();
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_FILE_BYTES, files: 1 },
+});
+
+const multiUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_FILE_BYTES, files: MAX_FILES_PER_UPLOAD },
 });
 
 const requireMigrationEntitlement = async (req, res, next) => {
@@ -65,6 +70,8 @@ router.get('/devices/:deviceId/discovered-users', migrationController.getDeviceD
 router.post('/sessions', migrationController.createSession);
 router.get('/sessions/:id', migrationController.getSession);
 router.post('/sessions/:id/upload', migrationHeavyLimiter, upload.single('file'), migrationController.uploadSourceFile);
+router.post('/sessions/:id/uploads', migrationHeavyLimiter, multiUpload.array('files', MAX_FILES_PER_UPLOAD), migrationController.uploadMultipleSourceFiles);
+router.delete('/sessions/:id/sources/:sourceId', migrationController.removeSourceFile);
 router.post('/sessions/:id/restage', migrationController.restageSession);
 router.get('/sessions/:id/plans', migrationController.getSessionPlans);
 router.get('/sessions/:id/member-search', migrationController.searchSessionMembers);

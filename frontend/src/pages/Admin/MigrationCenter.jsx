@@ -40,14 +40,38 @@ import DeviceConnectivityBadge, { resolveDeviceConnectivity } from '../../compon
 import { formatMigrationStatus, toneClasses } from '../../utils/migrationStatus.js';
 
 const STEPS = [
-  { id: 1, label: 'Upload file', title: 'Upload file' },
-  { id: 2, label: 'Map & validate records', title: 'Map and review records' },
-  { id: 3, label: 'Configure branch & devices', title: 'Select branch and devices' },
+  { id: 1, label: 'Setup & upload files', title: 'Setup and upload files' },
+  { id: 2, label: 'Map & reconcile', title: 'Map and reconcile records' },
+  { id: 3, label: 'Branch & devices', title: 'Select branch and devices' },
   { id: 4, label: 'Review & confirm', title: 'Review and confirm' },
-  { id: 5, label: 'Import & results', title: 'Migration results' },
+  { id: 5, label: 'Progress & results', title: 'Migration progress and results' },
 ];
 
-const CATEGORIES = ['MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE', 'TRAINERS', 'EMPLOYEES'];
+const SOURCE_PLATFORMS = [
+  { value: 'GENERIC_SPREADSHEET', label: 'Generic Excel / CSV' },
+  { value: 'GYM_PRO', label: 'GymPro / Legacy Gym Software' },
+  { value: 'ESSL_BIOMETRIC', label: 'eSSL / ZKTeco Export' },
+  { value: 'CUSTOM', label: 'Custom / Other Platform' },
+];
+
+const MIGRATION_MODES = [
+  { value: 'COMPLETE', label: 'Complete Gym Migration', desc: 'Plans, members, memberships & employees together' },
+  { value: 'SELECTIVE', label: 'Selective Migration', desc: 'Import only the categories you choose' },
+  { value: 'INCREMENTAL', label: 'Incremental Migration', desc: 'Add new files against existing GymOS records' },
+];
+
+const CATEGORIES = [
+  'MEMBERSHIP_PLANS',
+  'MEMBERS',
+  'ACTIVE_MEMBERS',
+  'ALL_MEMBERS',
+  'MEMBERSHIPS',
+  'EMPLOYEES',
+  'TRAINERS',
+  'PAYMENTS',
+  'ATTENDANCE',
+  'BIOMETRIC_MAPPINGS',
+];
 const TOKEN_KEY = 'mm_auth_token';
 const VALID_TABS = new Set(['overview', 'members', 'employees', 'finance', 'history']);
 const DRAFT_STATUSES = new Set([
@@ -97,7 +121,12 @@ export default function MigrationCenter() {
 
   // Upload & Advanced Options
   const [uploadFile, setUploadFile] = useState(null);
+  const [uploadFiles, setUploadFiles] = useState([]);
+  const [uploadWarnings, setUploadWarnings] = useState([]);
+  const [selectedMappingSourceId, setSelectedMappingSourceId] = useState('');
   const [uploadCategory, setUploadCategory] = useState('MEMBERS');
+  const [sourcePlatform, setSourcePlatform] = useState('GENERIC_SPREADSHEET');
+  const [migrationMode, setMigrationMode] = useState('COMPLETE');
   const [uploadSheetName, setUploadSheetName] = useState('');
   const [uploadHeaderRow, setUploadHeaderRow] = useState('');
   const [showAdvancedUpload, setShowAdvancedUpload] = useState(false);
@@ -363,42 +392,112 @@ const sessionReqSeqRef = useRef(0);
   }, [activeSession?.status, activeSession?._id, refreshActiveSession]);
 
   const handleUploadAndAnalyze = async () => {
-    if (!uploadFile || busy) return;
+    const filesToUpload = uploadFiles.length > 0 ? uploadFiles : (uploadFile ? [uploadFile] : []);
+    if (filesToUpload.length === 0 || busy) return;
     setBusy(true);
     setError('');
     setNotice('');
+    setUploadWarnings([]);
     try {
       let sess = activeSession;
       if (!sess || ['COMPLETED', 'ROLLED_BACK', 'CANCELLED'].includes(sess.status)) {
         const branchId = selectedBranchId || branches?.[0]?._id || null;
+        const firstLabel = filesToUpload[0].name.replace(/\.[^.]+$/, '');
+        const sessionName = filesToUpload.length > 1
+          ? `${firstLabel} (+${filesToUpload.length - 1} more) Migration`
+          : `${firstLabel} Migration`;
         const created = await migrationService.createSession({
-          name: `${uploadFile.name.replace(/\.[^.]+$/, '')} Migration`,
+          name: sessionName,
           scenario: 'SOFTWARE_AND_DEVICE',
+          sourcePlatform,
           branchId,
         });
         sess = created.session;
         setActiveSession(sess);
       }
 
-      const res = await migrationService.uploadSourceFile(sess._id, {
-        file: uploadFile,
-        category: uploadCategory,
-        sheetName: uploadSheetName,
-        headerRow: uploadHeaderRow ? Number(uploadHeaderRow) : null,
-      });
-      setLastMappingInfo(res.mappingSuggestion);
-      setStagingStats(res.staged);
-      setExtractedPlans(res.extractedPlans || []);
-      setExistingPlans(res.existingPlans || []);
-      setActiveSession(res.session);
-      setUploadFile(null);
-      setStep(2);
-      setNotice(
-        `Detected ${res.rowCount} member record(s) from "${res.selectedSheet}" (header row #${res.detectedHeaderRow}).`
-      );
-      await refreshActiveSession(sess._id);
+      if (filesToUpload.length === 1) {
+        const res = await migrationService.uploadSourceFile(sess._id, {
+          file: filesToUpload[0],
+          category: uploadCategory,
+          sheetName: uploadSheetName,
+          headerRow: uploadHeaderRow ? Number(uploadHeaderRow) : null,
+        });
+        setLastMappingInfo(res.mappingSuggestion);
+        setSelectedMappingSourceId(res.sourceId || '');
+        setStagingStats(res.staged);
+        setExtractedPlans(res.extractedPlans || []);
+        setExistingPlans(res.existingPlans || []);
+        setActiveSession(res.session);
+        setUploadFile(null);
+        setUploadFiles([]);
+        if (res.duplicateFile && res.duplicateWarning) {
+          setUploadWarnings([res.duplicateWarning]);
+        }
+        setStep(2);
+        setNotice(
+          `Detected ${res.rowCount} record(s) from "${res.selectedSheet}" (header row #${res.detectedHeaderRow}).`
+        );
+        await refreshActiveSession(sess._id);
+      } else {
+        const res = await migrationService.uploadSourceFiles(sess._id, {
+          files: filesToUpload,
+          category: uploadCategory,
+          sheetName: uploadSheetName,
+          headerRow: uploadHeaderRow ? Number(uploadHeaderRow) : null,
+        });
+        const uploaded = res.uploadedFiles || [];
+        const failed = res.failedFiles || [];
+        const warnings = [
+          ...failed.map((f) => `${f.fileName}: ${f.message}`),
+          ...uploaded.filter((f) => f.duplicateFile && f.duplicateWarning).map((f) => `${f.fileName}: ${f.duplicateWarning}`),
+        ];
+        setUploadWarnings(warnings);
+        if (res.mappingSuggestion) setLastMappingInfo(res.mappingSuggestion);
+        if (uploaded.length > 0) {
+          setSelectedMappingSourceId(uploaded[uploaded.length - 1].sourceId || '');
+        }
+        setExtractedPlans(res.extractedPlans || []);
+        setExistingPlans(res.existingPlans || []);
+        setActiveSession(res.session);
+        setUploadFile(null);
+        setUploadFiles([]);
+        setStep(2);
+        const totalRows = res.totalUploadedRows ?? uploaded.reduce((a, f) => a + (f.rowCount || 0), 0);
+        setNotice(
+          `Uploaded ${uploaded.length} file(s) with ${totalRows} combined record(s)${failed.length > 0 ? ` (${failed.length} skipped/failed)` : ''}.`
+        );
+        await refreshActiveSession(sess._id);
+      }
     } catch (err) {
       setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRemoveUploadedSource = async (sourceId, fileName) => {
+    if (!activeSession?._id || !sourceId || busy) return;
+    if (!window.confirm(`Remove "${fileName || 'this file'}" and its staged records from this session?`)) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await migrationService.removeSourceFile(activeSession._id, sourceId);
+      setActiveSession(res.session);
+      setExtractedPlans(res.extractedPlans || []);
+      setExistingPlans(res.existingPlans || []);
+      if (selectedMappingSourceId === sourceId) {
+        const remaining = res.session?.sources || [];
+        setSelectedMappingSourceId(remaining.length > 0 ? remaining[remaining.length - 1].sourceId : '');
+      }
+      setNotice(`Removed "${fileName || sourceId}" from migration session.`);
+      if ((res.session?.sources || []).length === 0) {
+        setStep(1);
+      } else {
+        await refreshActiveSession(activeSession._id);
+      }
+    } catch (err) {
+      setError(err.message || 'Failed to remove file.');
     } finally {
       setBusy(false);
     }
@@ -1505,19 +1604,66 @@ const sessionReqSeqRef = useRef(0);
             </div>
           )}
 
-          {/* STEP 1: UPLOAD REPORT */}
+          {/* STEP 1: SETUP & MULTI-FILE UPLOAD */}
           {step === 1 && (
             <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-5 sm:p-6 space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pb-4 border-b border-[var(--border-secondary)]">
+                <div>
+                  <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Migration Mode</label>
+                  <select
+                    value={migrationMode}
+                    onChange={(e) => setMigrationMode(e.target.value)}
+                    className="w-full min-h-[38px] px-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] text-[13px] text-[var(--text-primary)]"
+                  >
+                    {MIGRATION_MODES.map((m) => (
+                      <option key={m.value} value={m.value}>{m.label}</option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                    {MIGRATION_MODES.find((m) => m.value === migrationMode)?.desc}
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Source Platform</label>
+                  <select
+                    value={sourcePlatform}
+                    onChange={(e) => setSourcePlatform(e.target.value)}
+                    className="w-full min-h-[38px] px-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] text-[13px] text-[var(--text-primary)]"
+                  >
+                    {SOURCE_PLATFORMS.map((p) => (
+                      <option key={p.value} value={p.value}>{p.label}</option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                    Scopes source IDs so records from different platforms never collide.
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Data Category</label>
+                  <select
+                    value={uploadCategory}
+                    onChange={(e) => setUploadCategory(e.target.value)}
+                    className="w-full min-h-[38px] px-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] text-[13px] text-[var(--text-primary)]"
+                  >
+                    {CATEGORIES.map((c) => <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>)}
+                  </select>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                    Upload multiple split files per category — no manual Excel merging needed.
+                  </p>
+                </div>
+              </div>
+
               <MigrationFileDropzone
-                file={uploadFile}
-                onFileSelect={(f) => setUploadFile(f)}
-                onRemoveFile={() => setUploadFile(null)}
+                multiple={true}
+                files={uploadFiles}
+                onFilesSelect={(incoming) => setUploadFiles((prev) => [...prev, ...incoming])}
+                onRemoveFileAt={(idx) => setUploadFiles((prev) => prev.filter((_, i) => i !== idx))}
                 onDownloadTemplate={() => handleDownloadTemplate('MEMBERS', 'xlsx')}
                 templateLabel="Download Member Template"
                 uploading={busy}
                 uploadProgress={busy ? 70 : 0}
-                title="Upload Member Spreadsheet"
-                description="Export your members list from your previous software as Excel (.xlsx, .xls) or CSV (.csv). GymOS automatically detects headers, plans, and dates."
+                title="Upload Member Spreadsheet(s)"
+                description="Export your members list from your previous software as Excel (.xlsx) or CSV (.csv). Upload one file or multiple split files (e.g., 1,000 rows per file) — GymOS consolidates them automatically."
                 advancedOptions={
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
@@ -1555,15 +1701,71 @@ const sessionReqSeqRef = useRef(0);
                 }
               />
 
-              <div className="flex justify-end pt-2 border-t border-slate-100">
+              {activeSession?.sources?.length > 0 && (
+                <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                      Uploaded Files in Session ({activeSession.sources.length})
+                    </span>
+                    <span className="text-[12px] text-[var(--text-secondary)]">
+                      Combined:{' '}
+                      <strong className="text-[var(--text-primary)]">
+                        {activeSession.totals?.totalRecords ?? activeSession.sources.reduce((a, s) => a + Number(s.rowCount || 0), 0)}
+                      </strong>{' '}
+                      record(s)
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {activeSession.sources.map((src) => (
+                      <div key={src.sourceId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[12px]">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <FileSpreadsheet className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                          <span className="font-medium text-[var(--text-primary)] truncate">{src.fileName || src.sourceId}</span>
+                          <span className="text-[11px] text-[var(--text-muted)]">{src.rowCount || 0} row(s)</span>
+                          {src.validationStatus === 'DUPLICATE' && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 text-[10px] font-semibold">
+                              Duplicate File
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleRemoveUploadedSource(src.sourceId, src.fileName)}
+                          className="text-[11px] font-medium text-red-600 hover:underline cursor-pointer disabled:opacity-50"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                {activeSession?.sources?.length > 0 && uploadFiles.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="min-h-[40px] px-4 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] font-semibold text-[var(--text-primary)] cursor-pointer"
+                  >
+                    Continue to Review ({activeSession.sources.length} file{activeSession.sources.length === 1 ? '' : 's'})
+                  </button>
+                )}
                 <button
                   type="button"
-                  disabled={busy || !uploadFile}
+                  disabled={busy || uploadFiles.length === 0}
                   onClick={handleUploadAndAnalyze}
                   className="min-h-[40px] px-5 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Upload className="w-4 h-4" />
-                  <span>{busy ? 'Analyzing Report...' : 'Upload & Analyze Report'}</span>
+                  <span>
+                    {busy
+                      ? 'Analyzing Files...'
+                      : uploadFiles.length > 1
+                        ? `Upload & Analyze ${uploadFiles.length} Files`
+                        : 'Upload & Analyze Report'}
+                  </span>
                 </button>
               </div>
             </div>
@@ -1581,6 +1783,61 @@ const sessionReqSeqRef = useRef(0);
                 </span>
               </div>
 
+              {uploadWarnings.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 space-y-1">
+                  <div className="font-semibold flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>Upload notices ({uploadWarnings.length})</span>
+                  </div>
+                  <ul className="list-disc pl-5 space-y-0.5">
+                    {uploadWarnings.map((w, i) => <li key={i}>{w}</li>)}
+                  </ul>
+                </div>
+              )}
+
+              {activeSession.sources?.length > 0 && (
+                <div className="px-3.5 py-2.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      {activeSession.sources.length} file{activeSession.sources.length === 1 ? '' : 's'}
+                    </span>
+                    <span className="text-[var(--text-muted)]">·</span>
+                    <span className="text-[var(--text-secondary)]">
+                      {activeSession.totals?.totalRecords ?? counts.total} combined record(s)
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {activeSession.sources.map((src) => (
+                        <span
+                          key={src.sourceId}
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-primary)] text-[11px] text-[var(--text-primary)]"
+                        >
+                          <span className="max-w-[160px] truncate">{src.fileName || src.sourceId}</span>
+                          <span className="text-[var(--text-muted)]">({src.rowCount || 0})</span>
+                          {activeSession.status !== 'RUNNING' && (
+                            <button
+                              type="button"
+                              aria-label={`Remove ${src.fileName}`}
+                              onClick={() => handleRemoveUploadedSource(src.sourceId, src.fileName)}
+                              className="text-[var(--text-muted)] hover:text-red-600 cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    Add more files
+                  </button>
+                </div>
+              )}
+
               <MigrationSummaryStrip
                 counts={counts}
                 extractedPlansCount={extractedPlans.length}
@@ -1595,6 +1852,50 @@ const sessionReqSeqRef = useRef(0);
                 onBulkSkipSelected={handleBulkSkipSelected}
                 onExportIssuesCsv={handleExportIssuesCsv}
               />
+
+              {reconciliationSummary?.byCategory &&
+                (reconciliationSummary.byCategory.MEMBERSHIPS > 0 ||
+                  reconciliationSummary.byCategory.EMPLOYEES > 0) && (
+                  <div className="px-3.5 py-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+                    <span className="font-semibold text-[var(--text-primary)]">Category Breakdown:</span>
+                    {Object.entries(reconciliationSummary.byCategory).map(([cat, cnt]) => (
+                      <span key={cat} className="text-[var(--text-secondary)]">
+                        <strong className="text-[var(--text-primary)]">{cnt}</strong> {cat.toLowerCase()}
+                      </span>
+                    ))}
+                    {reconciliationSummary.byCategory.MEMBERSHIPS > 0 && reconciliationSummary.membershipEligibility && (
+                      <>
+                        <span className="text-[var(--text-muted)]">|</span>
+                        <span className="text-emerald-700 font-medium">
+                          Active: {reconciliationSummary.membershipEligibility.active}
+                        </span>
+                        <span className="text-slate-600 font-medium">
+                          Expired: {reconciliationSummary.membershipEligibility.expired}
+                        </span>
+                        {reconciliationSummary.membershipEligibility.future > 0 && (
+                          <span className="text-sky-700 font-medium">
+                            Future: {reconciliationSummary.membershipEligibility.future}
+                          </span>
+                        )}
+                        {(reconciliationSummary.membershipEligibility.frozen + reconciliationSummary.membershipEligibility.suspended) > 0 && (
+                          <span className="text-amber-700 font-medium">
+                            Frozen/Suspended: {reconciliationSummary.membershipEligibility.frozen + reconciliationSummary.membershipEligibility.suspended}
+                          </span>
+                        )}
+                        {reconciliationSummary.membershipEligibility.unmatchedMembers > 0 && (
+                          <span className="text-rose-700 font-medium">
+                            Unmatched Members: {reconciliationSummary.membershipEligibility.unmatchedMembers}
+                          </span>
+                        )}
+                        {reconciliationSummary.membershipEligibility.dateConflicts > 0 && (
+                          <span className="text-amber-700 font-medium">
+                            Date/Status Conflicts: {reconciliationSummary.membershipEligibility.dateConflicts}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
 
               {/* Membership Plan Reconciliation (Inline) */}
               {extractedPlans.length > 0 && (
@@ -1703,8 +2004,11 @@ const sessionReqSeqRef = useRef(0);
 
                 {/* Optional Advanced Column Mapping Drawer */}
                 {showAdvancedMapping && lastMappingInfo && (() => {
-                  const latestSrc = (activeSession.sources || []).slice(-1)[0];
-                  const srcId = latestSrc?.sourceId;
+                  const allSources = activeSession.sources || [];
+                  const activeSrc =
+                    allSources.find((s) => s.sourceId === selectedMappingSourceId) ||
+                    allSources.slice(-1)[0];
+                  const srcId = activeSrc?.sourceId;
                   const curMap = (srcId && activeSession.columnMappings?.[srcId]) || lastMappingInfo.mappings || {};
                   const mappedTargets = new Set(Object.values(curMap).filter((v) => v && v !== '__IGNORE__' && v !== '__STAGED_METADATA__'));
                   const searchLower = fieldSearch.trim().toLowerCase();
@@ -1715,10 +2019,33 @@ const sessionReqSeqRef = useRef(0);
                     if (!groupedFields[g]) groupedFields[g] = [];
                     groupedFields[g].push(f);
                   }
+                  const activeHeaders = activeSrc?.headers?.length
+                    ? activeSrc.headers.map((h) => ({
+                        sourceColumn: h,
+                        samples: (activeSrc.sampleRows || []).slice(0, 2).map((r) => r?.[h]).filter(Boolean),
+                        suggestedField: curMap[h] || '__IGNORE__',
+                      }))
+                    : (lastMappingInfo.details || []);
                   return (
                     <div className="p-4 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[var(--text-primary)]">Column Mapping Overrides</span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-bold text-[var(--text-primary)]">Column Mapping Overrides</span>
+                          {allSources.length > 1 && (
+                            <select
+                              aria-label="Select file to map"
+                              value={srcId || ''}
+                              onChange={(e) => setSelectedMappingSourceId(e.target.value)}
+                              className="min-h-[30px] px-2 rounded bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
+                            >
+                              {allSources.map((s) => (
+                                <option key={s.sourceId} value={s.sourceId}>
+                                  {s.fileName || s.sourceId} ({s.rowCount || 0} rows)
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
                         <input
                           type="text"
                           placeholder="Filter destination fields..."
@@ -1737,7 +2064,7 @@ const sessionReqSeqRef = useRef(0);
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#2A2A32]">
-                            {(lastMappingInfo.details || []).map((d) => {
+                            {activeHeaders.map((d) => {
                               const currentVal = curMap[d.sourceColumn] || d.suggestedField || '__IGNORE__';
                               return (
                                 <tr key={d.sourceColumn}>
@@ -2311,6 +2638,20 @@ const sessionReqSeqRef = useRef(0);
 
               <div className="p-4 rounded-md bg-[var(--bg-secondary)] border border-[var(--border-primary)] space-y-2 text-xs text-[var(--text-secondary)]">
                 <div>
+                  <strong>Source platform:</strong>{' '}
+                  {preview?.sourcePlatform || activeSession.sourcePlatform || 'GENERIC_SPREADSHEET'}
+                  {' · '}
+                  <strong>Files:</strong> {preview?.fileCount ?? (activeSession.sources || []).length}
+                </div>
+                {preview?.byCategory && Object.keys(preview.byCategory).length > 0 && (
+                  <div>
+                    <strong>Category breakdown:</strong>{' '}
+                    {Object.entries(preview.byCategory)
+                      .map(([cat, cnt]) => `${cat.replace(/_/g, ' ')}: ${cnt}`)
+                      .join(' · ')}
+                  </div>
+                )}
+                <div>
                   <strong>Selected branch:</strong>{' '}
                   {branches.find((b) => b._id === selectedBranchId)?.name || 'Selected Branch'}
                 </div>
@@ -2328,12 +2669,20 @@ const sessionReqSeqRef = useRef(0);
                   Create {preview?.newMembers ?? counts.newMems} new member(s), reconcile {preview?.existingMembers ?? counts.existing} existing member(s), import {preview?.membershipsToImport ?? 0} membership(s) and {preview?.paymentsToImport ?? 0} payment(s), preserving original Member IDs and biometric PINs.
                 </div>
                 <div>
-                  <strong>Expected biometric synchronization actions:</strong>{' '}
-                  {!syncBiometrics || selectedDeviceIds.length === 0
-                    ? 'No device commands will be queued.'
-                    : 'Reconcile existing device users without overwriting fingerprints/face templates, and queue missing device users for synchronization.'}
+                  <strong>Safety guarantees:</strong>{' '}
+                  Historical imports never initiate payment collection, actual refunds, or WhatsApp/SMS messages. Database migration status and physical biometric synchronization status are tracked separately.
                 </div>
               </div>
+
+              {(preview?.recordsRequiringReview ?? 0) > 0 && (
+                <div className="rounded-md border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-700" />
+                  <span>
+                    <strong>{preview.recordsRequiringReview} record(s) still require manual review.</strong>{' '}
+                    Return to Step 2 (Map &amp; reconcile) to resolve or skip them before starting execution.
+                  </span>
+                </div>
+              )}
 
               <div className="flex justify-between pt-2">
                 <button
@@ -2345,9 +2694,15 @@ const sessionReqSeqRef = useRef(0);
                 </button>
                 <button
                   type="button"
-                  disabled={busy || executionAvailability?.available === false}
+                  disabled={busy || executionAvailability?.available === false || (preview?.recordsRequiringReview ?? 0) > 0}
                   onClick={handleConfirmAndMigrate}
-                  title={executionAvailability?.available === false ? (executionAvailability?.userMessage || 'Migration service temporarily unavailable') : ''}
+                  title={
+                    (preview?.recordsRequiringReview ?? 0) > 0
+                      ? 'Resolve pending conflicts in Step 2 before starting'
+                      : executionAvailability?.available === false
+                        ? (executionAvailability?.userMessage || 'Migration service temporarily unavailable')
+                        : ''
+                  }
                   className="px-5 py-2 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Play className="w-3.5 h-3.5" />
