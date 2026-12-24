@@ -1,11 +1,18 @@
 /**
  * Intelligent hover/focus route chunk + API data prefetching for Gym Admin & Platform Owner sidebars.
- * - 120ms debounce prevents wasted prefetches on accidental cursor sweeps
- * - Respects Save-Data and slow (2g) connections
- * - Caps concurrent chunk prefetches to 2 and deduplicates already-loaded routes
- * - Data prefetches reuse the exact same service methods, keys, params, and cache policies
- *   as destination pages, so clicking a hovered route hits cache with zero duplicate calls
+ * - Uses centralized default query builders so prefetch keys match destination pages 100%.
+ * - 120ms debounce prevents wasted prefetches on accidental cursor sweeps.
+ * - Respects Save-Data and slow (2g) connections.
+ * - Caps concurrent prefetches to 2 and deduplicates already-loaded routes.
  */
+
+import {
+  buildDefaultClientsParams,
+  buildDefaultEmployeesParams,
+  buildDefaultFinanceSummaryParams,
+  buildDefaultPlatformDashboardParams,
+  buildDefaultPlatformTenantsParams,
+} from './defaultQueries.js';
 
 const ROUTE_CHUNK_LOADERS = {
   '/admin/dashboard': () => import('../pages/Admin/DashboardHome.jsx'),
@@ -67,11 +74,15 @@ const ROUTE_DATA_PREFETCHERS = {
   '/admin/clients': async () => {
     const { default: adminService } = await import('../services/adminService.js');
     const branchId = getSelectedBranchSafe();
-    await adminService.getClients(branchId !== 'ALL' ? { branchId, page: 1, limit: 20 } : { page: 1, limit: 20 });
+    await adminService.getClients(buildDefaultClientsParams(branchId));
   },
   '/admin/employees': async () => {
-    const { default: adminService } = await import('../services/adminService.js');
-    await adminService.getTrainers();
+    const { default: employeeService } = await import('../services/employeeService.js');
+    const branchId = getSelectedBranchSafe();
+    await Promise.allSettled([
+      employeeService.getOverview({ branchId }),
+      employeeService.listEmployees(buildDefaultEmployeesParams(branchId)),
+    ]);
   },
   '/admin/membership-plans': async () => {
     const { default: adminService } = await import('../services/adminService.js');
@@ -87,36 +98,30 @@ const ROUTE_DATA_PREFETCHERS = {
     const branchId = getSelectedBranchSafe();
     await adminService.getAttendance(branchId !== 'ALL' ? { branchId } : {});
   },
-  '/admin/payments': async () => {
-    const { default: adminService } = await import('../services/adminService.js');
-    const branchId = getSelectedBranchSafe();
-    await adminService.getFinancialOverview(branchId);
-  },
   '/admin/finance/summary': async () => {
-    const { default: adminService } = await import('../services/adminService.js');
+    const { default: financeService } = await import('../services/financeService.js');
     const branchId = getSelectedBranchSafe();
-    await adminService.getFinancialOverview(branchId);
+    await Promise.allSettled([
+      financeService.getSummary(buildDefaultFinanceSummaryParams(branchId)),
+      financeService.getConfig(),
+    ]);
   },
   '/platform/dashboard': async () => {
     const { default: platformService } = await import('../services/platformService.js');
-    await platformService.getDashboard({ days: 30, environment: 'LIVE' });
+    await platformService.getDashboard(buildDefaultPlatformDashboardParams());
   },
   '/platform/tenants': async () => {
     const { default: platformService } = await import('../services/platformService.js');
-    await platformService.listTenants({ environment: 'LIVE', page: 1, limit: 25 });
+    await platformService.listTenants(buildDefaultPlatformTenantsParams());
   },
   '/platform/features': async () => {
     const { default: platformService } = await import('../services/platformService.js');
     await platformService.getFeatureCatalog();
   },
-  '/platform/revenue': async () => {
-    const { default: platformService } = await import('../services/platformService.js');
-    await platformService.getRevenueReport();
-  },
 };
 
 const prefetchedChunks = new Set();
-const prefetchedDataAt = new Map(); // path -> timestamp
+const prefetchedDataAt = new Map();
 const DATA_PREFETCH_COOLDOWN_MS = 10000;
 const pendingTimers = new Map();
 let activePrefetches = 0;

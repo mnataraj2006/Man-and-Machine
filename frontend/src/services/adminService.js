@@ -2,6 +2,7 @@ import authService from './auth.js';
 import {
   FRONTEND_CACHE_POLICIES,
   cachedFetch,
+  cachedFetchWithMeta,
   clearRequestCache,
   getCachedSnapshot,
   invalidateRequestCachePrefix,
@@ -178,14 +179,16 @@ class AdminService {
     };
 
     if (isCacheableGet) {
+      const fn = options.withMeta ? cachedFetchWithMeta : cachedFetch;
       if (typeof cachePolicy === 'string' && FRONTEND_CACHE_POLICIES[cachePolicy]) {
-        return cachedFetch(`admin:${endpoint}`, execute, {
+        return fn(`admin:${endpoint}`, execute, {
           policy: cachePolicy,
           forceRefresh: Boolean(options.forceRefresh),
           onUpdate: options.onUpdate,
+          onBgError: options.onBgError,
         });
       }
-      return cachedFetch(`admin:${endpoint}`, execute, cachePolicy);
+      return fn(`admin:${endpoint}`, execute, cachePolicy);
     }
     return execute();
   }
@@ -217,6 +220,8 @@ class AdminService {
       skipCache: options.skipCache,
       forceRefresh: options.forceRefresh,
       onUpdate: options.onUpdate,
+      onBgError: options.onBgError,
+      withMeta: Boolean(options.withMeta),
     });
   }
 

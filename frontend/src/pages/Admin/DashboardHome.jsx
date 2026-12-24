@@ -213,8 +213,11 @@ export default function DashboardHome({ onNavigate }) {
   const [configuredSummary, setConfiguredSummary] = useState(initialSummarySnap?.data || null);
   const [error, setError] = useState(null);
   const [whatsappSummary, setWhatsappSummary] = useState(null);
-  const [lastUpdated, setLastUpdated] = useState(initialOverviewSnap?.data ? new Date() : null);
+  const [lastUpdated, setLastUpdated] = useState(
+    initialOverviewSnap?.fetchedAt ? new Date(initialOverviewSnap.fetchedAt) : null
+  );
   const [isStaleSnapshot, setIsStaleSnapshot] = useState(Boolean(initialOverviewSnap?.isStale));
+  const [bgRefreshError, setBgRefreshError] = useState(false);
   const activeScopeRef = useRef({ branch: selectedBranch, range: 'thisMonth', customStart: '', customEnd: '' });
   const isMountedRef = useRef(true);
 
@@ -308,27 +311,39 @@ export default function DashboardHome({ onNavigate }) {
         setWhatsappSummary(null);
       }
 
+      let returnedStale = false;
       try {
-        const res = await adminService.getDashboardOverview(selectedBranch, range, {
+        const meta = await adminService.getDashboardOverview(selectedBranch, range, {
           startDate: range === 'custom' ? customStart : undefined,
           endDate: range === 'custom' ? customEnd : undefined,
           signal: controller.signal,
           skipCache,
           forceRefresh: skipCache,
-          onUpdate: (freshOverview) => {
+          withMeta: true,
+          onUpdate: (freshOverview, freshMeta) => {
             if (isSameActiveScope()) {
               setData(freshOverview);
               setIsStaleSnapshot(false);
-              setLastUpdated(new Date());
+              setBgRefreshError(false);
+              setLastUpdated(freshMeta?.fetchedAt ? new Date(freshMeta.fetchedAt) : new Date());
+              setRefreshing(false);
+            }
+          },
+          onBgError: () => {
+            if (isSameActiveScope()) {
+              setBgRefreshError(true);
               setRefreshing(false);
             }
           },
         });
 
-        if (!isSameActiveScope()) return;
-        setData(res);
-        setIsStaleSnapshot(false);
-        setLastUpdated(new Date());
+        if (!isSameActiveScope() || meta?.superseded) return;
+        returnedStale = Boolean(meta.isStale);
+        setData(meta.data);
+        setIsStaleSnapshot(returnedStale);
+        if (returnedStale) setRefreshing(true);
+        else setBgRefreshError(false);
+        setLastUpdated(meta.fetchedAt ? new Date(meta.fetchedAt) : null);
       } catch (err) {
         if (err?.name === 'AbortError' || controller.signal.aborted) return;
         if (isSameActiveScope()) {
@@ -337,24 +352,26 @@ export default function DashboardHome({ onNavigate }) {
       } finally {
         if (!controller.signal.aborted && isMountedRef.current) {
           setLoading(false);
-          setRefreshing(false);
+          if (!returnedStale) setRefreshing(false);
         }
       }
     },
     [selectedBranch, range, customStart, customEnd, hasWhatsappFeature]
   );
 
-  // Swap immediately to target branch's cached snapshot (or clear if absent) on branch switch
+  // Swap immediately to target scope's cached snapshot (or clear if absent) on branch/range switch
   useEffect(() => {
-    const branchSnap = adminService.getDashboardSnapshot(selectedBranch, range, {
+    const scopeSnap = adminService.getDashboardSnapshot(selectedBranch, range, {
       startDate: range === 'custom' ? customStart : undefined,
       endDate: range === 'custom' ? customEnd : undefined,
     });
     const summarySnap = adminService.getConfiguredDashboardSummarySnapshot(selectedBranch);
-    setData(branchSnap?.data || null);
+    setData(scopeSnap?.data || null);
     setConfiguredSummary(summarySnap?.data || null);
-    setIsStaleSnapshot(Boolean(branchSnap?.isStale));
-  }, [selectedBranch]);
+    setIsStaleSnapshot(Boolean(scopeSnap?.isStale));
+    setBgRefreshError(false);
+    setLastUpdated(scopeSnap?.fetchedAt ? new Date(scopeSnap.fetchedAt) : null);
+  }, [selectedBranch, range, customStart, customEnd]);
 
   useEffect(() => {
     const hasCurrent = Boolean(

@@ -1,11 +1,14 @@
 /**
  * Policy-driven client-side request cache with:
  * - Strict session/user/tenant/role scoping (never stores raw JWT tokens in cache keys)
- * - Opt-in Stale-While-Revalidate (SWR) with deduplicated background revalidation & multi-subscriber updates
- * - Legacy numeric TTL callers preserve strict freshness (swrMs: 0 by default)
+ * - Accurate fetch timestamps (`fetchedAt`) preserved in cache metadata
+ * - Opt-in Stale-While-Revalidate (SWR) gated by active `onUpdate` subscriber so pages
+ *   without background listeners always receive fresh data instead of stale snapshots
+ * - Per-key monotonic request sequence (`latestKeySeq`) so forceRefresh & newer calls
+ *   can never be overwritten by slower earlier requests
+ * - Per-prefix mutation sequence guard (`prefixSeq` + `clearGen`)
+ * - Promise ownership cleanup for both `inflightStore` and `bgRevalidating`
  * - Bounded memory (LRU entry cap + total byte cap + per-entry byte cap)
- * - Per-prefix generation guard & promise ownership cleanup (prevents race conditions)
- * - Lightweight observability stats
  */
 
 export const FRONTEND_CACHE_POLICIES = {
@@ -25,14 +28,17 @@ const MAX_TOTAL_BYTES = 8 * 1024 * 1024; // 8 MB
 const DEFAULT_MAX_ENTRY_BYTES = 512 * 1024; // 512 KB
 const MAX_PREFIX_SEQ_ENTRIES = 200;
 
-const cacheStore = new Map(); // scopedKey -> { data, bytes, expiresAt, staleUntil, gen }
+const cacheStore = new Map(); // scopedKey -> { data, bytes, fetchedAt, expiresAt, staleUntil, gen, seq }
 const inflightStore = new Map(); // scopedKey -> Promise
 const bgRevalidating = new Map(); // scopedKey -> Promise
-const swrSubscribers = new Map(); // scopedKey -> Set<(data) => void>
+const swrSubscribers = new Map(); // scopedKey -> Set<(data, meta) => void>
+const swrErrorSubscribers = new Map(); // scopedKey -> Set<(err) => void>
 const prefixSeq = new Map(); // scopePrefix -> mutationSeq
+const latestKeySeq = new Map(); // scopedKey -> reqSeq
 
 let clearGen = 0;
 let mutationSeq = 0;
+let globalReqSeq = 0;
 let totalBytes = 0;
 let explicitScope = null; // { userId, tenantId, role, sessionEpoch }
 
@@ -47,6 +53,7 @@ const stats = {
   oversized: 0,
   bgFailures: 0,
   staleRejected: 0,
+  superseded: 0,
 };
 
 function hashString(input) {
@@ -132,8 +139,12 @@ function touchLru(key, entry) {
   cacheStore.set(key, entry);
 }
 
-function isRequestFreshForStorage(scopedKey, startClearGen, startMutationSeq) {
+function isRequestFreshForStorage(scopedKey, startClearGen, startMutationSeq, reqSeq) {
   if (startClearGen !== clearGen) return false;
+  if (reqSeq !== undefined && latestKeySeq.get(scopedKey) !== undefined && reqSeq < latestKeySeq.get(scopedKey)) {
+    stats.superseded += 1;
+    return false;
+  }
   for (const [pfx, seq] of prefixSeq.entries()) {
     if (seq > startMutationSeq && scopedKey.startsWith(pfx)) {
       return false;
@@ -146,10 +157,12 @@ export function clearRequestCache() {
   clearGen += 1;
   mutationSeq += 1;
   prefixSeq.clear();
+  latestKeySeq.clear();
   cacheStore.clear();
   inflightStore.clear();
   bgRevalidating.clear();
   swrSubscribers.clear();
+  swrErrorSubscribers.clear();
   totalBytes = 0;
   stats.invalidations += 1;
 }
@@ -159,36 +172,30 @@ export function invalidateRequestCachePrefix(prefix) {
   stats.invalidations += 1;
   const scopePrefix = `${getScopePrefix()}:${prefix}`;
   if (prefixSeq.size >= MAX_PREFIX_SEQ_ENTRIES) {
-    // Keep bounds strict without losing safety: bump clearGen and reset map
     clearGen += 1;
     prefixSeq.clear();
   } else {
     prefixSeq.set(scopePrefix, mutationSeq);
   }
   for (const key of Array.from(cacheStore.keys())) {
-    if (key.startsWith(scopePrefix)) {
-      deleteEntry(key);
-    }
+    if (key.startsWith(scopePrefix)) deleteEntry(key);
   }
   for (const key of Array.from(inflightStore.keys())) {
-    if (key.startsWith(scopePrefix)) {
-      inflightStore.delete(key);
-    }
+    if (key.startsWith(scopePrefix)) inflightStore.delete(key);
   }
   for (const key of Array.from(bgRevalidating.keys())) {
-    if (key.startsWith(scopePrefix)) {
-      bgRevalidating.delete(key);
-    }
+    if (key.startsWith(scopePrefix)) bgRevalidating.delete(key);
   }
   for (const key of Array.from(swrSubscribers.keys())) {
-    if (key.startsWith(scopePrefix)) {
-      swrSubscribers.delete(key);
-    }
+    if (key.startsWith(scopePrefix)) swrSubscribers.delete(key);
+  }
+  for (const key of Array.from(swrErrorSubscribers.keys())) {
+    if (key.startsWith(scopePrefix)) swrErrorSubscribers.delete(key);
   }
 }
 
 /**
- * Synchronously return a valid (fresh or stale) cached snapshot for instant first-paint on revisit.
+ * Synchronously return a valid (fresh or stale) cached snapshot with accurate `fetchedAt`.
  */
 export function getCachedSnapshot(key, { allowStale = true } = {}) {
   const scopedKey = `${getScopePrefix()}:${key}`;
@@ -197,11 +204,11 @@ export function getCachedSnapshot(key, { allowStale = true } = {}) {
   const now = Date.now();
   if (now < entry.expiresAt) {
     touchLru(scopedKey, entry);
-    return { data: entry.data, isStale: false };
+    return { data: entry.data, isStale: false, fetchedAt: entry.fetchedAt };
   }
   if (allowStale && now < entry.staleUntil) {
     touchLru(scopedKey, entry);
-    return { data: entry.data, isStale: true };
+    return { data: entry.data, isStale: true, fetchedAt: entry.fetchedAt };
   }
   deleteEntry(scopedKey);
   return null;
@@ -209,16 +216,23 @@ export function getCachedSnapshot(key, { allowStale = true } = {}) {
 
 function resolvePolicy(ttlOrOptions) {
   if (typeof ttlOrOptions === 'string' && FRONTEND_CACHE_POLICIES[ttlOrOptions]) {
-    return { ...FRONTEND_CACHE_POLICIES[ttlOrOptions], forceRefresh: false, onUpdate: null };
+    return {
+      ...FRONTEND_CACHE_POLICIES[ttlOrOptions],
+      forceRefresh: false,
+      onUpdate: null,
+      onBgError: null,
+      allowUnsubscribedSwr: false,
+    };
   }
   if (typeof ttlOrOptions === 'number') {
-    // Legacy numeric TTL callers keep strict freshness: no implicit SWR
     return {
       ttlMs: ttlOrOptions,
       swrMs: 0,
       maxBytes: DEFAULT_MAX_ENTRY_BYTES,
       forceRefresh: false,
       onUpdate: null,
+      onBgError: null,
+      allowUnsubscribedSwr: false,
     };
   }
   if (ttlOrOptions && typeof ttlOrOptions === 'object') {
@@ -232,6 +246,8 @@ function resolvePolicy(ttlOrOptions) {
       maxBytes: ttlOrOptions.maxBytes ?? base.maxBytes,
       forceRefresh: Boolean(ttlOrOptions.forceRefresh),
       onUpdate: typeof ttlOrOptions.onUpdate === 'function' ? ttlOrOptions.onUpdate : null,
+      onBgError: typeof ttlOrOptions.onBgError === 'function' ? ttlOrOptions.onBgError : null,
+      allowUnsubscribedSwr: Boolean(ttlOrOptions.allowUnsubscribedSwr),
     };
   }
   return {
@@ -240,58 +256,61 @@ function resolvePolicy(ttlOrOptions) {
     maxBytes: DEFAULT_MAX_ENTRY_BYTES,
     forceRefresh: false,
     onUpdate: null,
+    onBgError: null,
+    allowUnsubscribedSwr: false,
   };
 }
 
-function storeEntry(scopedKey, data, policy, startClearGen, startMutationSeq) {
-  if (!isRequestFreshForStorage(scopedKey, startClearGen, startMutationSeq)) {
+function storeEntry(scopedKey, data, policy, startClearGen, startMutationSeq, reqSeq) {
+  if (!isRequestFreshForStorage(scopedKey, startClearGen, startMutationSeq, reqSeq)) {
     stats.staleRejected += 1;
-    return { stored: false, stale: true };
+    return { stored: false, stale: true, fetchedAt: null };
   }
+  const fetchedAt = Date.now();
   const bytes = estimateBytes(data);
   if (bytes > policy.maxBytes) {
     stats.oversized += 1;
-    return { stored: false, stale: false, oversized: true };
+    return { stored: false, stale: false, oversized: true, fetchedAt };
   }
   deleteEntry(scopedKey);
   evictIfNeeded(bytes);
-  const now = Date.now();
   cacheStore.set(scopedKey, {
     data,
     bytes,
-    expiresAt: now + policy.ttlMs,
-    staleUntil: now + policy.ttlMs + Math.max(0, policy.swrMs || 0),
+    fetchedAt,
+    expiresAt: fetchedAt + policy.ttlMs,
+    staleUntil: fetchedAt + policy.ttlMs + Math.max(0, policy.swrMs || 0),
     gen: startClearGen,
     seq: startMutationSeq,
   });
   totalBytes += bytes;
-  return { stored: true, stale: false };
+  return { stored: true, stale: false, fetchedAt };
 }
 
-function addSwrSubscriber(scopedKey, callback) {
+function addSubscriber(map, scopedKey, callback) {
   if (typeof callback !== 'function') return;
-  let set = swrSubscribers.get(scopedKey);
+  let set = map.get(scopedKey);
   if (!set) {
     set = new Set();
-    swrSubscribers.set(scopedKey, set);
+    map.set(scopedKey, set);
   }
   set.add(callback);
 }
 
-function notifySwrSubscribers(scopedKey, data) {
-  const set = swrSubscribers.get(scopedKey);
+function notifySubscribers(map, scopedKey, arg1, arg2) {
+  const set = map.get(scopedKey);
   if (!set || set.size === 0) return;
-  swrSubscribers.delete(scopedKey);
+  map.delete(scopedKey);
   for (const cb of set) {
     try {
-      cb(data);
+      cb(arg1, arg2);
     } catch {
       // Never let a subscriber error break cache notifications
     }
   }
 }
 
-export async function cachedFetch(key, fetcher, ttlOrOptions = 15000) {
+export async function cachedFetchWithMeta(key, fetcher, ttlOrOptions = 15000) {
   const policy = resolvePolicy(ttlOrOptions);
   const scopedKey = `${getScopePrefix()}:${key}`;
 
@@ -302,28 +321,42 @@ export async function cachedFetch(key, fetcher, ttlOrOptions = 15000) {
       if (now < entry.expiresAt) {
         stats.hits += 1;
         touchLru(scopedKey, entry);
-        return entry.data;
+        return { data: entry.data, isStale: false, fetchedAt: entry.fetchedAt, source: 'CACHE_FRESH' };
       }
-      if (now < entry.staleUntil) {
+      const canServeStale = Boolean(policy.onUpdate || policy.allowUnsubscribedSwr);
+      if (canServeStale && now < entry.staleUntil) {
         stats.swrHits += 1;
         touchLru(scopedKey, entry);
-        addSwrSubscriber(scopedKey, policy.onUpdate);
+        addSubscriber(swrSubscribers, scopedKey, policy.onUpdate);
+        addSubscriber(swrErrorSubscribers, scopedKey, policy.onBgError);
 
-        // Trigger deduplicated background revalidation
         if (!bgRevalidating.has(scopedKey) && !inflightStore.has(scopedKey)) {
           const startClearGen = clearGen;
           const startMutationSeq = mutationSeq;
+          const reqSeq = ++globalReqSeq;
+          latestKeySeq.set(scopedKey, reqSeq);
+
           const bgPromise = Promise.resolve()
             .then(() => fetcher())
             .then((fresh) => {
-              const result = storeEntry(scopedKey, fresh, policy, startClearGen, startMutationSeq);
+              const result = storeEntry(scopedKey, fresh, policy, startClearGen, startMutationSeq, reqSeq);
               if (!result.stale) {
-                notifySwrSubscribers(scopedKey, fresh);
+                if (bgRevalidating.get(scopedKey) === bgPromise) {
+                  notifySubscribers(swrSubscribers, scopedKey, fresh, {
+                    isStale: false,
+                    fetchedAt: result.fetchedAt,
+                    source: 'NETWORK',
+                  });
+                  swrErrorSubscribers.delete(scopedKey);
+                }
               }
             })
-            .catch(() => {
+            .catch((err) => {
               stats.bgFailures += 1;
-              swrSubscribers.delete(scopedKey);
+              if (bgRevalidating.get(scopedKey) === bgPromise) {
+                notifySubscribers(swrErrorSubscribers, scopedKey, err);
+                swrSubscribers.delete(scopedKey);
+              }
             })
             .finally(() => {
               if (bgRevalidating.get(scopedKey) === bgPromise) {
@@ -332,9 +365,11 @@ export async function cachedFetch(key, fetcher, ttlOrOptions = 15000) {
             });
           bgRevalidating.set(scopedKey, bgPromise);
         }
-        return entry.data;
+        return { data: entry.data, isStale: true, fetchedAt: entry.fetchedAt, source: 'CACHE_STALE' };
       }
-      deleteEntry(scopedKey);
+      if (now >= entry.staleUntil) {
+        deleteEntry(scopedKey);
+      }
     }
   } else {
     stats.bypasses += 1;
@@ -348,11 +383,20 @@ export async function cachedFetch(key, fetcher, ttlOrOptions = 15000) {
   stats.misses += 1;
   const startClearGen = clearGen;
   const startMutationSeq = mutationSeq;
+  const reqSeq = ++globalReqSeq;
+  latestKeySeq.set(scopedKey, reqSeq);
+
   const promise = (async () => {
     try {
       const data = await fetcher();
-      storeEntry(scopedKey, data, policy, startClearGen, startMutationSeq);
-      return data;
+      const result = storeEntry(scopedKey, data, policy, startClearGen, startMutationSeq, reqSeq);
+      return {
+        data,
+        isStale: false,
+        superseded: result.stale,
+        fetchedAt: result.fetchedAt || Date.now(),
+        source: 'NETWORK',
+      };
     } finally {
       if (inflightStore.get(scopedKey) === promise) {
         inflightStore.delete(scopedKey);
@@ -362,6 +406,11 @@ export async function cachedFetch(key, fetcher, ttlOrOptions = 15000) {
 
   inflightStore.set(scopedKey, promise);
   return promise;
+}
+
+export async function cachedFetch(key, fetcher, ttlOrOptions = 15000) {
+  const result = await cachedFetchWithMeta(key, fetcher, ttlOrOptions);
+  return result.data;
 }
 
 export function getRequestCacheStats() {
