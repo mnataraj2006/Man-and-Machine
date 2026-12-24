@@ -453,9 +453,19 @@ exports.uploadSourceFile = async (req, res) => {
       });
     }
 
+    const autoDetect = String(req.body.autoDetectCategory ?? 'true').toLowerCase() !== 'false';
+    const fileCategory =
+      autoDetect || category === 'AUTO'
+        ? detectFileCategory({
+            headers: parsed.headers,
+            fileName: req.file.originalname,
+            fallbackCategory: category === 'AUTO' ? 'MEMBERS' : category,
+          })
+        : category;
+
     const sourceId = `src-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const mappingSuggestion = suggestColumnMappings({
-      category,
+      category: fileCategory,
       scenario: session.scenario,
       headers: parsed.headers,
       sampleRows: parsed.rows.slice(0, 5),
@@ -470,7 +480,7 @@ exports.uploadSourceFile = async (req, res) => {
 
     session.sources.push({
       sourceId,
-      category,
+      category: fileCategory,
       sourceType: parsed.sourceType,
       fileName: parsed.fileName,
       fileSizeBytes: parsed.fileSizeBytes || req.file.size || req.file.buffer?.length || 0,
@@ -504,7 +514,7 @@ exports.uploadSourceFile = async (req, res) => {
       timestamp: new Date(),
       details: {
         sourceId,
-        category,
+        category: fileCategory,
         fileName: parsed.fileName,
         rowCount: parsed.rows.length,
         detectedHeaderRow: parsed.detectedHeaderRow,
@@ -520,7 +530,7 @@ exports.uploadSourceFile = async (req, res) => {
       sourceFileName: parsed.fileName,
       rowNumbers: parsed.rowNumbers || [],
       headerRowOffset: parsed.detectedHeaderRow || 1,
-      category,
+      category: fileCategory,
       rows: parsed.rows,
       mapping: mappingSuggestion.mappings,
     });

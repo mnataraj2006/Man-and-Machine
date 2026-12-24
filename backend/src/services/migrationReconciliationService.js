@@ -795,10 +795,13 @@ const stageAndReconcileSourceRows = async ({
     .lean();
 
   // Also preload cross-category staged identities in the same session:
-  // - staged MEMBERS for MEMBERSHIPS matching & EMPLOYEES PIN collision checks
+  // - staged MEMBERS for MEMBERSHIPS / PAYMENTS / ATTENDANCE matching & EMPLOYEES PIN collision checks
   // - staged EMPLOYEES for MEMBERS PIN collision checks
   const crossCategoryStagedMembers =
-    effectiveCategory === 'MEMBERSHIPS' || effectiveCategory === 'EMPLOYEES'
+    effectiveCategory === 'MEMBERSHIPS' ||
+    effectiveCategory === 'PAYMENTS' ||
+    effectiveCategory === 'ATTENDANCE' ||
+    effectiveCategory === 'EMPLOYEES'
       ? await MigrationStagingRecord.find({
           tenantId,
           sessionId: session._id,
@@ -1518,17 +1521,44 @@ const stageAndReconcileSourceRows = async ({
           resolutionAction = 'PENDING';
           matchEvidence.push(normalized.statusConflictReason || 'Imported membership status conflicts with dates.');
         }
-      } else if (['PAYMENTS', 'ATTENDANCE'].includes(category) && normalized.memberRef) {
-        const ref = normalized.memberRef;
-        const refPhone = normalizeIndianPhone(ref);
-        const direct = byClientId.get(ref) || byLegacyId.get(ref.toUpperCase()) || ((byPhone.get(refPhone) || []).length === 1 ? byPhone.get(refPhone)[0] : null);
+      } else if (['PAYMENTS', 'ATTENDANCE'].includes(effectiveCategory)) {
+        // Relationship-based matching: MEMBER ID (legacyMemberId / memberRef) ONLY — never auto-match by phone!
+        const ref = String(normalized.legacyMemberId || normalized.memberRef || '').trim();
+        const refUpper = ref.toUpperCase();
+        const stripZeros = (v) => String(v || '').trim().replace(/^0+(?=\d)/, '');
+        const directByLegacy = refUpper
+          ? (byLegacyId.get(refUpper) || (/^\d+$/.test(ref) ? byLegacyId.get(stripZeros(ref)) : null))
+          : null;
+        const directByClient = ref
+          ? (byClientId.get(ref) || (/^\d+$/.test(ref) ? byClientId.get(stripZeros(ref)) : null))
+          : null;
+        const direct = directByLegacy || directByClient || null;
+        const stagedMatch = !direct && refUpper
+          ? (stagedMemberByRef.get(refUpper) || (/^\d+$/.test(ref) ? stagedMemberByRef.get(stripZeros(ref)) : null))
+          : null;
+
         if (direct) {
           matchStatus = 'VERIFIED_MATCH';
           matchedClientProfileId = direct._id;
-          matchEvidence.push(`Matched existing member ${direct.clientId}`);
+          matchEvidence.push(`Matched existing member ${direct.legacyMemberId || direct.clientId} (${direct.name || ''}).`);
+        } else if (stagedMatch) {
+          matchStatus = 'VERIFIED_MATCH';
+          matchEvidence.push(`Matched master member "${stagedMatch.fullName || ref}" (ID: ${ref}) staged in this migration session.`);
+        } else if (!ref && normalized.phone) {
+          const phoneHits = byPhone.get(normalizeIndianPhone(normalized.phone)) || [];
+          if (phoneHits.length > 0) {
+            matchStatus = 'SHARED_CONTACT_MATCH';
+            resolutionAction = 'PENDING';
+            matchEvidence.push(
+              `Secondary phone match only (${normalized.phone}) — confirm member identity manually before linking ${effectiveCategory.toLowerCase()}.`
+            );
+          } else {
+            matchStatus = 'UNMATCHED_MEMBER';
+            matchEvidence.push(`No matching member found for phone "${normalized.phone}"; retained for reconciliation.`);
+          }
         } else {
           matchStatus = 'UNMATCHED_MEMBER';
-          matchEvidence.push(`Will resolve against newly staged/imported members on execution (${ref}).`);
+          matchEvidence.push(`No matching member found for MEMBER ID "${ref || 'missing'}"; retained for reconciliation (will not create a new member).`);
         }
       }
     }
