@@ -1255,11 +1255,19 @@ const stageAndReconcileSourceRows = async ({
             matchStatus = 'ARCHIVED_MATCH';
             resolutionAction = 'PENDING';
             matchEvidence.push(`Deleted Member — Recoverable member (${matchedExisting.name}, ID ${existingIdStr || '—'}) exists in Deleted Members via phone (${phone}).`);
+          } else if (incomingIdDiffers && !sameName && legId) {
+            // Unique Member ID + different name sharing a phone number = separate person (never merge by phone).
+            matchedClientProfileId = null;
+            matchStatus = 'NEW_MEMBER';
+            resolutionAction = 'CREATE_NEW';
+            matchEvidence.push(
+              `Shared Phone Notice — Phone ${phone} also belongs to ${matchedExisting.name} (GymOS ID: ${existingIdStr || '—'}), but incoming Member ID (${legId}) and name ("${normalized.fullName || 'Unknown'}") are distinct. Preserved as a separate member (never merged by phone).`
+            );
           } else if (incomingIdDiffers && !sameName) {
             matchStatus = 'SHARED_CONTACT_MATCH';
             resolutionAction = 'PENDING';
             matchEvidence.push(
-              `Shared Phone Number — Phone ${phone} belongs to existing member ${matchedExisting.name} (GymOS ID: ${existingIdStr || '—'}), but incoming record "${normalized.fullName || 'Unknown'}" has a different name and Member ID (${legId || pin}). Confirm whether this is a different person (shared family/friend phone) or the same member.`
+              `Shared Phone Number — Phone ${phone} belongs to existing member ${matchedExisting.name} (GymOS ID: ${existingIdStr || '—'}), and incoming record "${normalized.fullName || 'Unknown'}" has no unique Member ID. Confirm whether this is a different person or the same member.`
             );
           } else if (incomingIdDiffers && sameName) {
             matchStatus = 'MANUAL_REVIEW';
@@ -1272,9 +1280,16 @@ const stageAndReconcileSourceRows = async ({
             resolutionAction = 'PENDING';
             matchEvidence.push(`Existing Match — Unique phone match (${phone}) with ${matchedExisting.name}.`);
           }
+        } else if (phoneMatches.length > 1 && emailMatches.length <= 1 && legId) {
+          // Unique Member ID sharing a phone with multiple existing members — preserve as distinct member with informational notice.
+          matchStatus = 'NEW_MEMBER';
+          resolutionAction = 'CREATE_NEW';
+          matchEvidence.push(
+            `Shared Phone Notice — Phone ${phone} is shared by ${phoneMatches.length} existing member(s), but incoming Member ID (${legId}) is unique. Preserved as a separate member (never merged by phone).`
+          );
         } else if (phoneMatches.length > 1 || emailMatches.length > 1) {
           matchStatus = 'EXISTING_CONFLICT';
-          matchEvidence.push('Multiple existing members share this phone or email; manual review required.');
+          matchEvidence.push('Multiple existing members share this phone or email without a unique Member ID; manual review required.');
         } else if (hasUnmappedDeviceMapping) {
           matchStatus = 'UNMATCHED_BIOMETRIC';
           resolutionAction = 'LINK_EXISTING';
@@ -1283,11 +1298,23 @@ const stageAndReconcileSourceRows = async ({
           matchStatus = 'UNMATCHED_BIOMETRIC';
           matchEvidence.push('Biometric device user without software member match.');
         } else if (conflictingPhonePeer) {
-          matchStatus = 'SHARED_CONTACT_MATCH';
-          resolutionAction = 'PENDING';
-          matchEvidence.push(
-            `Shared Phone Number — Phone ${phone} also appears in "${conflictingPhonePeer.fileName}" (row ${conflictingPhonePeer.rowNumber}, "${conflictingPhonePeer.fullName || 'Unknown'}"). Never auto-merged; confirm whether these are different people.`
-          );
+          const peerHasDistinctId =
+            Boolean(legId && conflictingPhonePeer.legId && legId !== conflictingPhonePeer.legId);
+          const peerSameName = areNamesLikelySamePerson(normalized.fullName, conflictingPhonePeer.fullName);
+          if (peerHasDistinctId && !peerSameName) {
+            // Unique distinct Member IDs sharing a phone number = separate people (never block or auto-merge by phone).
+            matchStatus = 'NEW_MEMBER';
+            resolutionAction = 'CREATE_NEW';
+            matchEvidence.push(
+              `Shared Phone Notice — Phone ${phone} also appears in "${conflictingPhonePeer.fileName}" (row ${conflictingPhonePeer.rowNumber}, Member ID ${conflictingPhonePeer.legId}, "${conflictingPhonePeer.fullName || 'Unknown'}"). Preserved as separate member (${legId}).`
+            );
+          } else {
+            matchStatus = 'SHARED_CONTACT_MATCH';
+            resolutionAction = 'PENDING';
+            matchEvidence.push(
+              `Shared Phone Number — Phone ${phone} also appears in "${conflictingPhonePeer.fileName}" (row ${conflictingPhonePeer.rowNumber}, "${conflictingPhonePeer.fullName || 'Unknown'}"). Confirm whether these are different people or a duplicate.`
+            );
+          }
         } else if (!isPriorImported && !softDeletedPrior) {
           matchStatus = 'NEW_MEMBER';
           resolutionAction = 'CREATE_NEW';
@@ -1519,11 +1546,21 @@ const stageAndReconcileSourceRows = async ({
           matchEvidence.push(`No matching member found yet for "${ref || 'missing ref'}"; retained for reconciliation.`);
         }
 
-        // Flag status vs date conflicts for manual review (never let ACTIVE override expired dates!)
+        // Centralized eligibility rule: ACTIVE exports with clearly expired dates auto-classify as EXPIRED (non-blocking).
+        // Only genuinely ambiguous status/date conflicts require manual review.
         if (validationStatus === 'VALID' && normalized.statusConflict) {
-          matchStatus = 'MANUAL_REVIEW';
-          resolutionAction = 'PENDING';
-          matchEvidence.push(normalized.statusConflictReason || 'Imported membership status conflicts with dates.');
+          const isClearExpiredActive =
+            String(normalized.eligibilityStatus || '').toUpperCase() === 'EXPIRED' &&
+            String(normalized.membershipStatus || '').toUpperCase() === 'EXPIRED';
+          if (isClearExpiredActive) {
+            matchEvidence.push(
+              normalized.statusConflictReason || 'Auto-classified as EXPIRED: imported status was ACTIVE but expiry date is in the past.'
+            );
+          } else {
+            matchStatus = 'MANUAL_REVIEW';
+            resolutionAction = 'PENDING';
+            matchEvidence.push(normalized.statusConflictReason || 'Imported membership status conflicts with dates.');
+          }
         }
       } else if (['PAYMENTS', 'ATTENDANCE'].includes(effectiveCategory)) {
         // Relationship-based matching: exact MEMBER ID (legacyMemberId / memberRef, preserving leading zeros) ONLY — never auto-match by phone!
