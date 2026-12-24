@@ -108,14 +108,14 @@ export default function Onboarding({ onNavigate }) {
 
   return (
     <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
-      <div className="bg-[#16161A] border border-[#2B2B2B] rounded-lg p-6">
+      <div className="bg-[var(--bg-card)] border border-[#2B2B2B] rounded-lg p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-[#F24B3D] font-semibold">
+            <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold">
               <Sparkles className="w-4 h-4" />
               <span>Gym Setup & Onboarding</span>
             </div>
-            <h1 className="text-2xl font-bold text-[#F5F5F7] mt-1">{status?.tenant?.name || 'Your Gym'}</h1>
+            <h1 className="text-2xl font-bold text-[var(--text-primary)] mt-1">{status?.tenant?.name || 'Your Gym'}</h1>
             <p className="text-xs text-[#A5A5A5] mt-1">
               {status?.isReadyToOperate
                 ? 'Your gym is ready to operate! Optional steps can be completed anytime.'
@@ -123,7 +123,7 @@ export default function Onboarding({ onNavigate }) {
             </p>
           </div>
           <div className="text-right">
-            <div className="text-3xl font-bold text-[#F5F5F7]">{status?.completionPercentage ?? 0}%</div>
+            <div className="text-3xl font-bold text-[var(--text-primary)]">{status?.completionPercentage ?? 0}%</div>
             <span
               className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                 status?.isReadyToOperate ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'
@@ -136,20 +136,20 @@ export default function Onboarding({ onNavigate }) {
 
         <div className="w-full h-2.5 bg-[#101010] rounded-full overflow-hidden mt-4 border border-[#2A2A2A]">
           <div
-            className="h-full bg-[#D62E1F] transition-all duration-300"
+            className="h-full bg-[var(--accent-solid)] transition-all duration-300"
             style={{ width: `${status?.completionPercentage ?? 0}%` }}
           />
         </div>
 
         {signupUrl && (
-          <div className="mt-4 p-3 rounded-xl bg-[#111114] border border-[#2A2A2A] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="mt-4 p-3 rounded-xl bg-[var(--bg-secondary)] border border-[#2A2A2A] flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-[#A5A5A5]">
-              Member Signup Link: <code className="text-[#F5F5F7] font-mono">{signupUrl}</code>
+              Member Signup Link: <code className="text-[var(--text-primary)] font-mono">{signupUrl}</code>
             </span>
             <button
               type="button"
               onClick={() => onNavigate?.('/admin/dashboard')}
-              className="text-[#F24B3D] hover:underline font-medium flex items-center gap-1 cursor-pointer"
+              className="text-[var(--accent-primary)] hover:underline font-medium flex items-center gap-1 cursor-pointer"
             >
               <span>Go to Dashboard</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -158,7 +158,7 @@ export default function Onboarding({ onNavigate }) {
         )}
       </div>
 
-      {error && <div className="p-3 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 text-xs text-[#F24B3D]">{error}</div>}
+      {error && <div className="p-3 rounded-xl bg-[var(--accent-solid)]/10 border border-[#F24B3D]/30 text-xs text-[var(--accent-primary)]">{error}</div>}
       {message && <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-400">{message}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -172,8 +172,8 @@ export default function Onboarding({ onNavigate }) {
                 onClick={() => setActiveStep(s.key)}
                 className={`w-full p-3.5 rounded-xl border text-left flex items-center justify-between transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-[#D62E1F]/10 border-[#F24B3D] text-white'
-                    : 'bg-[#16161A] border-[#2A2A2A] text-[#C8C8C8] hover:border-[#444]'
+                    ? 'bg-[var(--accent-solid)]/10 border-[#F24B3D] text-white'
+                    : 'bg-[var(--bg-card)] border-[#2A2A2A] text-[#C8C8C8] hover:border-[#444]'
                 }`}
               >
                 <div className="flex items-center gap-3">
@@ -196,21 +196,21 @@ export default function Onboarding({ onNavigate }) {
           })}
         </div>
 
-        <div className="lg:col-span-2 bg-[#16161A] border border-[#2B2B2B] rounded-lg p-6 space-y-4">
+        <div className="lg:col-span-2 bg-[var(--bg-card)] border border-[#2B2B2B] rounded-lg p-6 space-y-4">
           {activeStep === 'gymDetails' && (
             <div className="space-y-3">
-              <h2 className="text-lg font-bold flex items-center gap-2"><Building2 className="w-4 h-4 text-[#F24B3D]" /> Step 1: Gym Details</h2>
-              <input value={gymForm.name} onChange={(e) => setGymForm((p) => ({ ...p, name: e.target.value }))} placeholder="Gym Name" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+              <h2 className="text-lg font-bold flex items-center gap-2"><Building2 className="w-4 h-4 text-[var(--accent-primary)]" /> Step 1: Gym Details</h2>
+              <input value={gymForm.name} onChange={(e) => setGymForm((p) => ({ ...p, name: e.target.value }))} placeholder="Gym Name" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input value={gymForm.contactEmail} onChange={(e) => setGymForm((p) => ({ ...p, contactEmail: e.target.value }))} placeholder="Contact Email" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-                <input value={gymForm.contactPhone} onChange={(e) => setGymForm((p) => ({ ...p, contactPhone: e.target.value }))} placeholder="Contact Phone" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+                <input value={gymForm.contactEmail} onChange={(e) => setGymForm((p) => ({ ...p, contactEmail: e.target.value }))} placeholder="Contact Email" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+                <input value={gymForm.contactPhone} onChange={(e) => setGymForm((p) => ({ ...p, contactPhone: e.target.value }))} placeholder="Contact Phone" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input value={gymForm.country} onChange={(e) => setGymForm((p) => ({ ...p, country: e.target.value }))} placeholder="Country" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-                <input value={gymForm.state} onChange={(e) => setGymForm((p) => ({ ...p, state: e.target.value }))} placeholder="State" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-                <input value={gymForm.city} onChange={(e) => setGymForm((p) => ({ ...p, city: e.target.value }))} placeholder="City" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+                <input value={gymForm.country} onChange={(e) => setGymForm((p) => ({ ...p, country: e.target.value }))} placeholder="Country" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+                <input value={gymForm.state} onChange={(e) => setGymForm((p) => ({ ...p, state: e.target.value }))} placeholder="State" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+                <input value={gymForm.city} onChange={(e) => setGymForm((p) => ({ ...p, city: e.target.value }))} placeholder="City" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
               </div>
-              <button disabled={saving} onClick={() => saveStep('gymDetails', gymForm)} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold flex items-center gap-2 cursor-pointer">
+              <button disabled={saving} onClick={() => saveStep('gymDetails', gymForm)} className="px-5 py-2.5 rounded-xl bg-[var(--accent-solid)] text-white text-sm font-semibold flex items-center gap-2 cursor-pointer">
                 <span>Save Gym Details</span><ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -220,15 +220,15 @@ export default function Onboarding({ onNavigate }) {
             <div className="space-y-3">
               <h2 className="text-lg font-bold">Step 2: Create First Branch</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input value={branchForm.name} onChange={(e) => setBranchForm((p) => ({ ...p, name: e.target.value }))} placeholder="Branch Name" className="sm:col-span-2 w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-                <input value={branchForm.code} onChange={(e) => setBranchForm((p) => ({ ...p, code: e.target.value }))} placeholder="Code (e.g. CHN)" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+                <input value={branchForm.name} onChange={(e) => setBranchForm((p) => ({ ...p, name: e.target.value }))} placeholder="Branch Name" className="sm:col-span-2 w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+                <input value={branchForm.code} onChange={(e) => setBranchForm((p) => ({ ...p, code: e.target.value }))} placeholder="Code (e.g. CHN)" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input value={branchForm.city} onChange={(e) => setBranchForm((p) => ({ ...p, city: e.target.value }))} placeholder="Branch City" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-                <input value={branchForm.phone} onChange={(e) => setBranchForm((p) => ({ ...p, phone: e.target.value }))} placeholder="Branch Phone" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+                <input value={branchForm.city} onChange={(e) => setBranchForm((p) => ({ ...p, city: e.target.value }))} placeholder="Branch City" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+                <input value={branchForm.phone} onChange={(e) => setBranchForm((p) => ({ ...p, phone: e.target.value }))} placeholder="Branch Phone" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
               </div>
-              <input value={branchForm.address} onChange={(e) => setBranchForm((p) => ({ ...p, address: e.target.value }))} placeholder="Branch Address" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-              <button disabled={saving} onClick={() => saveStep('firstBranch', branchForm)} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold flex items-center gap-2 cursor-pointer">
+              <input value={branchForm.address} onChange={(e) => setBranchForm((p) => ({ ...p, address: e.target.value }))} placeholder="Branch Address" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+              <button disabled={saving} onClick={() => saveStep('firstBranch', branchForm)} className="px-5 py-2.5 rounded-xl bg-[var(--accent-solid)] text-white text-sm font-semibold flex items-center gap-2 cursor-pointer">
                 <span>Save First Branch</span><ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -237,10 +237,10 @@ export default function Onboarding({ onNavigate }) {
           {activeStep === 'businessHours' && (
             <div className="space-y-3">
               <h2 className="text-lg font-bold">Step 3: Configure Business Hours</h2>
-              <input value={hoursText} onChange={(e) => setHoursText(e.target.value)} placeholder="e.g. Mon-Sat: 5:30 AM - 10:00 PM" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+              <input value={hoursText} onChange={(e) => setHoursText(e.target.value)} placeholder="e.g. Mon-Sat: 5:30 AM - 10:00 PM" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
               <div className="flex gap-3">
-                <button disabled={saving} onClick={() => saveStep('businessHours', { openingHours: hoursText })} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold cursor-pointer">Save Hours</button>
-                <button disabled={saving} onClick={() => saveStep('businessHours', { skip: true })} className="px-4 py-2.5 rounded-xl bg-[#1E1E24] text-[#CCC] text-sm cursor-pointer">Skip for now</button>
+                <button disabled={saving} onClick={() => saveStep('businessHours', { openingHours: hoursText })} className="px-5 py-2.5 rounded-xl bg-[var(--accent-solid)] text-white text-sm font-semibold cursor-pointer">Save Hours</button>
+                <button disabled={saving} onClick={() => saveStep('businessHours', { skip: true })} className="px-4 py-2.5 rounded-xl bg-[var(--bg-elevated)] text-[#CCC] text-sm cursor-pointer">Skip for now</button>
               </div>
             </div>
           )}
@@ -248,14 +248,14 @@ export default function Onboarding({ onNavigate }) {
           {activeStep === 'membershipPlans' && (
             <div className="space-y-3">
               <h2 className="text-lg font-bold">Step 4: Configure Membership Plan</h2>
-              <input value={planForm.name} onChange={(e) => setPlanForm((p) => ({ ...p, name: e.target.value }))} placeholder="Plan Name" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+              <input value={planForm.name} onChange={(e) => setPlanForm((p) => ({ ...p, name: e.target.value }))} placeholder="Plan Name" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
               <div className="grid grid-cols-2 gap-3">
-                <input type="number" value={planForm.durationDays} onChange={(e) => setPlanForm((p) => ({ ...p, durationDays: e.target.value }))} placeholder="Duration (days)" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-                <input type="number" value={planForm.price} onChange={(e) => setPlanForm((p) => ({ ...p, price: e.target.value }))} placeholder="Price" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+                <input type="number" value={planForm.durationDays} onChange={(e) => setPlanForm((p) => ({ ...p, durationDays: e.target.value }))} placeholder="Duration (days)" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+                <input type="number" value={planForm.price} onChange={(e) => setPlanForm((p) => ({ ...p, price: e.target.value }))} placeholder="Price" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
               </div>
               <div className="flex gap-3">
-                <button disabled={saving} onClick={() => saveStep('membershipPlans', planForm)} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold cursor-pointer">Create Plan</button>
-                <button disabled={saving} onClick={() => saveStep('membershipPlans', { skip: true })} className="px-4 py-2.5 rounded-xl bg-[#1E1E24] text-[#CCC] text-sm cursor-pointer">Skip for now</button>
+                <button disabled={saving} onClick={() => saveStep('membershipPlans', planForm)} className="px-5 py-2.5 rounded-xl bg-[var(--accent-solid)] text-white text-sm font-semibold cursor-pointer">Create Plan</button>
+                <button disabled={saving} onClick={() => saveStep('membershipPlans', { skip: true })} className="px-4 py-2.5 rounded-xl bg-[var(--bg-elevated)] text-[#CCC] text-sm cursor-pointer">Skip for now</button>
               </div>
             </div>
           )}
@@ -264,16 +264,16 @@ export default function Onboarding({ onNavigate }) {
             <div className="space-y-3">
               <h2 className="text-lg font-bold">Step 5: Payment Preferences</h2>
               <div className="grid grid-cols-2 gap-3">
-                <input value={payForm.prefix} onChange={(e) => setPayForm((p) => ({ ...p, prefix: e.target.value }))} placeholder="Invoice Prefix (e.g. MM)" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-                <input type="number" value={payForm.gstRate} onChange={(e) => setPayForm((p) => ({ ...p, gstRate: e.target.value }))} placeholder="GST Rate %" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+                <input value={payForm.prefix} onChange={(e) => setPayForm((p) => ({ ...p, prefix: e.target.value }))} placeholder="Invoice Prefix (e.g. MM)" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+                <input type="number" value={payForm.gstRate} onChange={(e) => setPayForm((p) => ({ ...p, gstRate: e.target.value }))} placeholder="GST Rate %" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
               </div>
               <label className="flex items-center gap-2 text-xs text-[#CCC]">
                 <input type="checkbox" checked={payForm.gstEnabled} onChange={(e) => setPayForm((p) => ({ ...p, gstEnabled: e.target.checked }))} />
                 Enable GST tax calculation on invoices
               </label>
               <div className="flex gap-3">
-                <button disabled={saving} onClick={() => saveStep('paymentPreferences', payForm)} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold cursor-pointer">Save Preferences</button>
-                <button disabled={saving} onClick={() => saveStep('paymentPreferences', { skip: true })} className="px-4 py-2.5 rounded-xl bg-[#1E1E24] text-[#CCC] text-sm cursor-pointer">Skip for now</button>
+                <button disabled={saving} onClick={() => saveStep('paymentPreferences', payForm)} className="px-5 py-2.5 rounded-xl bg-[var(--accent-solid)] text-white text-sm font-semibold cursor-pointer">Save Preferences</button>
+                <button disabled={saving} onClick={() => saveStep('paymentPreferences', { skip: true })} className="px-4 py-2.5 rounded-xl bg-[var(--bg-elevated)] text-[#CCC] text-sm cursor-pointer">Skip for now</button>
               </div>
             </div>
           )}
@@ -290,8 +290,8 @@ export default function Onboarding({ onNavigate }) {
                 Enable automated SMS alerts
               </label>
               <div className="flex gap-3">
-                <button disabled={saving} onClick={() => saveStep('notifications', notifForm)} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold cursor-pointer">Save Notifications</button>
-                <button disabled={saving} onClick={() => saveStep('notifications', { skip: true })} className="px-4 py-2.5 rounded-xl bg-[#1E1E24] text-[#CCC] text-sm cursor-pointer">Skip for now</button>
+                <button disabled={saving} onClick={() => saveStep('notifications', notifForm)} className="px-5 py-2.5 rounded-xl bg-[var(--accent-solid)] text-white text-sm font-semibold cursor-pointer">Save Notifications</button>
+                <button disabled={saving} onClick={() => saveStep('notifications', { skip: true })} className="px-4 py-2.5 rounded-xl bg-[var(--bg-elevated)] text-[#CCC] text-sm cursor-pointer">Skip for now</button>
               </div>
             </div>
           )}
@@ -308,9 +308,9 @@ export default function Onboarding({ onNavigate }) {
         </div>
       </div>
 
-      <div className="bg-[#16161A] border border-[#2B2B2B] rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-[var(--bg-card)] border border-[#2B2B2B] rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h3 className="text-sm font-semibold text-[#F5F5F7]">Are you switching from another gym management software?</h3>
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">Are you switching from another gym management software?</h3>
           <p className="text-xs text-[#A5A5A5] mt-0.5">
             Import existing members, memberships, payments, attendance, and biometric device users without losing existing enrollments.
           </p>
@@ -318,7 +318,7 @@ export default function Onboarding({ onNavigate }) {
         <button
           type="button"
           onClick={() => onNavigate?.('/admin/migration')}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E1E24] border border-[#2A2A32] px-4 py-2 text-xs font-semibold text-[#F5F5F7] hover:border-[#F03B2E] cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-primary)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)] cursor-pointer"
         >
           <span>Open Migration Center</span>
           <ArrowRight className="w-3.5 h-3.5" />
@@ -326,11 +326,11 @@ export default function Onboarding({ onNavigate }) {
       </div>
 
       {hasBiometricEntitlement && (
-        <div className="bg-[#16161A] border border-[#2B2B2B] rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-[var(--bg-card)] border border-[#2B2B2B] rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <Cpu className="w-5 h-5 text-[#F24B3D] mt-0.5 shrink-0" />
+            <Cpu className="w-5 h-5 text-[var(--accent-primary)] mt-0.5 shrink-0" />
             <div>
-              <h3 className="text-sm font-semibold text-[#F5F5F7]">Install &amp; Pair GymOS Connect (Optional)</h3>
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">Install &amp; Pair GymOS Connect (Optional)</h3>
               <p className="text-xs text-[#A5A5A5] mt-0.5">
                 Your subscription includes Biometric Integration. Download GymOS Connect and pair your biometric terminals when you are ready.
               </p>
@@ -339,7 +339,7 @@ export default function Onboarding({ onNavigate }) {
           <button
             type="button"
             onClick={() => onNavigate?.('/admin/biometric')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#BD2417] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-solid)] px-4 py-2 text-xs font-semibold text-white hover:bg-[#BD2417] cursor-pointer"
           >
             <span>Set up GymOS Connect</span>
             <ArrowRight className="w-3.5 h-3.5" />

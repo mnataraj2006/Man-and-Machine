@@ -69,12 +69,12 @@ export default function ThermalReceiptPreview({
   };
 
   const inner = (
-    <div className={inline ? 'flex flex-col items-center gap-3' : 'w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-xl overflow-hidden shadow-2xl my-auto'}>
+    <div className={inline ? 'flex flex-col items-center gap-3' : 'w-full max-w-md bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl overflow-hidden shadow-2xl my-auto'}>
       {!inline && (
-        <div className="px-4 py-3 bg-[#111114] border-b border-[#2A2A32] flex items-center justify-between gap-2">
+        <div className="px-4 py-3 bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-sm font-bold text-[#F5F5F7] truncate">{heading}</h3>
-            <p className="text-[11px] text-[#9CA0A8] font-mono">
+            <h3 className="text-sm font-bold text-[var(--text-primary)] truncate">{heading}</h3>
+            <p className="text-[11px] text-[var(--text-muted)] font-mono">
               {isA4 ? 'A4 Invoice Preview' : `${is58 ? '58mm' : '80mm'} Thermal Receipt Preview`}
             </p>
           </div>
@@ -83,7 +83,7 @@ export default function ThermalReceiptPreview({
               type="button"
               onClick={onClose}
               aria-label="Close preview"
-              className="p-1.5 rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white cursor-pointer"
+              className="p-1.5 rounded-lg bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-white cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -92,7 +92,7 @@ export default function ThermalReceiptPreview({
       )}
 
       {/* White paper preview stage */}
-      <div className={`w-full flex justify-center overflow-auto ${inline ? 'p-3 bg-[#0E0E12] rounded-lg border border-[#2A2A32]' : 'p-4 bg-[#0B0B0E] max-h-[65vh]'}`}>
+      <div className={`w-full flex justify-center overflow-auto ${inline ? 'p-3 bg-[#0E0E12] rounded-lg border border-[var(--border-primary)]' : 'p-4 bg-[#0B0B0E] max-h-[65vh]'}`}>
         <div
           className="bg-white shadow-lg border border-neutral-300 shrink-0 transition-all duration-150"
           style={{ width: `${previewWidthPx}px` }}
@@ -107,8 +107,8 @@ export default function ThermalReceiptPreview({
       </div>
 
       {/* Controls */}
-      <div className={`${inline ? 'w-full flex flex-wrap items-center justify-between gap-2' : 'px-4 py-3 bg-[#111114] border-t border-[#2A2A32] flex flex-wrap items-center justify-between gap-2'}`}>
-        <div className="inline-flex rounded-lg border border-[#2A2A32] overflow-hidden bg-[#16161A]">
+      <div className={`${inline ? 'w-full flex flex-wrap items-center justify-between gap-2' : 'px-4 py-3 bg-[var(--bg-secondary)] border-t border-[var(--border-primary)] flex flex-wrap items-center justify-between gap-2'}`}>
+        <div className="inline-flex rounded-lg border border-[var(--border-primary)] overflow-hidden bg-[var(--bg-card)]">
           {THERMAL_PAPER_SIZES.map((p) => (
             <button
               key={p.id}
@@ -116,8 +116,8 @@ export default function ThermalReceiptPreview({
               onClick={() => setPaperSize(p.id)}
               className={`px-2.5 py-1.5 text-[11px] font-medium cursor-pointer transition-colors ${
                 paperSize === p.id
-                  ? 'bg-[#D62E1F] text-white'
-                  : 'text-[#9CA0A8] hover:text-white'
+                  ? 'bg-[var(--accent-solid)] text-white'
+                  : 'text-[var(--text-muted)] hover:text-white'
               }`}
             >
               {p.id === 'A4' ? 'A4' : p.id === 'THERMAL_58' ? '58mm' : '80mm'}
@@ -129,7 +129,7 @@ export default function ThermalReceiptPreview({
           <button
             type="button"
             onClick={handleDownloadPdf}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>PDF</span>
@@ -138,7 +138,7 @@ export default function ThermalReceiptPreview({
             type="button"
             disabled={printing}
             onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#E03929] text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent-solid)] hover:bg-[#E03929] text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>{printing ? 'Printing…' : 'Print'}</span>
@@ -147,7 +147,7 @@ export default function ThermalReceiptPreview({
             <button
               type="button"
               onClick={onClose}
-              className="px-2.5 py-1.5 rounded-lg border border-[#2A2A32] text-xs text-[#9CA0A8] hover:text-white cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg border border-[var(--border-primary)] text-xs text-[var(--text-muted)] hover:text-white cursor-pointer"
             >
               Close
             </button>

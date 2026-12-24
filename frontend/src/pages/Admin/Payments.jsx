@@ -144,12 +144,11 @@ export default function Payments() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2
-            className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F7]"
-            style={{ fontFamily: "'Barlow', sans-serif" }}
+            className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)]"
           >
             PAYMENTS &amp; FINANCIAL LEDGER
           </h2>
-          <p className="text-xs text-[#9CA0A8]">
+          <p className="text-xs text-[var(--text-muted)]">
             Track revenue collections, confirmed offline settlements, receipts, and outstanding dues.
           </p>
         </div>
@@ -158,9 +157,9 @@ export default function Payments() {
           <button
             type="button"
             onClick={handleExportCSV}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#1E1E24] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F24B3D] transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[var(--bg-elevated)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-primary)] hover:border-[#F24B3D] transition-colors cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-[#F24B3D]" />
+            <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
             <span>Export CSV</span>
           </button>
 
@@ -177,7 +176,7 @@ export default function Payments() {
               });
               setIsRecordModalOpen(true);
             }}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] hover:bg-[#FF493B] text-white transition-all cursor-pointer shadow-lg shadow-[#F24B3D]/10"
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white transition-all cursor-pointer shadow-lg shadow-[#F24B3D]/10"
           >
             <Plus className="w-4 h-4" />
             <span>Record Payment</span>
@@ -187,30 +186,30 @@ export default function Payments() {
 
       {/* ── FINANCIAL OVERVIEW METRICS ── */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
-          <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">TODAY'S COLLECTIONS</span>
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">TODAY'S COLLECTIONS</span>
           <p
             className="text-2xl font-bold text-green-400 mt-1"
           >
             ₹{(overview?.todayCollections ?? 0).toLocaleString()}
           </p>
-          <span className="text-[11px] text-[#9CA0A8]">Confirmed settlements today</span>
+          <span className="text-[11px] text-[var(--text-muted)]">Confirmed settlements today</span>
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
-          <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">THIS MONTH REVENUE</span>
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">THIS MONTH REVENUE</span>
           <p
-            className="text-2xl font-bold text-[#F24B3D] mt-1"
+            className="text-2xl font-bold text-[var(--accent-primary)] mt-1"
           >
             ₹{(overview?.thisMonthCollections ?? 0).toLocaleString()}
           </p>
-          <span className="text-[11px] text-[#9CA0A8]">
+          <span className="text-[11px] text-[var(--text-muted)]">
             Last Month: ₹{(overview?.lastMonthCollections ?? 0).toLocaleString()}
           </span>
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
-          <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">OUTSTANDING / PENDING</span>
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">OUTSTANDING / PENDING</span>
           <p
             className="text-2xl font-bold text-amber-400 mt-1"
           >
@@ -219,27 +218,27 @@ export default function Payments() {
           <span className="text-[11px] text-amber-400/80">Pending verification</span>
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
-          <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">REFUNDS PROCESSED</span>
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
+          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">REFUNDS PROCESSED</span>
           <p
             className="text-2xl font-bold text-red-400 mt-1"
           >
             ₹{(overview?.refundsTotal ?? 0).toLocaleString()}
           </p>
-          <span className="text-[11px] text-[#9CA0A8]">Strict audit record</span>
+          <span className="text-[11px] text-[var(--text-muted)]">Strict audit record</span>
         </div>
       </div>
 
       {/* ── SEARCH & FILTERS ── */}
-      <div className="bg-[#111114] border border-[#2A2A32] rounded-lg p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <form onSubmit={handleSearchSubmit} className="flex-1 relative">
-          <Search className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by client name or transaction ID..."
-            className="w-full pl-9 pr-4 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
+            className="w-full pl-9 pr-4 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
           />
         </form>
 
@@ -250,7 +249,7 @@ export default function Payments() {
               setBranchFilter(e.target.value);
               setPage(1);
             }}
-            className="px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
+            className="px-3 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
           >
             <option value="ALL">All Branches</option>
             {branches.map((b) => (
@@ -266,7 +265,7 @@ export default function Payments() {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
+            className="px-3 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
           >
             <option value="ALL">All Payment Statuses</option>
             <option value="PAID">PAID (Confirmed)</option>
@@ -278,11 +277,11 @@ export default function Payments() {
       </div>
 
       {/* ── TRANSACTIONS TABLE ── */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden shadow-md">
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden shadow-md">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#2A2A32] bg-[#111114] text-[11px] font-mono uppercase tracking-wider text-[#9CA0A8]">
+              <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
                 <th className="py-3 px-4 font-semibold">Transaction ID</th>
                 <th className="py-3 px-4 font-semibold">Athlete</th>
                 <th className="py-3 px-4 font-semibold">Branch</th>
@@ -294,40 +293,40 @@ export default function Payments() {
                 <th className="py-3 px-4 font-semibold text-right">Receipt</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1E1E24] text-xs">
+            <tbody className="divide-y divide-[var(--border-secondary)] text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-[#9CA0A8]">
+                  <td colSpan={9} className="py-12 text-center text-[var(--text-muted)]">
                     Loading payment ledger...
                   </td>
                 </tr>
               ) : payments.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-[#9CA0A8]">
+                  <td colSpan={9} className="py-12 text-center text-[var(--text-muted)]">
                     No transactions match the specified filter criteria.
                   </td>
                 </tr>
               ) : (
                 payments.map((p) => (
-                  <tr key={p._id} className="hover:bg-[#1E1E24] transition-colors">
-                    <td className="py-3 px-4 font-mono font-bold text-[#F5F5F7]">
+                  <tr key={p._id} className="hover:bg-[var(--bg-elevated)] transition-colors">
+                    <td className="py-3 px-4 font-mono font-bold text-[var(--text-primary)]">
                       {p.transactionId}
                     </td>
                     <td className="py-3 px-4">
-                      <span className="font-semibold text-[#F5F5F7] block">{p.userId?.name || 'Client'}</span>
-                      <span className="text-[11px] text-[#9CA0A8] font-mono">{p.userId?.phone}</span>
+                      <span className="font-semibold text-[var(--text-primary)] block">{p.userId?.name || 'Client'}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] font-mono">{p.userId?.phone}</span>
                     </td>
-                    <td className="py-3 px-4 font-mono text-[#F24B3D]">
+                    <td className="py-3 px-4 font-mono text-[var(--accent-primary)]">
                       {p.branchId?.city || 'HQ'}
                     </td>
-                    <td className="py-3 px-4 text-[#9CA0A8] max-w-[150px] truncate">{p.description}</td>
-                    <td className="py-3 px-4 font-bold text-base text-[#F5F5F7]">
+                    <td className="py-3 px-4 text-[var(--text-muted)] max-w-[150px] truncate">{p.description}</td>
+                    <td className="py-3 px-4 font-bold text-base text-[var(--text-primary)]">
                       ₹{p.amount.toLocaleString()}
                     </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-[#9CA0A8]">
+                    <td className="py-3 px-4 font-mono text-[11px] text-[var(--text-muted)]">
                       {p.paymentMethod}
                     </td>
-                    <td className="py-3 px-4 font-mono text-[#9CA0A8]">
+                    <td className="py-3 px-4 font-mono text-[var(--text-muted)]">
                       {new Date(p.date).toLocaleDateString()}
                     </td>
                     <td className="py-3 px-4">
@@ -347,7 +346,7 @@ export default function Payments() {
                       <button
                         type="button"
                         onClick={() => setReceiptModal(p)}
-                        className="px-2.5 py-1 rounded bg-[#1E1E24] hover:bg-[#D62E1F] hover:text-white text-[#F5F5F7] font-semibold text-[11px] transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded bg-[var(--bg-elevated)] hover:bg-[var(--accent-solid)] hover:text-white text-[var(--text-primary)] font-semibold text-[11px] transition-colors cursor-pointer"
                       >
                         Receipt
                       </button>
@@ -363,22 +362,21 @@ export default function Payments() {
       {/* ── RECORD PAYMENT MODAL ── */}
       {isRecordModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 ">
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg w-full max-w-md p-6 relative">
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg w-full max-w-md p-6 relative">
             <h3
-              className="text-lg font-bold uppercase tracking-tight text-[#F5F5F7] mb-4"
-              style={{ fontFamily: "'Barlow', sans-serif" }}
+              className="text-lg font-bold uppercase tracking-tight text-[var(--text-primary)] mb-4"
             >
               Record Confirmed Payment
             </h3>
 
             <form onSubmit={handleRecordSubmit} className="space-y-3">
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Select Athlete</label>
+                <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Select Athlete</label>
                 <select
                   required
                   value={paymentForm.userId}
                   onChange={(e) => setPaymentForm({ ...paymentForm, userId: e.target.value })}
-                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                 >
                   <option value="">-- Choose Client --</option>
                   {allClients.map((c) => (
@@ -391,22 +389,22 @@ export default function Payments() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Amount Paid (₹)</label>
+                  <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Amount Paid (₹)</label>
                   <input
                     type="number"
                     required
                     value={paymentForm.amount}
                     onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
-                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7]"
+                    className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3.5 py-2 text-xs text-[var(--text-primary)]"
                     placeholder="e.g. 5000"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Payment Method</label>
+                  <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Payment Method</label>
                   <select
                     value={paymentForm.paymentMethod}
                     onChange={(e) => setPaymentForm({ ...paymentForm, paymentMethod: e.target.value })}
-                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
+                    className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
                   >
                     <option value="UPI">UPI (GPay/PhonePe)</option>
                     <option value="CASH">Cash Desk</option>
@@ -418,33 +416,33 @@ export default function Payments() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Description / Memo</label>
+                <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Description / Memo</label>
                 <input
                   type="text"
                   required
                   value={paymentForm.description}
                   onChange={(e) => setPaymentForm({ ...paymentForm, description: e.target.value })}
-                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7]"
+                  className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3.5 py-2 text-xs text-[var(--text-primary)]"
                   placeholder="e.g. Quarterly Elite Membership"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Date</label>
+                  <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Date</label>
                   <input
                     type="date"
                     value={paymentForm.date}
                     onChange={(e) => setPaymentForm({ ...paymentForm, date: e.target.value })}
-                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
+                    className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Branch</label>
+                  <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Branch</label>
                   <select
                     value={paymentForm.branchId}
                     onChange={(e) => setPaymentForm({ ...paymentForm, branchId: e.target.value })}
-                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
+                    className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
                   >
                     {branches.map((b) => (
                       <option key={b._id} value={b._id}>
@@ -459,13 +457,13 @@ export default function Payments() {
                 <button
                   type="button"
                   onClick={() => setIsRecordModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] text-[#9CA0A8]"
+                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[var(--bg-elevated)] text-[var(--text-muted)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] text-white"
+                  className="px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[var(--accent-solid)] text-white"
                 >
                   Confirm &amp; Record
                 </button>

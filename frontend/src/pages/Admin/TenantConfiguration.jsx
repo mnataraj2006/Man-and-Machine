@@ -250,12 +250,12 @@ export default function TenantConfiguration({ embedded = false, initialTab = 'ge
     <div className={embedded ? 'space-y-5' : 'p-4 sm:p-6 max-w-6xl mx-auto space-y-6'}>
       {!embedded && (
         <div>
-          <h1 className="text-2xl font-bold text-[#F5F5F7]">Gym Configuration &amp; White-Label Settings</h1>
+          <h1 className="text-2xl font-bold text-[var(--text-primary)]">Gym Configuration &amp; White-Label Settings</h1>
           <p className="text-xs text-[#A0A0A0] mt-1">Manage your gym identity, branding, localization, branches, finance, and notifications.</p>
         </div>
       )}
 
-      {err && <div className="p-3 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 text-xs text-[#F24B3D]">{err}</div>}
+      {err && <div className="p-3 rounded-xl bg-[var(--accent-solid)]/10 border border-[#F24B3D]/30 text-xs text-[var(--accent-primary)]">{err}</div>}
       {msg && <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-400">{msg}</div>}
 
       <div className="flex flex-wrap gap-2">
@@ -268,7 +268,7 @@ export default function TenantConfiguration({ embedded = false, initialTab = 'ge
               type="button"
               onClick={() => setActiveTab(t.key)}
               className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 border cursor-pointer ${
-                active ? 'bg-[#D62E1F] border-[#F24B3D] text-white' : 'bg-[#16161A] border-[#2B2B2B] text-[#C8C8C8] hover:border-[#444]'
+                active ? 'bg-[var(--accent-solid)] border-[#F24B3D] text-white' : 'bg-[var(--bg-card)] border-[#2B2B2B] text-[#C8C8C8] hover:border-[#444]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -278,18 +278,18 @@ export default function TenantConfiguration({ embedded = false, initialTab = 'ge
         })}
       </div>
 
-      <div className="bg-[#16161A] border border-[#2B2B2B] rounded-lg p-6 space-y-4">
+      <div className="bg-[var(--bg-card)] border border-[#2B2B2B] rounded-lg p-6 space-y-4">
         {activeTab === 'general' && (
           <div className="space-y-3">
             <h2 className="text-lg font-bold">General Gym Identity</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input value={general.name || ''} onChange={(e) => setGeneral((p) => ({ ...p, name: e.target.value }))} placeholder="Gym Name" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-              <input value={general.website || ''} onChange={(e) => setGeneral((p) => ({ ...p, website: e.target.value }))} placeholder="Website URL" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-              <input value={general.contactEmail || ''} onChange={(e) => setGeneral((p) => ({ ...p, contactEmail: e.target.value }))} placeholder="Contact Email" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-              <input value={general.contactPhone || ''} onChange={(e) => setGeneral((p) => ({ ...p, contactPhone: e.target.value }))} placeholder="Contact Phone" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+              <input value={general.name || ''} onChange={(e) => setGeneral((p) => ({ ...p, name: e.target.value }))} placeholder="Gym Name" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+              <input value={general.website || ''} onChange={(e) => setGeneral((p) => ({ ...p, website: e.target.value }))} placeholder="Website URL" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+              <input value={general.contactEmail || ''} onChange={(e) => setGeneral((p) => ({ ...p, contactEmail: e.target.value }))} placeholder="Contact Email" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+              <input value={general.contactPhone || ''} onChange={(e) => setGeneral((p) => ({ ...p, contactPhone: e.target.value }))} placeholder="Contact Phone" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
             </div>
-            <input value={general.address || ''} onChange={(e) => setGeneral((p) => ({ ...p, address: e.target.value }))} placeholder="Business Address" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-            <button disabled={saving} onClick={() => saveSection('general', general)} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold flex items-center gap-2 cursor-pointer">
+            <input value={general.address || ''} onChange={(e) => setGeneral((p) => ({ ...p, address: e.target.value }))} placeholder="Business Address" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+            <button disabled={saving} onClick={() => saveSection('general', general)} className="px-5 py-2.5 rounded-xl bg-[var(--accent-solid)] text-white text-sm font-semibold flex items-center gap-2 cursor-pointer">
               <Save className="w-4 h-4" /><span>Save General</span>
             </button>
           </div>
@@ -309,16 +309,16 @@ export default function TenantConfiguration({ embedded = false, initialTab = 'ge
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="p-3 rounded-xl bg-[#111] border border-[#2B2B2B] text-xs flex items-center justify-between cursor-pointer">
                 <span>Upload Logo (PNG/JPG/WEBP, max 2MB)</span>
-                <Upload className="w-4 h-4 text-[#F24B3D]" />
+                <Upload className="w-4 h-4 text-[var(--accent-primary)]" />
                 <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => uploadAsset('logo', e.target.files?.[0])} />
               </label>
               <label className="p-3 rounded-xl bg-[#111] border border-[#2B2B2B] text-xs flex items-center justify-between cursor-pointer">
                 <span>Upload Favicon (max 2MB)</span>
-                <Upload className="w-4 h-4 text-[#F24B3D]" />
+                <Upload className="w-4 h-4 text-[var(--accent-primary)]" />
                 <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => uploadAsset('favicon', e.target.files?.[0])} />
               </label>
             </div>
-            <button disabled={saving} onClick={() => saveSection('branding', branding)} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold cursor-pointer">
+            <button disabled={saving} onClick={() => saveSection('branding', branding)} className="px-5 py-2.5 rounded-xl bg-[var(--accent-solid)] text-white text-sm font-semibold cursor-pointer">
               Save Branding
             </button>
           </div>
@@ -345,19 +345,19 @@ export default function TenantConfiguration({ embedded = false, initialTab = 'ge
                   });
                 }
               }}
-              className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm"
+              className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm"
             >
               {(data?.branches || []).map((b) => (
                 <option key={b._id} value={b._id}>{b.name} ({b.city})</option>
               ))}
             </select>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input value={branchForm.name} onChange={(e) => setBranchForm((p) => ({ ...p, name: e.target.value }))} placeholder="Branch Name" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-              <input value={branchForm.phone} onChange={(e) => setBranchForm((p) => ({ ...p, phone: e.target.value }))} placeholder="Phone" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-              <input value={branchForm.openingHours} onChange={(e) => setBranchForm((p) => ({ ...p, openingHours: e.target.value }))} placeholder="Opening Hours" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-              <input value={branchForm.weeklyHolidays} onChange={(e) => setBranchForm((p) => ({ ...p, weeklyHolidays: e.target.value }))} placeholder="Weekly Holidays (comma separated)" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+              <input value={branchForm.name} onChange={(e) => setBranchForm((p) => ({ ...p, name: e.target.value }))} placeholder="Branch Name" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+              <input value={branchForm.phone} onChange={(e) => setBranchForm((p) => ({ ...p, phone: e.target.value }))} placeholder="Phone" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+              <input value={branchForm.openingHours} onChange={(e) => setBranchForm((p) => ({ ...p, openingHours: e.target.value }))} placeholder="Opening Hours" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+              <input value={branchForm.weeklyHolidays} onChange={(e) => setBranchForm((p) => ({ ...p, weeklyHolidays: e.target.value }))} placeholder="Weekly Holidays (comma separated)" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
             </div>
-            <button disabled={saving} onClick={saveBranch} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold cursor-pointer">Save Branch Settings</button>
+            <button disabled={saving} onClick={saveBranch} className="px-5 py-2.5 rounded-xl bg-[var(--accent-solid)] text-white text-sm font-semibold cursor-pointer">Save Branch Settings</button>
           </div>
         )}
 
@@ -365,23 +365,23 @@ export default function TenantConfiguration({ embedded = false, initialTab = 'ge
           <div className="space-y-3">
             <h2 className="text-lg font-bold">Regional & Localization</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <select value={localization.currency} onChange={(e) => setLocalization((p) => ({ ...p, currency: e.target.value }))} className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm">
+              <select value={localization.currency} onChange={(e) => setLocalization((p) => ({ ...p, currency: e.target.value }))} className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm">
                 {['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD'].map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
-              <select value={localization.language} onChange={(e) => setLocalization((p) => ({ ...p, language: e.target.value }))} className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm">
+              <select value={localization.language} onChange={(e) => setLocalization((p) => ({ ...p, language: e.target.value }))} className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm">
                 <option value="en">English (en)</option>
                 <option value="ta">Tamil (ta)</option>
               </select>
-              <input value={localization.timezone} onChange={(e) => setLocalization((p) => ({ ...p, timezone: e.target.value }))} placeholder="IANA Timezone (e.g. Asia/Kolkata)" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-              <select value={localization.dateFormat} onChange={(e) => setLocalization((p) => ({ ...p, dateFormat: e.target.value }))} className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm">
+              <input value={localization.timezone} onChange={(e) => setLocalization((p) => ({ ...p, timezone: e.target.value }))} placeholder="IANA Timezone (e.g. Asia/Kolkata)" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+              <select value={localization.dateFormat} onChange={(e) => setLocalization((p) => ({ ...p, dateFormat: e.target.value }))} className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm">
                 {['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'].map((f) => <option key={f} value={f}>{f}</option>)}
               </select>
-              <select value={localization.timeFormat} onChange={(e) => setLocalization((p) => ({ ...p, timeFormat: e.target.value }))} className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm">
+              <select value={localization.timeFormat} onChange={(e) => setLocalization((p) => ({ ...p, timeFormat: e.target.value }))} className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm">
                 <option value="12h">12-hour</option>
                 <option value="24h">24-hour</option>
               </select>
             </div>
-            <button disabled={saving} onClick={() => saveSection('localization', localization)} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold cursor-pointer">Save Localization</button>
+            <button disabled={saving} onClick={() => saveSection('localization', localization)} className="px-5 py-2.5 rounded-xl bg-[var(--accent-solid)] text-white text-sm font-semibold cursor-pointer">Save Localization</button>
           </div>
         )}
 
@@ -389,11 +389,11 @@ export default function TenantConfiguration({ embedded = false, initialTab = 'ge
           <div className="space-y-3">
             <h2 className="text-lg font-bold">Finance & Numbering</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input value={finance.prefix} onChange={(e) => setFinance((p) => ({ ...p, prefix: e.target.value }))} placeholder="Invoice Prefix" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-              <input value={finance.receiptPrefix} onChange={(e) => setFinance((p) => ({ ...p, receiptPrefix: e.target.value }))} placeholder="Receipt Prefix" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-              <input value={finance.expensePrefix} onChange={(e) => setFinance((p) => ({ ...p, expensePrefix: e.target.value }))} placeholder="Expense Prefix" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+              <input value={finance.prefix} onChange={(e) => setFinance((p) => ({ ...p, prefix: e.target.value }))} placeholder="Invoice Prefix" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+              <input value={finance.receiptPrefix} onChange={(e) => setFinance((p) => ({ ...p, receiptPrefix: e.target.value }))} placeholder="Receipt Prefix" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+              <input value={finance.expensePrefix} onChange={(e) => setFinance((p) => ({ ...p, expensePrefix: e.target.value }))} placeholder="Expense Prefix" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
             </div>
-            <button disabled={saving} onClick={() => saveSection('finance', { invoiceSettings: finance })} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold cursor-pointer">Save Finance Settings</button>
+            <button disabled={saving} onClick={() => saveSection('finance', { invoiceSettings: finance })} className="px-5 py-2.5 rounded-xl bg-[var(--accent-solid)] text-white text-sm font-semibold cursor-pointer">Save Finance Settings</button>
           </div>
         )}
 
@@ -401,17 +401,17 @@ export default function TenantConfiguration({ embedded = false, initialTab = 'ge
           <div className="space-y-4">
             <h2 className="text-lg font-bold">Membership Rules</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input type="number" value={membership.defaultDurationDays} onChange={(e) => setMembership((p) => ({ ...p, defaultDurationDays: Number(e.target.value) }))} placeholder="Default Duration (days)" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-              <input type="number" value={membership.gracePeriodDays} onChange={(e) => setMembership((p) => ({ ...p, gracePeriodDays: Number(e.target.value) }))} placeholder="Grace Period (days)" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-              <input type="number" value={membership.autoRenewalReminderDays} onChange={(e) => setMembership((p) => ({ ...p, autoRenewalReminderDays: Number(e.target.value) }))} placeholder="Reminder Days" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+              <input type="number" value={membership.defaultDurationDays} onChange={(e) => setMembership((p) => ({ ...p, defaultDurationDays: Number(e.target.value) }))} placeholder="Default Duration (days)" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+              <input type="number" value={membership.gracePeriodDays} onChange={(e) => setMembership((p) => ({ ...p, gracePeriodDays: Number(e.target.value) }))} placeholder="Grace Period (days)" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+              <input type="number" value={membership.autoRenewalReminderDays} onChange={(e) => setMembership((p) => ({ ...p, autoRenewalReminderDays: Number(e.target.value) }))} placeholder="Reminder Days" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
             </div>
-            <textarea rows={3} value={membership.termsAndConditions} onChange={(e) => setMembership((p) => ({ ...p, termsAndConditions: e.target.value }))} placeholder="Membership terms and conditions" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+            <textarea rows={3} value={membership.termsAndConditions} onChange={(e) => setMembership((p) => ({ ...p, termsAndConditions: e.target.value }))} placeholder="Membership terms and conditions" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
 
-            <div className="rounded-xl border border-[#2A2A32] bg-[#111] p-4 space-y-3">
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[#111] p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-white">Public Directory &amp; Member Self-Registration</h3>
                 {!canConfigureSelfRegistration && (
-                  <span className="rounded-full bg-[#F24B3D]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#F24B3D]">
+                  <span className="rounded-full bg-[#F24B3D]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
                     Requires CLIENT_SELF_REGISTRATION
                   </span>
                 )}
@@ -465,7 +465,7 @@ export default function TenantConfiguration({ embedded = false, initialTab = 'ge
                       },
                     }))
                   }
-                  className="px-3.5 py-2.5 rounded-xl bg-[#18181B] border border-[#2A2A32] text-sm disabled:opacity-50"
+                  className="px-3.5 py-2.5 rounded-xl bg-[#18181B] border border-[var(--border-primary)] text-sm disabled:opacity-50"
                 >
                   <option value="AUTO_APPROVE">Auto-Approve New Members</option>
                   <option value="ADMIN_APPROVAL">Require Admin Approval</option>
@@ -483,12 +483,12 @@ export default function TenantConfiguration({ embedded = false, initialTab = 'ge
                     }))
                   }
                   placeholder="Public registration note (optional)"
-                  className="px-3.5 py-2.5 rounded-xl bg-[#18181B] border border-[#2A2A32] text-sm disabled:opacity-50"
+                  className="px-3.5 py-2.5 rounded-xl bg-[#18181B] border border-[var(--border-primary)] text-sm disabled:opacity-50"
                 />
               </div>
             </div>
 
-            <button disabled={saving} onClick={() => saveSection('membership', membership)} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold cursor-pointer">Save Membership Rules</button>
+            <button disabled={saving} onClick={() => saveSection('membership', membership)} className="px-5 py-2.5 rounded-xl bg-[var(--accent-solid)] text-white text-sm font-semibold cursor-pointer">Save Membership Rules</button>
           </div>
         )}
 
@@ -500,21 +500,21 @@ export default function TenantConfiguration({ embedded = false, initialTab = 'ge
               <label className="flex items-center gap-2"><input type="checkbox" checked={notifications.smsEnabled} onChange={(e) => setNotifications((p) => ({ ...p, smsEnabled: e.target.checked }))} />SMS Enabled</label>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input value={notifications.ownerName} onChange={(e) => setNotifications((p) => ({ ...p, ownerName: e.target.value }))} placeholder="Owner Name" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-              <input value={notifications.ownerPhone} onChange={(e) => setNotifications((p) => ({ ...p, ownerPhone: e.target.value }))} placeholder="Owner Phone" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-              <input value={notifications.ownerEmail} onChange={(e) => setNotifications((p) => ({ ...p, ownerEmail: e.target.value }))} placeholder="Owner Email" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+              <input value={notifications.ownerName} onChange={(e) => setNotifications((p) => ({ ...p, ownerName: e.target.value }))} placeholder="Owner Name" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+              <input value={notifications.ownerPhone} onChange={(e) => setNotifications((p) => ({ ...p, ownerPhone: e.target.value }))} placeholder="Owner Phone" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+              <input value={notifications.ownerEmail} onChange={(e) => setNotifications((p) => ({ ...p, ownerEmail: e.target.value }))} placeholder="Owner Email" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
             </div>
-            <button disabled={saving} onClick={() => saveSection('notifications', notifications)} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold cursor-pointer">Save Notifications</button>
+            <button disabled={saving} onClick={() => saveSection('notifications', notifications)} className="px-5 py-2.5 rounded-xl bg-[var(--accent-solid)] text-white text-sm font-semibold cursor-pointer">Save Notifications</button>
           </div>
         )}
 
         {activeTab === 'documents' && (
           <div className="space-y-3">
             <h2 className="text-lg font-bold">Invoice & Receipt Document Branding</h2>
-            <input value={documents.headerTagline} onChange={(e) => setDocuments((p) => ({ ...p, headerTagline: e.target.value }))} placeholder="Document Header Tagline" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-            <input value={documents.invoiceFooter} onChange={(e) => setDocuments((p) => ({ ...p, invoiceFooter: e.target.value }))} placeholder="Invoice Footer" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-            <input value={documents.receiptFooter} onChange={(e) => setDocuments((p) => ({ ...p, receiptFooter: e.target.value }))} placeholder="Receipt Footer" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
-            <button disabled={saving} onClick={() => saveSection('documents', documents)} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold cursor-pointer">Save Document Branding</button>
+            <input value={documents.headerTagline} onChange={(e) => setDocuments((p) => ({ ...p, headerTagline: e.target.value }))} placeholder="Document Header Tagline" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+            <input value={documents.invoiceFooter} onChange={(e) => setDocuments((p) => ({ ...p, invoiceFooter: e.target.value }))} placeholder="Invoice Footer" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+            <input value={documents.receiptFooter} onChange={(e) => setDocuments((p) => ({ ...p, receiptFooter: e.target.value }))} placeholder="Receipt Footer" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[var(--border-primary)] text-sm" />
+            <button disabled={saving} onClick={() => saveSection('documents', documents)} className="px-5 py-2.5 rounded-xl bg-[var(--accent-solid)] text-white text-sm font-semibold cursor-pointer">Save Document Branding</button>
           </div>
         )}
       </div>

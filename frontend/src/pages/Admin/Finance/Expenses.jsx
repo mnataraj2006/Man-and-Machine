@@ -169,10 +169,10 @@ export default function Expenses() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
+          <h2 className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)]">
             EXPENSES &amp; OUTGOING LEDGER
           </h2>
-          <p className="text-xs text-[#9CA0A8]">
+          <p className="text-xs text-[var(--text-muted)]">
             Track facility overheads, vendor payouts, and branch expenses with audit logs.
           </p>
         </div>
@@ -185,7 +185,7 @@ export default function Expenses() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold uppercase cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add Expense</span>
@@ -195,21 +195,21 @@ export default function Expenses() {
 
       {/* Expense Summary KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5">
-          <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Today&apos;s Expenses</span>
-          <p className="text-2xl font-bold text-[#F5F5F7] mt-1" style={{ fontFamily: "'Barlow', sans-serif" }}>
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5">
+          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">Today&apos;s Expenses</span>
+          <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">
             {formatINR(summary?.todayExpenses)}
           </p>
         </div>
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5">
-          <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">This Month</span>
-          <p className="text-2xl font-bold text-[#F24B3D] mt-1" style={{ fontFamily: "'Barlow', sans-serif" }}>
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5">
+          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">This Month</span>
+          <p className="text-2xl font-bold text-[var(--accent-primary)] mt-1">
             {formatINR(summary?.monthExpenses)}
           </p>
         </div>
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5">
-          <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">This Year</span>
-          <p className="text-2xl font-bold text-[#F5F5F7] mt-1" style={{ fontFamily: "'Barlow', sans-serif" }}>
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5">
+          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">This Year</span>
+          <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">
             {formatINR(summary?.yearExpenses)}
           </p>
         </div>
@@ -217,8 +217,8 @@ export default function Expenses() {
 
       {/* 3 Charts: Expenses by Category, Branch, Monthly */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-3">
-          <h3 className="text-sm font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-3">
+          <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">
             Expenses by Category
           </h3>
           {summary?.byCategory?.length ? (
@@ -226,8 +226,8 @@ export default function Expenses() {
               {summary.byCategory.slice(0, 7).map((c) => (
                 <div key={c.category} className="space-y-1 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-[#F5F5F7] font-semibold">{c.category}</span>
-                    <span className="font-mono text-[#F24B3D] tabular-nums">{formatINR(c.amount)}</span>
+                    <span className="text-[var(--text-primary)] font-semibold">{c.category}</span>
+                    <span className="font-mono text-[var(--accent-primary)] tabular-nums">{formatINR(c.amount)}</span>
                   </div>
                   <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: chartTheme.track }}>
                     <div className="h-full rounded-full" style={{ width: `${Math.max(5, (c.amount / maxCatAmt) * 100)}%`, backgroundColor: chartTheme.accent }} />
@@ -236,12 +236,12 @@ export default function Expenses() {
               ))}
             </div>
           ) : (
-            <p className="text-xs text-[#9CA0A8] py-4">No financial transactions yet.</p>
+            <p className="text-xs text-[var(--text-muted)] py-4">No financial transactions yet.</p>
           )}
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-3">
-          <h3 className="text-sm font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-3">
+          <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">
             Expenses by Branch
           </h3>
           {summary?.byBranch?.some((b) => b.amount > 0) ? (
@@ -249,8 +249,8 @@ export default function Expenses() {
               {summary.byBranch.map((b) => (
                 <div key={b.branchId} className="space-y-1 text-xs">
                   <div className="flex justify-between">
-                    <span className="font-bold text-[#F5F5F7]">{b.city}</span>
-                    <span className="font-mono text-[#F24B3D] tabular-nums">{formatINR(b.amount)}</span>
+                    <span className="font-bold text-[var(--text-primary)]">{b.city}</span>
+                    <span className="font-mono text-[var(--accent-primary)] tabular-nums">{formatINR(b.amount)}</span>
                   </div>
                   <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: chartTheme.track }}>
                     <div className="h-full rounded-full" style={{ width: `${b.amount > 0 ? Math.max(6, (b.amount / maxBranchAmt) * 100) : 0}%`, backgroundColor: chartTheme.accent }} />
@@ -259,12 +259,12 @@ export default function Expenses() {
               ))}
             </div>
           ) : (
-            <p className="text-xs text-[#9CA0A8] py-4">No financial transactions yet.</p>
+            <p className="text-xs text-[var(--text-muted)] py-4">No financial transactions yet.</p>
           )}
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-3">
-          <h3 className="text-sm font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-3">
+          <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">
             Monthly Expenses
           </h3>
           {summary?.monthlyChart?.some((m) => m.amount > 0) ? (
@@ -282,7 +282,7 @@ export default function Expenses() {
               })}
             </div>
           ) : (
-            <p className="text-xs text-[#9CA0A8] py-4">No financial transactions yet.</p>
+            <p className="text-xs text-[var(--text-muted)] py-4">No financial transactions yet.</p>
           )}
         </div>
       </div>
@@ -294,47 +294,47 @@ export default function Expenses() {
           setPage(1);
           loadExpenses();
         }}
-        className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
+        className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
       >
         <div className="relative lg:col-span-2">
-          <Search className="w-3.5 h-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search vendor, description, ref..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
+            className="w-full pl-9 pr-3 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)]"
           />
         </div>
-        <select value={branchFilter} onChange={(e) => { setBranchFilter(e.target.value); setPage(1); }} className="bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]">
+        <select value={branchFilter} onChange={(e) => { setBranchFilter(e.target.value); setPage(1); }} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]">
           <option value="ALL">All Branches</option>
           {branches.map((b) => <option key={b._id} value={b._id}>{b.city}</option>)}
         </select>
-        <select value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }} className="bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]">
+        <select value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]">
           <option value="ALL">All Categories</option>
           {(config?.expenseCategories || []).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
         </select>
-        <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className="bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]">
+        <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]">
           <option value="ACTIVE">Active Expenses</option>
           <option value="CANCELLED">Cancelled</option>
           <option value="ALL">All Statuses</option>
         </select>
         <div className="flex gap-2">
-          <input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-2 py-2 text-xs text-[#F5F5F7]" />
-          <button type="submit" className="px-3 py-2 rounded-xl bg-[#1E1E24] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] cursor-pointer">Go</button>
+          <input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-2 py-2 text-xs text-[var(--text-primary)]" />
+          <button type="submit" className="px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-bold uppercase text-[var(--text-primary)] cursor-pointer">Go</button>
         </div>
       </form>
 
       {/* Expense List */}
       {loading ? (
-        <div className="h-44 rounded-lg bg-[#16161A] border border-[#2A2A32] animate-pulse" />
+        <div className="h-44 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] animate-pulse" />
       ) : expenses.length === 0 ? (
         <EmptyFinanceState title="No expenses recorded yet." subtitle="Record branch rent, electricity, equipment, or staff payouts using Add Expense." />
       ) : (
         <>
-          <div className="hidden lg:block bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-x-auto">
+          <div className="hidden lg:block bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-[#111114] text-[11px] font-mono uppercase text-[#9CA0A8] border-b border-[#2A2A32]">
+              <thead className="bg-[var(--bg-secondary)] text-[11px] font-mono uppercase text-[var(--text-muted)] border-b border-[var(--border-primary)]">
                 <tr>
                   <th className="px-4 py-3">Date</th>
                   <th className="px-3 py-3">Branch</th>
@@ -347,23 +347,23 @@ export default function Expenses() {
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1E1E24]">
+              <tbody className="divide-y divide-[var(--border-secondary)]">
                 {expenses.map((e) => (
                   <tr key={e._id} className={e.status === 'CANCELLED' ? 'opacity-55' : ''}>
-                    <td className="px-4 py-3 text-[#9CA0A8] whitespace-nowrap">{formatISTDate(e.expenseDate)}</td>
-                    <td className="px-3 py-3 font-semibold text-[#F5F5F7]">{e.branchId?.city}</td>
-                    <td className="px-3 py-3"><span className="px-2 py-0.5 rounded-full bg-[#1E1E24] border border-[#2A2A32] text-[11px] font-mono">{e.category}</span></td>
-                    <td className="px-3 py-3 text-[#F5F5F7] max-w-[200px] truncate">{e.description}</td>
-                    <td className="px-3 py-3 text-[#9CA0A8]">{e.vendor || '—'}</td>
-                    <td className="px-3 py-3 text-right font-mono font-bold text-[#F24B3D] tabular-nums">{formatINR(e.amount)}</td>
-                    <td className="px-3 py-3 font-mono text-[#9CA0A8]">{e.paymentMethod}</td>
-                    <td className="px-3 py-3 text-[#9CA0A8]">{e.createdBy?.name || 'Admin'}</td>
+                    <td className="px-4 py-3 text-[var(--text-muted)] whitespace-nowrap">{formatISTDate(e.expenseDate)}</td>
+                    <td className="px-3 py-3 font-semibold text-[var(--text-primary)]">{e.branchId?.city}</td>
+                    <td className="px-3 py-3"><span className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[11px] font-mono">{e.category}</span></td>
+                    <td className="px-3 py-3 text-[var(--text-primary)] max-w-[200px] truncate">{e.description}</td>
+                    <td className="px-3 py-3 text-[var(--text-muted)]">{e.vendor || '—'}</td>
+                    <td className="px-3 py-3 text-right font-mono font-bold text-[var(--accent-primary)] tabular-nums">{formatINR(e.amount)}</td>
+                    <td className="px-3 py-3 font-mono text-[var(--text-muted)]">{e.paymentMethod}</td>
+                    <td className="px-3 py-3 text-[var(--text-muted)]">{e.createdBy?.name || 'Admin'}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex gap-1">
-                        <button type="button" onClick={() => setViewExpense(e)} className="p-1.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] cursor-pointer"><Eye className="w-3.5 h-3.5" /></button>
+                        <button type="button" onClick={() => setViewExpense(e)} className="p-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] cursor-pointer"><Eye className="w-3.5 h-3.5" /></button>
                         {e.status === 'ACTIVE' && (
                           <>
-                            <button type="button" onClick={() => openEditModal(e)} className="p-1.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] cursor-pointer"><Edit3 className="w-3.5 h-3.5" /></button>
+                            <button type="button" onClick={() => openEditModal(e)} className="p-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] cursor-pointer"><Edit3 className="w-3.5 h-3.5" /></button>
                             <button type="button" onClick={() => handleCancelExpense(e)} className="p-1.5 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30 cursor-pointer"><Ban className="w-3.5 h-3.5" /></button>
                           </>
                         )}
@@ -377,22 +377,22 @@ export default function Expenses() {
 
           <div className="lg:hidden space-y-3">
             {expenses.map((e) => (
-              <div key={e._id} className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 space-y-2 text-xs">
+              <div key={e._id} className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 space-y-2 text-xs">
                 <div className="flex justify-between items-start">
                   <div>
-                    <span className="text-[11px] font-mono uppercase text-[#F24B3D] font-bold">{e.category}</span>
-                    <p className="font-bold text-[#F5F5F7]">{e.description}</p>
-                    <p className="text-[11px] text-[#9CA0A8]">{e.branchId?.city} • {formatISTDate(e.expenseDate)}</p>
+                    <span className="text-[11px] font-mono uppercase text-[var(--accent-primary)] font-bold">{e.category}</span>
+                    <p className="font-bold text-[var(--text-primary)]">{e.description}</p>
+                    <p className="text-[11px] text-[var(--text-muted)]">{e.branchId?.city} • {formatISTDate(e.expenseDate)}</p>
                   </div>
-                  <span className="font-mono font-bold text-[#F24B3D] tabular-nums">{formatINR(e.amount)}</span>
+                  <span className="font-mono font-bold text-[var(--accent-primary)] tabular-nums">{formatINR(e.amount)}</span>
                 </div>
-                <div className="flex justify-between items-center pt-2 border-t border-[#1E1E24]">
-                  <span className="text-[11px] text-[#9CA0A8]">{e.vendor || e.paymentMethod}</span>
+                <div className="flex justify-between items-center pt-2 border-t border-[var(--border-secondary)]">
+                  <span className="text-[11px] text-[var(--text-muted)]">{e.vendor || e.paymentMethod}</span>
                   <div className="flex gap-2">
-                    <button type="button" onClick={() => setViewExpense(e)} className="px-2.5 py-1 rounded-lg bg-[#1E1E24] text-[11px] font-bold uppercase cursor-pointer">View</button>
+                    <button type="button" onClick={() => setViewExpense(e)} className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] text-[11px] font-bold uppercase cursor-pointer">View</button>
                     {e.status === 'ACTIVE' && (
                       <>
-                        <button type="button" onClick={() => openEditModal(e)} className="px-2.5 py-1 rounded-lg bg-[#1E1E24] text-[11px] font-bold uppercase cursor-pointer">Edit</button>
+                        <button type="button" onClick={() => openEditModal(e)} className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] text-[11px] font-bold uppercase cursor-pointer">Edit</button>
                         <button type="button" onClick={() => handleCancelExpense(e)} className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 text-[11px] font-bold uppercase cursor-pointer">Cancel</button>
                       </>
                     )}
@@ -407,22 +407,22 @@ export default function Expenses() {
       {/* Create / Edit Expense Modal */}
       {formModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden shadow-lg my-auto">
-            <div className="p-5 bg-[#111114] border-b border-[#2A2A32] flex items-center justify-between">
-              <h3 className="text-base font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
+          <div className="w-full max-w-lg bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden shadow-lg my-auto">
+            <div className="p-5 bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] flex items-center justify-between">
+              <h3 className="text-base font-bold uppercase text-[var(--text-primary)]">
                 {editingExpense ? `Edit Expense (${editingExpense.expenseNumber})` : 'Record New Expense'}
               </h3>
-              <button type="button" onClick={() => setFormModalOpen(false)} className="p-2 rounded-lg bg-[#1E1E24] cursor-pointer"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setFormModalOpen(false)} className="p-2 rounded-lg bg-[var(--bg-elevated)] cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleSaveExpense} className="p-5 space-y-3 text-xs max-h-[80vh] overflow-y-auto">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Expense Date *</label>
-                  <input type="date" required value={formState.expenseDate} onChange={(e) => setFormState({ ...formState, expenseDate: e.target.value })} className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]" />
+                  <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Expense Date *</label>
+                  <input type="date" required value={formState.expenseDate} onChange={(e) => setFormState({ ...formState, expenseDate: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]" />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Branch *</label>
-                  <select required value={formState.branchId} onChange={(e) => setFormState({ ...formState, branchId: e.target.value })} className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]">
+                  <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Branch *</label>
+                  <select required value={formState.branchId} onChange={(e) => setFormState({ ...formState, branchId: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]">
                     <option value="">Select Branch...</option>
                     {branches.map((b) => <option key={b._id} value={b._id}>{b.city}</option>)}
                   </select>
@@ -430,59 +430,59 @@ export default function Expenses() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Category *</label>
-                  <select required value={formState.category} onChange={(e) => setFormState({ ...formState, category: e.target.value })} className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]">
+                  <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Category *</label>
+                  <select required value={formState.category} onChange={(e) => setFormState({ ...formState, category: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]">
                     {(activeCategories.length ? activeCategories : [{ name: 'Electricity' }, { name: 'Rent' }, { name: 'Other' }]).map((c) => (
                       <option key={c.name} value={c.name}>{c.name}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Amount (₹) *</label>
-                  <input type="number" step="0.01" min="0.01" required value={formState.amount} onChange={(e) => setFormState({ ...formState, amount: e.target.value })} className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]" />
+                  <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Amount (₹) *</label>
+                  <input type="number" step="0.01" min="0.01" required value={formState.amount} onChange={(e) => setFormState({ ...formState, amount: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]" />
                 </div>
               </div>
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Description *</label>
-                <input type="text" required value={formState.description} onChange={(e) => setFormState({ ...formState, description: e.target.value })} className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]" />
+                <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Description *</label>
+                <input type="text" required value={formState.description} onChange={(e) => setFormState({ ...formState, description: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Payment Method *</label>
-                  <select value={formState.paymentMethod} onChange={(e) => setFormState({ ...formState, paymentMethod: e.target.value })} className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]">
+                  <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Payment Method *</label>
+                  <select value={formState.paymentMethod} onChange={(e) => setFormState({ ...formState, paymentMethod: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]">
                     {(activeMethods.length ? activeMethods : [{ code: 'CASH', label: 'Cash' }, { code: 'UPI', label: 'UPI' }]).map((m) => (
                       <option key={m.code} value={m.code}>{m.label}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Vendor / Payee</label>
-                  <input type="text" value={formState.vendor} onChange={(e) => setFormState({ ...formState, vendor: e.target.value })} className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]" />
+                  <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Vendor / Payee</label>
+                  <input type="text" value={formState.vendor} onChange={(e) => setFormState({ ...formState, vendor: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Reference Number</label>
-                  <input type="text" value={formState.referenceNumber} onChange={(e) => setFormState({ ...formState, referenceNumber: e.target.value })} className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]" />
+                  <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Reference Number</label>
+                  <input type="text" value={formState.referenceNumber} onChange={(e) => setFormState({ ...formState, referenceNumber: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]" />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Attachment / Bill URL</label>
-                  <input type="text" value={formState.attachmentUrl} onChange={(e) => setFormState({ ...formState, attachmentUrl: e.target.value })} className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]" />
+                  <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Attachment / Bill URL</label>
+                  <input type="text" value={formState.attachmentUrl} onChange={(e) => setFormState({ ...formState, attachmentUrl: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]" />
                 </div>
               </div>
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Notes</label>
-                <textarea rows="2" value={formState.notes} onChange={(e) => setFormState({ ...formState, notes: e.target.value })} className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]" />
+                <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Notes</label>
+                <textarea rows="2" value={formState.notes} onChange={(e) => setFormState({ ...formState, notes: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]" />
               </div>
               {editingExpense && (
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#F24B3D] mb-1">Edit Reason (Audit Trail) *</label>
-                  <input type="text" required value={formState.editReason} onChange={(e) => setFormState({ ...formState, editReason: e.target.value })} className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]" />
+                  <label className="block text-[11px] font-mono uppercase text-[var(--accent-primary)] mb-1">Edit Reason (Audit Trail) *</label>
+                  <input type="text" required value={formState.editReason} onChange={(e) => setFormState({ ...formState, editReason: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]" />
                 </div>
               )}
-              <div className="flex justify-end gap-2 pt-2 border-t border-[#2A2A32]">
-                <button type="button" onClick={() => setFormModalOpen(false)} className="px-4 py-2 rounded-xl bg-[#1E1E24] font-bold uppercase text-[#9CA0A8] cursor-pointer">Cancel</button>
-                <button type="submit" disabled={submitting} className="px-5 py-2 rounded-xl bg-[#D62E1F] text-white font-bold uppercase cursor-pointer">
+              <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-primary)]">
+                <button type="button" onClick={() => setFormModalOpen(false)} className="px-4 py-2 rounded-xl bg-[var(--bg-elevated)] font-bold uppercase text-[var(--text-muted)] cursor-pointer">Cancel</button>
+                <button type="submit" disabled={submitting} className="px-5 py-2 rounded-xl bg-[var(--accent-solid)] text-white font-bold uppercase cursor-pointer">
                   {submitting ? 'Saving...' : 'Save Expense'}
                 </button>
               </div>
@@ -494,30 +494,30 @@ export default function Expenses() {
       {/* Expense View & Audit Modal */}
       {viewExpense && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4 text-xs">
-            <div className="flex justify-between items-center border-b border-[#2A2A32] pb-3">
-              <h3 className="text-base font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
+          <div className="w-full max-w-md bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-4 text-xs">
+            <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-3">
+              <h3 className="text-base font-bold uppercase text-[var(--text-primary)]">
                 {viewExpense.expenseNumber || 'Expense Record'}
               </h3>
-              <button type="button" onClick={() => setViewExpense(null)} className="p-1.5 rounded-lg bg-[#1E1E24] cursor-pointer"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setViewExpense(null)} className="p-1.5 rounded-lg bg-[var(--bg-elevated)] cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <div className="space-y-2">
-              <p><strong className="text-[#9CA0A8]">Branch:</strong> {viewExpense.branchId?.city}</p>
-              <p><strong className="text-[#9CA0A8]">Category:</strong> {viewExpense.category}</p>
-              <p><strong className="text-[#9CA0A8]">Description:</strong> {viewExpense.description}</p>
-              <p><strong className="text-[#9CA0A8]">Amount:</strong> <span className="font-mono font-bold text-[#F24B3D] tabular-nums">{formatINR(viewExpense.amount)}</span></p>
-              <p><strong className="text-[#9CA0A8]">Vendor:</strong> {viewExpense.vendor || '—'}</p>
-              <p><strong className="text-[#9CA0A8]">Reference:</strong> {viewExpense.referenceNumber || '—'}</p>
-              <p><strong className="text-[#9CA0A8]">Notes:</strong> {viewExpense.notes || '—'}</p>
-              <p><strong className="text-[#9CA0A8]">Status:</strong> {viewExpense.status}</p>
+              <p><strong className="text-[var(--text-muted)]">Branch:</strong> {viewExpense.branchId?.city}</p>
+              <p><strong className="text-[var(--text-muted)]">Category:</strong> {viewExpense.category}</p>
+              <p><strong className="text-[var(--text-muted)]">Description:</strong> {viewExpense.description}</p>
+              <p><strong className="text-[var(--text-muted)]">Amount:</strong> <span className="font-mono font-bold text-[var(--accent-primary)] tabular-nums">{formatINR(viewExpense.amount)}</span></p>
+              <p><strong className="text-[var(--text-muted)]">Vendor:</strong> {viewExpense.vendor || '—'}</p>
+              <p><strong className="text-[var(--text-muted)]">Reference:</strong> {viewExpense.referenceNumber || '—'}</p>
+              <p><strong className="text-[var(--text-muted)]">Notes:</strong> {viewExpense.notes || '—'}</p>
+              <p><strong className="text-[var(--text-muted)]">Status:</strong> {viewExpense.status}</p>
             </div>
             {viewExpense.auditLogs?.length > 0 && (
-              <div className="space-y-1.5 pt-2 border-t border-[#2A2A32]">
-                <p className="font-bold uppercase text-[#9CA0A8] flex items-center gap-1"><History className="w-3.5 h-3.5" /> Audit Log</p>
+              <div className="space-y-1.5 pt-2 border-t border-[var(--border-primary)]">
+                <p className="font-bold uppercase text-[var(--text-muted)] flex items-center gap-1"><History className="w-3.5 h-3.5" /> Audit Log</p>
                 {viewExpense.auditLogs.map((l, idx) => (
-                  <div key={idx} className="p-2 rounded-lg bg-[#111114] border border-[#1E1E24] flex justify-between gap-2 text-[11px]">
+                  <div key={idx} className="p-2 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)] flex justify-between gap-2 text-[11px]">
                     <span>{l.action}: {l.reason}</span>
-                    <span className="text-[#9CA0A8]">{formatISTDateTime(l.timestamp)}</span>
+                    <span className="text-[var(--text-muted)]">{formatISTDateTime(l.timestamp)}</span>
                   </div>
                 ))}
               </div>

@@ -91,15 +91,15 @@ const getStatusPill = (effectiveStatus, diagnosticState = null) => {
             label: 'Online · Sync attention',
           }
         : {
-            dot: 'bg-[#F03B2E]',
-            cls: 'bg-[#F03B2E]/15 text-[#FF493B] border-[#F03B2E]/35',
+            dot: 'bg-[var(--accent-solid)]',
+            cls: 'bg-[var(--accent-solid)]/15 text-[#FF493B] border-[var(--accent-primary)]/35',
             label: 'Offline',
           };
     case 'DISCONNECTED':
     case 'OFFLINE':
       return {
-        dot: 'bg-[#F03B2E]',
-        cls: 'bg-[#F03B2E]/15 text-[#FF493B] border-[#F03B2E]/35',
+        dot: 'bg-[var(--accent-solid)]',
+        cls: 'bg-[var(--accent-solid)]/15 text-[#FF493B] border-[var(--accent-primary)]/35',
         label: 'Offline',
       };
     case 'CONFIGURATION_REQUIRED':
@@ -111,27 +111,27 @@ const getStatusPill = (effectiveStatus, diagnosticState = null) => {
     case 'NEVER_CONNECTED':
       return {
         dot: 'bg-[#9CA0A8]',
-        cls: 'bg-[#1E1E24] text-[#D1D5DB] border-[#2A2A32]',
+        cls: 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-primary)]',
         label: 'Never connected',
       };
     case 'DISCONNECTED_BY_ADMIN':
     case 'DISABLED':
       return {
         dot: 'bg-[#9CA0A8]',
-        cls: 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]',
+        cls: 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border-primary)]',
         label: 'Disconnected by admin',
       };
     case 'CONNECTION_ERROR':
     case 'ERROR':
       return {
-        dot: 'bg-[#F03B2E]',
-        cls: 'bg-[#F03B2E]/15 text-[#FF493B] border-[#F03B2E]/35',
+        dot: 'bg-[var(--accent-solid)]',
+        cls: 'bg-[var(--accent-solid)]/15 text-[#FF493B] border-[var(--accent-primary)]/35',
         label: 'Connection error',
       };
     default:
       return {
-        dot: 'bg-[#F03B2E]',
-        cls: 'bg-[#F03B2E]/15 text-[#FF493B] border-[#F03B2E]/35',
+        dot: 'bg-[var(--accent-solid)]',
+        cls: 'bg-[var(--accent-solid)]/15 text-[#FF493B] border-[var(--accent-primary)]/35',
         label: 'Offline',
       };
   }
@@ -1302,8 +1302,8 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* 1. Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#F5F5F7]">Biometric Devices</h1>
-          <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">Biometric Devices</h1>
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1">
             Manage biometric devices, member enrollment, attendance and physical access control across your gym branches.
           </p>
         </div>
@@ -1313,7 +1313,7 @@ export default function BiometricDevices({ onNavigate = null }) {
             type="button"
             onClick={() => setAutoRefresh((v) => !v)}
             title={autoRefresh ? 'Pause automatic refresh' : 'Resume automatic refresh'}
-            className="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium border border-[#2A2A32] bg-[#16161A] text-[#9CA0A8] hover:text-[#F5F5F7] inline-flex items-center gap-2 cursor-pointer"
+            className="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer"
           >
             <span
               className={`w-2 h-2 rounded-full ${autoRefresh ? 'bg-emerald-400' : 'bg-[#6B7280]'}`}
@@ -1328,9 +1328,9 @@ export default function BiometricDevices({ onNavigate = null }) {
               setWizardDraftDevice(null);
               setIsSetupWizardOpen(true);
             }}
-            className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] inline-flex items-center gap-2 cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer"
           >
-            <BookOpen className="w-4 h-4 text-[#F03B2E]" />
+            <BookOpen className="w-4 h-4 text-[var(--accent-primary)]" />
             <span>Setup Guide</span>
           </button>
 
@@ -1338,7 +1338,7 @@ export default function BiometricDevices({ onNavigate = null }) {
             <button
               type="button"
               onClick={() => onNavigate('/admin/migration?scenario=DEVICE_ONLY')}
-              className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#16161A] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] inline-flex items-center gap-2 cursor-pointer"
+              className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer"
             >
               <span>Import existing biometric users</span>
             </button>
@@ -1347,7 +1347,7 @@ export default function BiometricDevices({ onNavigate = null }) {
           <button
             type="button"
             onClick={openAddModal}
-            className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#D62E1F] hover:bg-[#B82518] text-white inline-flex items-center gap-2 cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white inline-flex items-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add Device</span>
@@ -1361,7 +1361,7 @@ export default function BiometricDevices({ onNavigate = null }) {
           className={`rounded-lg p-3.5 flex items-center justify-between gap-3 text-xs border ${
             feedback.type === 'success'
               ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200'
-              : 'bg-[#F03B2E]/10 border-[#F03B2E]/40 text-[#FF6A5E]'
+              : 'bg-[var(--accent-soft)] border-[var(--accent-primary)]/40 text-[#FF6A5E]'
           }`}
         >
           <span>{feedback.message}</span>
@@ -1390,13 +1390,13 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* 3. Compact Device & Attendance Statistics */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: 'Total Devices', value: summary.totalDevices ?? 0, tone: 'text-[#F5F5F7]' },
+          { label: 'Total Devices', value: summary.totalDevices ?? 0, tone: 'text-[var(--text-primary)]' },
           { label: 'Online Devices', value: summary.online ?? 0, tone: 'text-emerald-400' },
           { label: 'Offline Devices', value: summary.offline ?? 0, tone: 'text-[#FF6A5E]' },
-          { label: "Today's Biometric Scans", value: summary.attendanceToday ?? 0, tone: 'text-[#F5F5F7]' },
+          { label: "Today's Biometric Scans", value: summary.attendanceToday ?? 0, tone: 'text-[var(--text-primary)]' },
         ].map((k, idx) => (
-          <div key={idx} className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-3.5">
-            <span className="text-xs text-[#9CA0A8] block">{k.label}</span>
+          <div key={idx} className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-3.5">
+            <span className="text-xs text-[var(--text-muted)] block">{k.label}</span>
             <span className={`text-xl font-semibold tabular-nums mt-1 block ${k.tone}`}>{k.value}</span>
           </div>
         ))}
@@ -1421,8 +1421,8 @@ export default function BiometricDevices({ onNavigate = null }) {
               aria-current={activeTab === t.key ? 'page' : undefined}
               className={`min-h-[42px] px-4 py-2 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === t.key
-                  ? 'border-[#D62E1F] text-[#F5F5F7]'
-                  : 'border-transparent text-[#9CA0A8] hover:text-[#F5F5F7]'
+                  ? 'border-[#D62E1F] text-[var(--text-primary)]'
+                  : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               {t.label}
@@ -1434,11 +1434,11 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* ── DEVICE USERS TAB (Live Inventory, Reconciliation & Direct Deletion) ── */}
       {activeTab === 'device-users' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold text-[#F5F5F7]">Physical Device User Inventory &amp; Orphaned User Recovery</h3>
-                <p className="text-xs text-[#9CA0A8] mt-0.5">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">Physical Device User Inventory &amp; Orphaned User Recovery</h3>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
                   Retrieve registered users directly from a biometric machine, reconcile against GymOS records, and safely delete orphaned users without requiring an existing employee record.
                 </p>
               </div>
@@ -1450,7 +1450,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                     setDevUsersPage(1);
                     setSelectedDevicePins([]);
                   }}
-                  className="bg-[#1E1E24] border border-[#2A2A32] rounded-lg px-3 py-1.5 text-xs text-[#F5F5F7]"
+                  className="bg-[var(--bg-elevated)] border border-[var(--border-primary)] rounded-lg px-3 py-1.5 text-xs text-[var(--text-primary)]"
                 >
                   {devices.map((d) => (
                     <option key={d._id} value={d._id}>
@@ -1475,7 +1475,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                       setDevUsersFetching(false);
                     }
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-[#D62E1F] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--accent-solid)] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
                 >
                   {devUsersFetching ? 'Requesting...' : 'Fetch Users From Device'}
                 </button>
@@ -1483,7 +1483,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                   type="button"
                   disabled={devUsersLoading}
                   onClick={() => loadDeviceUsers()}
-                  className="px-3 py-1.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
                 >
                   {devUsersLoading ? 'Refreshing...' : 'Refresh Inventory'}
                 </button>
@@ -1491,13 +1491,13 @@ export default function BiometricDevices({ onNavigate = null }) {
             </div>
 
             {devUsersData?.device && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#24242C] text-[11px] text-[#9CA0A8]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#24242C] text-[11px] text-[var(--text-muted)]">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span>SN: <strong className="text-[#F5F5F7]">{devUsersData.device.serialNumber || '—'}</strong></span>
-                  <span>Status: <strong className="text-[#F5F5F7]">{devUsersData.device.connectivity?.connectivityState || 'UNKNOWN'}</strong></span>
+                  <span>SN: <strong className="text-[var(--text-primary)]">{devUsersData.device.serialNumber || '—'}</strong></span>
+                  <span>Status: <strong className="text-[var(--text-primary)]">{devUsersData.device.connectivity?.connectivityState || 'UNKNOWN'}</strong></span>
                   <span>
                     Last Inventory Retrieval:{' '}
-                    <strong className="text-[#F5F5F7]">
+                    <strong className="text-[var(--text-primary)]">
                       {devUsersData.device.lastInventoryFetchedAt
                         ? new Date(devUsersData.device.lastInventoryFetchedAt).toLocaleString('en-IN')
                         : 'Not yet retrieved from terminal'}
@@ -1530,30 +1530,30 @@ export default function BiometricDevices({ onNavigate = null }) {
                   onClick={() => { setDevUsersStatus(c.key); setDevUsersPage(1); }}
                   className={`text-left p-3 rounded-xl border cursor-pointer ${
                     devUsersStatus === c.key
-                      ? 'bg-[#1E1E24] border-[#D62E1F]'
-                      : 'bg-[#16161A] border-[#2A2A32]'
+                      ? 'bg-[var(--bg-elevated)] border-[#D62E1F]'
+                      : 'bg-[var(--bg-card)] border-[var(--border-primary)]'
                   }`}
                 >
-                  <span className="text-[11px] text-[#9CA0A8] block">{c.label}</span>
-                  <span className="text-base font-semibold text-[#F5F5F7] mt-0.5 block">{c.val}</span>
+                  <span className="text-[11px] text-[var(--text-muted)] block">{c.label}</span>
+                  <span className="text-base font-semibold text-[var(--text-primary)] mt-0.5 block">{c.val}</span>
                 </button>
               ))}
             </div>
           )}
 
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <input
                 type="text"
                 value={devUsersSearch}
                 onChange={(e) => { setDevUsersSearch(e.target.value); setDevUsersPage(1); }}
                 placeholder="Search by name or PIN..."
-                className="bg-[#1E1E24] border border-[#2A2A32] rounded-lg px-3 py-1.5 text-xs text-[#F5F5F7] min-w-[200px]"
+                className="bg-[var(--bg-elevated)] border border-[var(--border-primary)] rounded-lg px-3 py-1.5 text-xs text-[var(--text-primary)] min-w-[200px]"
               />
               <select
                 value={devUsersStatus}
                 onChange={(e) => { setDevUsersStatus(e.target.value); setDevUsersPage(1); }}
-                className="bg-[#1E1E24] border border-[#2A2A32] rounded-lg px-3 py-1.5 text-xs text-[#F5F5F7]"
+                className="bg-[var(--bg-elevated)] border border-[var(--border-primary)] rounded-lg px-3 py-1.5 text-xs text-[var(--text-primary)]"
               >
                 <option value="ALL">All Classifications</option>
                 <option value="DELETED_ACCOUNT">Deleted Account (Orphaned)</option>
@@ -1566,7 +1566,7 @@ export default function BiometricDevices({ onNavigate = null }) {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <label className="inline-flex items-center gap-1.5 text-[11px] text-[#9CA0A8] cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={allowUnlinkedDelete}
@@ -1603,16 +1603,16 @@ export default function BiometricDevices({ onNavigate = null }) {
                     setDeletingDevicePins(false);
                   }
                 }}
-                className="px-3.5 py-1.5 rounded-lg bg-[#D62E1F] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+                className="px-3.5 py-1.5 rounded-lg bg-[var(--accent-solid)] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
               >
                 {deletingDevicePins ? 'Queuing Deletion...' : `Delete Selected (${selectedDevicePins.length})`}
               </button>
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-x-auto">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="border-b border-[#2A2A32] text-[#9CA0A8]">
+              <thead className="border-b border-[var(--border-primary)] text-[var(--text-muted)]">
                 <tr>
                   <th className="py-2.5 px-3 w-8">
                     <input
@@ -1638,10 +1638,10 @@ export default function BiometricDevices({ onNavigate = null }) {
               </thead>
               <tbody className="divide-y divide-[#24242C]">
                 {devUsersLoading && !devUsersData ? (
-                  <tr><td colSpan={8} className="py-8 text-center text-[#9CA0A8]">Loading physical device users...</td></tr>
+                  <tr><td colSpan={8} className="py-8 text-center text-[var(--text-muted)]">Loading physical device users...</td></tr>
                 ) : !(devUsersData?.users?.length) ? (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-[#9CA0A8]">
+                    <td colSpan={8} className="py-8 text-center text-[var(--text-muted)]">
                       No device users found in inventory. Click &ldquo;Fetch Users From Device&rdquo; to retrieve the live user list from the machine.
                     </td>
                   </tr>
@@ -1660,14 +1660,14 @@ export default function BiometricDevices({ onNavigate = null }) {
                           }
                         />
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-[#F5F5F7] font-medium">{u.pin}</td>
-                      <td className="py-2.5 px-3 text-[#F5F5F7]">{u.name}</td>
-                      <td className="py-2.5 px-3 text-[#9CA0A8]">{Number(u.privilege) > 0 ? `Admin (${u.privilege})` : 'User (0)'}</td>
-                      <td className="py-2.5 px-3 text-[#9CA0A8]">
+                      <td className="py-2.5 px-3 font-mono text-[var(--text-primary)] font-medium">{u.pin}</td>
+                      <td className="py-2.5 px-3 text-[var(--text-primary)]">{u.name}</td>
+                      <td className="py-2.5 px-3 text-[var(--text-muted)]">{Number(u.privilege) > 0 ? `Admin (${u.privilege})` : 'User (0)'}</td>
+                      <td className="py-2.5 px-3 text-[var(--text-muted)]">
                         FP: {u.fingerprintStatus} · Face: {u.faceStatus}
                       </td>
                       <td className="py-2.5 px-3">
-                        <span className="px-2 py-0.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[11px] font-medium text-[#F5F5F7]">
+                        <span className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[11px] font-medium text-[var(--text-primary)]">
                           {u.classification}
                         </span>
                       </td>
@@ -1675,14 +1675,14 @@ export default function BiometricDevices({ onNavigate = null }) {
                         {u.historicalEvidence ? (
                           <span className="text-amber-300">{u.historicalEvidence}</span>
                         ) : u.safetyWarning ? (
-                          <span className="text-[#9CA0A8]">{u.safetyWarning}</span>
+                          <span className="text-[var(--text-muted)]">{u.safetyWarning}</span>
                         ) : u.linkedEntity ? (
                           <span className="text-emerald-400">{u.linkedEntity.name}</span>
                         ) : (
                           '—'
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-[11px] text-[#9CA0A8]">
+                      <td className="py-2.5 px-3 text-[11px] text-[var(--text-muted)]">
                         {u.deletionCommand ? `${u.deletionCommand.status}${u.deletionCommand.error ? ` (${u.deletionCommand.error})` : ''}` : '—'}
                       </td>
                     </tr>
@@ -1693,14 +1693,14 @@ export default function BiometricDevices({ onNavigate = null }) {
           </div>
 
           {devUsersData?.totalPages > 1 && (
-            <div className="flex items-center justify-between text-xs text-[#9CA0A8]">
+            <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
               <span>Page {devUsersData.page} of {devUsersData.totalPages} ({devUsersData.total} users)</span>
               <div className="flex gap-2">
                 <button
                   type="button"
                   disabled={devUsersPage <= 1}
                   onClick={() => setDevUsersPage((p) => Math.max(1, p - 1))}
-                  className="px-3 py-1 rounded bg-[#1E1E24] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
+                  className="px-3 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
                 >
                   Previous
                 </button>
@@ -1708,7 +1708,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                   type="button"
                   disabled={devUsersPage >= devUsersData.totalPages}
                   onClick={() => setDevUsersPage((p) => p + 1)}
-                  className="px-3 py-1 rounded bg-[#1E1E24] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
+                  className="px-3 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
                 >
                   Next
                 </button>
@@ -1740,7 +1740,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                         showToast('error', err.message || 'Failed to delete PIN.');
                       }
                     }}
-                    className="px-2.5 py-1 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] hover:border-[#D62E1F] cursor-pointer"
+                    className="px-2.5 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] hover:border-[#D62E1F] cursor-pointer"
                   >
                     Delete PIN {c.pin} ({c.name})
                   </button>
@@ -1754,10 +1754,10 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* ── FAILED DELETIONS TAB ── */}
       {activeTab === 'failed-deletions' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-[#F5F5F7]">Failed &amp; Incomplete Employee Biometric Deletions</h3>
-              <p className="text-xs text-[#9CA0A8] mt-0.5">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">Failed &amp; Incomplete Employee Biometric Deletions</h3>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
                 Recover failed, expired, offline-queued, or orphaned employee biometric user deletions safely without affecting active members or employees.
               </p>
             </div>
@@ -1766,7 +1766,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 type="button"
                 onClick={loadFailedDeletions}
                 disabled={failedDelLoading}
-                className="px-3 py-1.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
               >
                 {failedDelLoading ? 'Refreshing...' : 'Refresh'}
               </button>
@@ -1786,7 +1786,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                     setRetryingFailedDel(false);
                   }
                 }}
-                className="px-3 py-1.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
               >
                 Retry Selected ({selectedFailedDelIds.length})
               </button>
@@ -1806,16 +1806,16 @@ export default function BiometricDevices({ onNavigate = null }) {
                     setRetryingFailedDel(false);
                   }
                 }}
-                className="px-3.5 py-1.5 rounded-lg bg-[#D62E1F] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+                className="px-3.5 py-1.5 rounded-lg bg-[var(--accent-solid)] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
               >
                 Retry All Eligible Failed Deletions
               </button>
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-x-auto">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="border-b border-[#2A2A32] text-[#9CA0A8]">
+              <thead className="border-b border-[var(--border-primary)] text-[var(--text-muted)]">
                 <tr>
                   <th className="py-2.5 px-3 w-8">
                     <input
@@ -1841,11 +1841,11 @@ export default function BiometricDevices({ onNavigate = null }) {
               <tbody className="divide-y divide-[#24242C]">
                 {failedDelLoading && failedDeletions.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-8 text-center text-[#9CA0A8]">Loading failed deletions...</td>
+                    <td colSpan={9} className="py-8 text-center text-[var(--text-muted)]">Loading failed deletions...</td>
                   </tr>
                 ) : failedDeletions.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-8 text-center text-[#9CA0A8]">No failed, incomplete, or orphaned employee biometric deletions found.</td>
+                    <td colSpan={9} className="py-8 text-center text-[var(--text-muted)]">No failed, incomplete, or orphaned employee biometric deletions found.</td>
                   </tr>
                 ) : (
                   failedDeletions.map((item) => (
@@ -1862,22 +1862,22 @@ export default function BiometricDevices({ onNavigate = null }) {
                           }
                         />
                       </td>
-                      <td className="py-2.5 px-3 text-[#F5F5F7]">
+                      <td className="py-2.5 px-3 text-[var(--text-primary)]">
                         <div className="font-medium">{item.employeeName}</div>
                         {item.employeeDeletedPermanently && (
-                          <div className="text-[10px] text-[#9CA0A8]">Permanently deleted profile</div>
+                          <div className="text-[10px] text-[var(--text-muted)]">Permanently deleted profile</div>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-[#F5F5F7]">{item.actualPin}</td>
+                      <td className="py-2.5 px-3 font-mono text-[var(--text-primary)]">{item.actualPin}</td>
                       <td className="py-2.5 px-3 text-[#D0D3DC]">
                         <div>{item.deviceName}</div>
-                        <div className="text-[10px] text-[#9CA0A8]">{item.deviceStatus}</div>
+                        <div className="text-[10px] text-[var(--text-muted)]">{item.deviceStatus}</div>
                       </td>
-                      <td className="py-2.5 px-3 text-[#9CA0A8] whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-[var(--text-muted)] whitespace-nowrap">
                         {item.deletionDate ? new Date(item.deletionDate).toLocaleDateString('en-IN') : '—'}
                       </td>
                       <td className="py-2.5 px-3">
-                        <span className="px-2 py-0.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[11px] font-medium text-[#F5F5F7]">
+                        <span className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[11px] font-medium text-[var(--text-primary)]">
                           {item.status}
                         </span>
                       </td>
@@ -1886,7 +1886,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                         {!item.isSafeToDelete ? (
                           <span className="text-amber-400">{item.safetyReason}</span>
                         ) : (
-                          <span className="text-[#9CA0A8]">{item.failureReason || '—'}</span>
+                          <span className="text-[var(--text-muted)]">{item.failureReason || '—'}</span>
                         )}
                       </td>
                       <td className="py-2.5 px-3 text-right">
@@ -1905,7 +1905,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                               setRetryingFailedDel(false);
                             }
                           }}
-                          className="px-2.5 py-1 rounded bg-[#1E1E24] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer disabled:opacity-40"
+                          className="px-2.5 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-40"
                         >
                           Retry Deletion
                         </button>
@@ -1923,22 +1923,22 @@ export default function BiometricDevices({ onNavigate = null }) {
       {activeTab === 'diagnostics' && (
         <div className="space-y-4">
           {bridgeState && (
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <span
                     className={`w-2.5 h-2.5 rounded-full ${
-                      bridgeState.connected ? 'bg-emerald-400' : 'bg-[#F03B2E]'
+                      bridgeState.connected ? 'bg-emerald-400' : 'bg-[var(--accent-solid)]'
                     }`}
                   />
-                  <span className="text-xs font-mono font-semibold text-[#F5F5F7]">
+                  <span className="text-xs font-mono font-semibold text-[var(--text-primary)]">
                     ADMS Bridge Status:{' '}
                     <span className={bridgeState.connected ? 'text-emerald-400' : 'text-[#FF6A5E]'}>
                       {bridgeState.status}
                     </span>
                   </span>
                 </div>
-                <span className="text-xs font-mono text-[#9CA0A8]">
+                <span className="text-xs font-mono text-[var(--text-muted)]">
                   {bridgeState.lastBridgeHeartbeatAt
                     ? `Last heartbeat: ${new Date(bridgeState.lastBridgeHeartbeatAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`
                     : 'No heartbeat received yet'}
@@ -1946,25 +1946,25 @@ export default function BiometricDevices({ onNavigate = null }) {
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                <div className="bg-[#111114] rounded-lg border border-[#24242C] p-2.5">
-                  <span className="text-[#9CA0A8] text-[11px] block">Backend URL</span>
-                  <span className="text-[#F5F5F7] font-mono break-all">{bridgeState.backendUrl || 'Not available'}</span>
+                <div className="bg-[var(--bg-secondary)] rounded-lg border border-[#24242C] p-2.5">
+                  <span className="text-[var(--text-muted)] text-[11px] block">Backend URL</span>
+                  <span className="text-[var(--text-primary)] font-mono break-all">{bridgeState.backendUrl || 'Not available'}</span>
                 </div>
-                <div className="bg-[#111114] rounded-lg border border-[#24242C] p-2.5">
-                  <span className="text-[#9CA0A8] text-[11px] block">Queue Pending</span>
-                  <span className="text-[#F5F5F7] font-mono font-semibold">
+                <div className="bg-[var(--bg-secondary)] rounded-lg border border-[#24242C] p-2.5">
+                  <span className="text-[var(--text-muted)] text-[11px] block">Queue Pending</span>
+                  <span className="text-[var(--text-primary)] font-mono font-semibold">
                     {typeof bridgeState.queuePending === 'number' ? bridgeState.queuePending : 'Not available'}
                   </span>
                 </div>
-                <div className="bg-[#111114] rounded-lg border border-[#24242C] p-2.5">
-                  <span className="text-[#9CA0A8] text-[11px] block">Queue Failed</span>
-                  <span className="text-[#F5F5F7] font-mono font-semibold">
+                <div className="bg-[var(--bg-secondary)] rounded-lg border border-[#24242C] p-2.5">
+                  <span className="text-[var(--text-muted)] text-[11px] block">Queue Failed</span>
+                  <span className="text-[var(--text-primary)] font-mono font-semibold">
                     {typeof bridgeState.queueFailed === 'number' ? bridgeState.queueFailed : 'Not available'}
                   </span>
                 </div>
-                <div className="bg-[#111114] rounded-lg border border-[#24242C] p-2.5">
-                  <span className="text-[#9CA0A8] text-[11px] block">Bridge Port</span>
-                  <span className="text-[#F5F5F7] font-mono">{bridgeState.bridgePort || 8081}</span>
+                <div className="bg-[var(--bg-secondary)] rounded-lg border border-[#24242C] p-2.5">
+                  <span className="text-[var(--text-muted)] text-[11px] block">Bridge Port</span>
+                  <span className="text-[var(--text-primary)] font-mono">{bridgeState.bridgePort || 8081}</span>
                 </div>
               </div>
 
@@ -1996,21 +1996,21 @@ export default function BiometricDevices({ onNavigate = null }) {
             <SkeletonCard />
           </div>
         ) : devices.length === 0 ? (
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl py-12 px-4 text-center space-y-3">
-            <Fingerprint className="w-8 h-8 text-[#F03B2E] mx-auto" />
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl py-12 px-4 text-center space-y-3">
+            <Fingerprint className="w-8 h-8 text-[var(--accent-primary)] mx-auto" />
             {!hasActiveConnect ? (
               <>
-                <h3 className="text-base font-semibold text-[#F5F5F7]">
+                <h3 className="text-base font-semibold text-[var(--text-primary)]">
                   Connect your gym&apos;s biometric devices
                 </h3>
-                <p className="text-xs sm:text-sm text-[#9CA0A8] max-w-md mx-auto">
+                <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-md mx-auto">
                   Install GymOS Connect on your gym&apos;s computer to enable automated attendance and biometric device management.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => setIsSetupWizardOpen(true)}
-                    className="min-h-[40px] px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-xs sm:text-sm font-medium cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-xs sm:text-sm font-medium cursor-pointer"
                   >
                     Set Up GymOS Connect
                   </button>
@@ -2022,7 +2022,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                         releaseInfo?.installerFileName || 'GymOS-Connect-Setup.exe'
                       )
                     }
-                    className="min-h-[40px] px-4 py-2 rounded-lg border border-[#2A2A32] bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] text-xs sm:text-sm font-medium cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs sm:text-sm font-medium cursor-pointer"
                   >
                     Download GymOS Connect
                   </button>
@@ -2030,14 +2030,14 @@ export default function BiometricDevices({ onNavigate = null }) {
               </>
             ) : (
               <>
-                <h3 className="text-base font-semibold text-[#F5F5F7]">Add your first biometric device</h3>
-                <p className="text-xs sm:text-sm text-[#9CA0A8] max-w-md mx-auto">
+                <h3 className="text-base font-semibold text-[var(--text-primary)]">Add your first biometric device</h3>
+                <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-md mx-auto">
                   Your gym computer is connected. Register a biometric device to start managing attendance and access.
                 </p>
                 <button
                   type="button"
                   onClick={openAddModal}
-                  className="min-h-[40px] px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-xs sm:text-sm font-medium cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-xs sm:text-sm font-medium cursor-pointer"
                 >
                   Add Device
                 </button>
@@ -2047,14 +2047,14 @@ export default function BiometricDevices({ onNavigate = null }) {
         ) : (
           <div className="space-y-3">
             {deviceStatusFilter !== 'ALL' && (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs">
-                <span className="text-[#C2C5CC]">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3.5 py-2 text-xs">
+                <span className="text-[var(--text-secondary)]">
                   Showing devices with status: <strong className="text-white">{deviceStatusFilter}</strong>
                 </span>
                 <button
                   type="button"
                   onClick={clearDeviceStatusFilter}
-                  className="font-semibold text-[#F24B3D] hover:underline cursor-pointer"
+                  className="font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
                 >
                   Show all devices
                 </button>
@@ -2069,13 +2069,13 @@ export default function BiometricDevices({ onNavigate = null }) {
                 <div
                   key={d._id}
                   onClick={() => openDeviceDetail(d._id)}
-                  className="bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] hover:border-[#F03B2E] rounded-xl p-5 space-y-4 transition-all cursor-pointer flex flex-col justify-between"
+                  className="bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-[var(--border-primary)] hover:border-[var(--accent-primary)] rounded-xl p-5 space-y-4 transition-all cursor-pointer flex flex-col justify-between"
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                          <span className="text-[11px] font-medium text-[#F03B2E]">
+                          <span className="text-[11px] font-medium text-[var(--accent-primary)]">
                             {d.branchId?.city || d.branchId?.name || 'Branch'} · ID #{d.deviceId}
                           </span>
                           <span
@@ -2088,10 +2088,10 @@ export default function BiometricDevices({ onNavigate = null }) {
                             {d.devicePurpose === 'CHECK_OUT' ? 'Check-out' : 'Check-in'}
                           </span>
                         </div>
-                        <h3 className="font-display text-lg font-bold text-[#F5F5F7]">
+                        <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
                           {d.deviceName}
                         </h3>
-                        <p className="text-xs text-[#9CA0A8]">
+                        <p className="text-xs text-[var(--text-muted)]">
                           {d.manufacturer} {d.model} · SN: <span className="font-mono">{d.serialNumber}</span>
                         </p>
                       </div>
@@ -2110,7 +2110,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                               e.stopPropagation();
                               setOpenActionMenuId((prev) => (prev === d._id ? null : d._id));
                             }}
-                            className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#9CA0A8] hover:text-[#F5F5F7] transition-colors cursor-pointer"
+                            className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                           >
                             <MoreVertical className="w-4 h-4" />
                           </button>
@@ -2118,7 +2118,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                             <div
                               role="menu"
                               onClick={(e) => e.stopPropagation()}
-                              className="absolute right-0 top-full mt-1.5 z-30 w-52 bg-[#16161A] border border-[#2A2A32] rounded-xl shadow-lg py-1.5 overflow-hidden"
+                              className="absolute right-0 top-full mt-1.5 z-30 w-52 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl shadow-lg py-1.5 overflow-hidden"
                             >
                               <button
                                 type="button"
@@ -2127,9 +2127,9 @@ export default function BiometricDevices({ onNavigate = null }) {
                                   setOpenActionMenuId(null);
                                   openDeviceDetail(d._id);
                                 }}
-                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[#F5F5F7] hover:bg-[#1E1E24] cursor-pointer"
+                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                               >
-                                <Eye className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                <Eye className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                                 View Device Details
                               </button>
                               <button
@@ -2139,9 +2139,9 @@ export default function BiometricDevices({ onNavigate = null }) {
                                   setOpenActionMenuId(null);
                                   openEditModal(d);
                                 }}
-                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[#F5F5F7] hover:bg-[#1E1E24] cursor-pointer"
+                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                               >
-                                <Edit className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                <Edit className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                                 Edit Device
                               </button>
                               <button
@@ -2151,9 +2151,9 @@ export default function BiometricDevices({ onNavigate = null }) {
                                   setOpenActionMenuId(null);
                                   handleTestConnection(d._id);
                                 }}
-                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[#F5F5F7] hover:bg-[#1E1E24] cursor-pointer"
+                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                               >
-                                <Wifi className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                <Wifi className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                                 Test Connection
                               </button>
                               <button
@@ -2163,18 +2163,18 @@ export default function BiometricDevices({ onNavigate = null }) {
                                   setOpenActionMenuId(null);
                                   handleSyncDevice(d._id);
                                 }}
-                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[#F5F5F7] hover:bg-[#1E1E24] cursor-pointer"
+                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                               >
-                                <RefreshCw className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                <RefreshCw className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                                 Sync Device
                               </button>
                               <button
                                 type="button"
                                 role="menuitem"
                                 onClick={() => openReplaceDialog(d)}
-                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[#F5F5F7] hover:bg-[#1E1E24] cursor-pointer"
+                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                               >
-                                <ArrowRightLeft className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                <ArrowRightLeft className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                                 Replace Device
                               </button>
                               <button
@@ -2184,17 +2184,17 @@ export default function BiometricDevices({ onNavigate = null }) {
                                   setOpenActionMenuId(null);
                                   requestToggleDevice(d);
                                 }}
-                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[#F5F5F7] hover:bg-[#1E1E24] cursor-pointer"
+                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                               >
-                                <Power className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                <Power className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                                 {d.isActive ? 'Disconnect Device' : 'Reconnect Device'}
                               </button>
-                              <div className="my-1 border-t border-[#2A2A32]" />
+                              <div className="my-1 border-t border-[var(--border-primary)]" />
                               <button
                                 type="button"
                                 role="menuitem"
                                 onClick={() => openDeleteDialog(d)}
-                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-semibold text-[#FF493B] hover:bg-[#F03B2E]/15 cursor-pointer"
+                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-semibold text-[#FF493B] hover:bg-[var(--accent-solid)]/15 cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5 text-[#FF493B]" />
                                 Delete Device
@@ -2205,26 +2205,26 @@ export default function BiometricDevices({ onNavigate = null }) {
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-lg bg-[#111114] border border-[#1E1E24] text-xs space-y-1.5">
+                    <div className="p-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)] text-xs space-y-1.5">
                       <div className="flex justify-between">
-                        <span className="text-[#9CA0A8]">Last Seen</span>
-                        <span className="font-mono text-[#F5F5F7]">{formatLastSeen(d.lastSeenAt, d.lastSeenSecondsAgo)}</span>
+                        <span className="text-[var(--text-muted)]">Last Seen</span>
+                        <span className="font-mono text-[var(--text-primary)]">{formatLastSeen(d.lastSeenAt, d.lastSeenSecondsAgo)}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-[#9CA0A8]">Configured IP</span>
-                        <span className="font-mono text-[#F5F5F7]">{d.configuredIp || d.localIp || 'Not set'}</span>
+                        <span className="text-[var(--text-muted)]">Configured IP</span>
+                        <span className="font-mono text-[var(--text-primary)]">{d.configuredIp || d.localIp || 'Not set'}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-[#9CA0A8]">Detected IP</span>
-                        <span className="font-mono text-[#9CA0A8]">{d.detectedIp || d.lastKnownNetworkAddress || 'Not detected'}</span>
+                        <span className="text-[var(--text-muted)]">Detected IP</span>
+                        <span className="font-mono text-[var(--text-muted)]">{d.detectedIp || d.lastKnownNetworkAddress || 'Not detected'}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-[#9CA0A8]">Today Check-ins</span>
-                        <span className="font-mono font-bold text-[#F03B2E]">{d.todayAttendanceCount || 0}</span>
+                        <span className="text-[var(--text-muted)]">Today Check-ins</span>
+                        <span className="font-mono font-bold text-[var(--accent-primary)]">{d.todayAttendanceCount || 0}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-[#9CA0A8]">Protocol / Port</span>
-                        <span className="font-mono text-[#9CA0A8]">
+                        <span className="text-[var(--text-muted)]">Protocol / Port</span>
+                        <span className="font-mono text-[var(--text-muted)]">
                           {d.communicationProtocol} : {d.admsServerPort}
                         </span>
                       </div>
@@ -2237,7 +2237,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                     )}
 
                     {(d.effectiveStatus === 'OFFLINE' || d.effectiveStatus === 'ERROR') && (
-                      <div className="p-2.5 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E]/30 text-[11px] text-[#FF6A5E] space-y-1">
+                      <div className="p-2.5 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-primary)]/30 text-[11px] text-[#FF6A5E] space-y-1">
                         <div>
                           <strong>Device offline:</strong>{' '}
                           {d.lastAdmsError || d.errorMessage || 'Check device network / ADMS configuration.'}
@@ -2253,25 +2253,25 @@ export default function BiometricDevices({ onNavigate = null }) {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 pt-2 border-t border-[#1E1E24]" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-secondary)]" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
                       onClick={() => handleTestConnection(d._id)}
-                      className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[11px] font-bold uppercase text-[#F5F5F7] cursor-pointer"
+                      className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[11px] font-bold uppercase text-[var(--text-primary)] cursor-pointer"
                     >
                       Test
                     </button>
                     <button
                       type="button"
                       onClick={() => handleSyncDevice(d._id)}
-                      className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[11px] font-bold uppercase text-[#F5F5F7] cursor-pointer"
+                      className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[11px] font-bold uppercase text-[var(--text-primary)] cursor-pointer"
                     >
                       Sync
                     </button>
                     <button
                       type="button"
                       onClick={() => openDeviceDetail(d._id)}
-                      className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#F03B2E]/15 hover:bg-[#F03B2E]/25 border border-[#F03B2E]/35 text-[11px] font-bold uppercase text-[#F5F5F7] cursor-pointer"
+                      className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[var(--accent-solid)]/15 hover:bg-[var(--accent-solid)]/25 border border-[var(--accent-primary)]/35 text-[11px] font-bold uppercase text-[var(--text-primary)] cursor-pointer"
                     >
                       Manage
                     </button>
@@ -2287,9 +2287,9 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* ── BIOMETRIC ATTENDANCE TAB ── */}
       {activeTab === 'attendance' && (
         <div className="space-y-4">
-          <div className="bg-[#111114] border border-[#2A2A32] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          <div className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
             <div className="relative">
-              <Search className="w-4 h-4 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={attSearch}
@@ -2298,7 +2298,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                   setAttPage(1);
                 }}
                 placeholder="Search name, MM ID, Bio ID..."
-                className="w-full min-h-[44px] pl-9 pr-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
+                className="w-full min-h-[44px] pl-9 pr-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)]"
               />
             </div>
 
@@ -2309,7 +2309,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 setAttDate(e.target.value);
                 setAttPage(1);
               }}
-              className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] font-mono"
+              className="w-full min-h-[44px] px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)] font-mono"
             />
 
             <select
@@ -2318,7 +2318,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 setAttDeviceId(e.target.value);
                 setAttPage(1);
               }}
-              className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
+              className="w-full min-h-[44px] px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)]"
             >
               <option value="ALL">All Devices</option>
               {devices.map((d) => (
@@ -2334,7 +2334,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 setAttVerification(e.target.value);
                 setAttPage(1);
               }}
-              className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
+              className="w-full min-h-[44px] px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)]"
             >
               <option value="ALL">All Methods</option>
               <option value="FACE">FACE</option>
@@ -2349,7 +2349,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 setAttStatus(e.target.value);
                 setAttPage(1);
               }}
-              className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
+              className="w-full min-h-[44px] px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)]"
             >
               <option value="ALL">All Attendance Status</option>
               <option value="SUCCESS">SUCCESS</option>
@@ -2360,11 +2360,11 @@ export default function BiometricDevices({ onNavigate = null }) {
             </select>
           </div>
 
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden">
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
             {attLoading ? (
-              <div className="py-12 text-center text-xs text-[#9CA0A8]">Loading biometric attendance...</div>
+              <div className="py-12 text-center text-xs text-[var(--text-muted)]">Loading biometric attendance...</div>
             ) : attRecords.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[#9CA0A8] italic">
+              <div className="py-12 text-center text-xs text-[var(--text-muted)] italic">
                 No biometric attendance events recorded for this date and filter selection.
               </div>
             ) : (
@@ -2372,7 +2372,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 <div className="hidden lg:block overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-[#2A2A32] bg-[#111114] text-[11px] font-mono uppercase text-[#9CA0A8]">
+                      <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[11px] font-mono uppercase text-[var(--text-muted)]">
                         <th className="py-3 px-4">Member</th>
                         <th className="py-3 px-4">Member ID</th>
                         <th className="py-3 px-4">Branch</th>
@@ -2383,13 +2383,13 @@ export default function BiometricDevices({ onNavigate = null }) {
                         <th className="py-3 px-4">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#1E1E24]">
+                    <tbody className="divide-y divide-[var(--border-secondary)]">
                       {attRecords.map((r) => (
-                        <tr key={r.id} className="hover:bg-[#1E1E24]">
-                          <td className="py-3 px-4 font-bold text-[#F5F5F7]">{r.memberName}</td>
-                          <td className="py-3 px-4 font-mono text-[#F03B2E] font-bold">{r.memberId}</td>
+                        <tr key={r.id} className="hover:bg-[var(--bg-elevated)]">
+                          <td className="py-3 px-4 font-bold text-[var(--text-primary)]">{r.memberName}</td>
+                          <td className="py-3 px-4 font-mono text-[var(--accent-primary)] font-bold">{r.memberId}</td>
                           <td className="py-3 px-4">{r.branch}</td>
-                          <td className="py-3 px-4 text-[#9CA0A8]">{r.device}</td>
+                          <td className="py-3 px-4 text-[var(--text-muted)]">{r.device}</td>
                           <td className="py-3 px-4 font-mono">{r.verificationMethod}</td>
                           <td className="py-3 px-4 font-mono">
                             {new Date(r.checkInTime).toLocaleTimeString('en-IN', {
@@ -2416,14 +2416,14 @@ export default function BiometricDevices({ onNavigate = null }) {
                   </table>
                 </div>
 
-                <div className="lg:hidden divide-y divide-[#1E1E24]">
+                <div className="lg:hidden divide-y divide-[var(--border-secondary)]">
                   {attRecords.map((r) => (
                     <div key={r.id} className="p-4 space-y-2 text-xs">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-[#F5F5F7]">{r.memberName}</span>
-                        <span className="font-mono font-bold text-[#F03B2E]">{r.memberId}</span>
+                        <span className="font-bold text-[var(--text-primary)]">{r.memberName}</span>
+                        <span className="font-mono font-bold text-[var(--accent-primary)]">{r.memberId}</span>
                       </div>
-                      <div className="flex items-center justify-between text-[#9CA0A8] font-mono text-[11px]">
+                      <div className="flex items-center justify-between text-[var(--text-muted)] font-mono text-[11px]">
                         <span>{r.branch} • {r.verificationMethod}</span>
                         <span>
                           {new Date(r.checkInTime).toLocaleTimeString('en-IN', {
@@ -2434,7 +2434,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-mono text-[#9CA0A8]">Membership: {r.membershipStatus}</span>
+                        <span className="text-[11px] font-mono text-[var(--text-muted)]">Membership: {r.membershipStatus}</span>
                         <span className="text-[11px] font-mono font-bold text-amber-400">{r.attendanceStatus}</span>
                       </div>
                     </div>
@@ -2444,14 +2444,14 @@ export default function BiometricDevices({ onNavigate = null }) {
             )}
 
             {attTotalPages > 1 && (
-              <div className="px-4 py-3 border-t border-[#2A2A32] flex items-center justify-between text-xs text-[#9CA0A8]">
+              <div className="px-4 py-3 border-t border-[var(--border-primary)] flex items-center justify-between text-xs text-[var(--text-muted)]">
                 <span>Total: {attTotal} • Page {attPage} of {attTotalPages}</span>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     disabled={attPage <= 1}
                     onClick={() => setAttPage((p) => p - 1)}
-                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[#1E1E24] border border-[#2A2A32] disabled:opacity-40"
+                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] disabled:opacity-40"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -2459,7 +2459,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                     type="button"
                     disabled={attPage >= attTotalPages}
                     onClick={() => setAttPage((p) => p + 1)}
-                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[#1E1E24] border border-[#2A2A32] disabled:opacity-40"
+                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] disabled:opacity-40"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -2485,8 +2485,8 @@ export default function BiometricDevices({ onNavigate = null }) {
                 onClick={() => setEnrollmentSubTab(sub.key)}
                 className={`px-3.5 py-2 rounded-lg text-xs font-medium border cursor-pointer ${
                   enrollmentSubTab === sub.key
-                    ? 'bg-[#D62E1F] text-white border-[#D62E1F]'
-                    : 'bg-[#16161A] text-[#9CA0A8] border-[#2A2A32] hover:text-[#F5F5F7]'
+                    ? 'bg-[var(--accent-solid)] text-white border-[#D62E1F]'
+                    : 'bg-[var(--bg-card)] text-[var(--text-muted)] border-[var(--border-primary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {sub.label}
@@ -2506,26 +2506,26 @@ export default function BiometricDevices({ onNavigate = null }) {
                 { label: 'Failed / Rejected', value: enrOverview.failedCount },
                 { label: 'Completion %', value: `${enrOverview.completionPercentage}%` },
               ].map((k, idx) => (
-                <div key={idx} className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-3.5">
-                  <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">{k.label}</span>
-                  <span className="text-xl font-bold font-mono text-[#F5F5F7] mt-1 block">{k.value}</span>
+                <div key={idx} className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5">
+                  <span className="text-[11px] font-mono uppercase text-[var(--text-muted)] block">{k.label}</span>
+                  <span className="text-xl font-bold font-mono text-[var(--text-primary)] mt-1 block">{k.value}</span>
                 </div>
               ))}
             </div>
           )}
 
-          <div className="bg-[#111114] border border-[#2A2A32] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               type="text"
               value={enrSearch}
               onChange={(e) => setEnrSearch(e.target.value)}
               placeholder="Search member name, Client ID (MM...), phone, Bio ID..."
-              className="min-h-[44px] px-3.5 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
+              className="min-h-[44px] px-3.5 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)]"
             />
             <select
               value={enrStatusFilter}
               onChange={(e) => setEnrStatusFilter(e.target.value)}
-              className="min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
+              className="min-h-[44px] px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)]"
             >
               <option value="ALL">All Statuses</option>
               <option value="CAPTURE_SUBMITTED">Capture Submitted (Needs Review)</option>
@@ -2538,11 +2538,11 @@ export default function BiometricDevices({ onNavigate = null }) {
             </select>
           </div>
 
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden">
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
             {enrLoading ? (
-              <div className="py-12 text-center text-xs text-[#9CA0A8]">Loading enrollment requests...</div>
+              <div className="py-12 text-center text-xs text-[var(--text-muted)]">Loading enrollment requests...</div>
             ) : enrollments.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[#9CA0A8] italic">
+              <div className="py-12 text-center text-xs text-[var(--text-muted)] italic">
                 No biometric enrollment requests match the selected filters.
               </div>
             ) : (
@@ -2551,7 +2551,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 <div className="hidden lg:block overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-[#2A2A32] bg-[#111114] text-[11px] font-mono uppercase text-[#9CA0A8]">
+                      <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[11px] font-mono uppercase text-[var(--text-muted)]">
                         <th className="py-3 px-4">Member</th>
                         <th className="py-3 px-4">Client ID</th>
                         <th className="py-3 px-4">Branch</th>
@@ -2562,11 +2562,11 @@ export default function BiometricDevices({ onNavigate = null }) {
                         <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#1E1E24]">
+                    <tbody className="divide-y divide-[var(--border-secondary)]">
                       {enrollments.map((enr) => (
-                        <tr key={enr._id} className="hover:bg-[#1E1E24]">
-                          <td className="py-3 px-4 font-bold text-[#F5F5F7]">{enr.clientProfileId?.name || '—'}</td>
-                          <td className="py-3 px-4 font-mono text-[#F03B2E] font-bold">{enr.clientProfileId?.clientId || '—'}</td>
+                        <tr key={enr._id} className="hover:bg-[var(--bg-elevated)]">
+                          <td className="py-3 px-4 font-bold text-[var(--text-primary)]">{enr.clientProfileId?.name || '—'}</td>
+                          <td className="py-3 px-4 font-mono text-[var(--accent-primary)] font-bold">{enr.clientProfileId?.clientId || '—'}</td>
                           <td className="py-3 px-4">{enr.branchId?.city || '—'}</td>
                           <td className="py-3 px-4 font-mono">{enr.enrollmentMethod}</td>
                           <td className="py-3 px-4 font-mono">{enr.mobileCaptureStatus}</td>
@@ -2576,7 +2576,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                             <button
                               type="button"
                               onClick={() => handleOpenEnrollmentDetail(enr._id)}
-                              className="px-2.5 py-1 rounded bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] text-[11px] font-bold uppercase cursor-pointer"
+                              className="px-2.5 py-1 rounded bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] text-[11px] font-bold uppercase cursor-pointer"
                             >
                               Details
                             </button>
@@ -2592,7 +2592,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                                 <button
                                   type="button"
                                   onClick={() => handleRejectEnrollment(enr)}
-                                  className="px-2.5 py-1 rounded bg-[#F03B2E]/20 text-[#FF493B] border border-[#F03B2E]/40 text-[11px] font-bold uppercase cursor-pointer"
+                                  className="px-2.5 py-1 rounded bg-[var(--accent-solid)]/20 text-[#FF493B] border border-[var(--accent-primary)]/40 text-[11px] font-bold uppercase cursor-pointer"
                                 >
                                   Reject
                                 </button>
@@ -2612,7 +2612,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                                   });
                                   setEnrollmentSubTab('manual');
                                 }}
-                                className="px-2.5 py-1 rounded bg-[#F03B2E] hover:bg-[#FF493B] text-white text-[11px] font-bold uppercase cursor-pointer"
+                                className="px-2.5 py-1 rounded bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[11px] font-bold uppercase cursor-pointer"
                               >
                                 Complete on Device
                               </button>
@@ -2625,14 +2625,14 @@ export default function BiometricDevices({ onNavigate = null }) {
                 </div>
 
                 {/* Mobile Cards */}
-                <div className="lg:hidden divide-y divide-[#1E1E24]">
+                <div className="lg:hidden divide-y divide-[var(--border-secondary)]">
                   {enrollments.map((enr) => (
                     <div key={enr._id} className="p-4 space-y-2.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-[#F5F5F7]">{enr.clientProfileId?.name || '—'}</span>
-                        <span className="font-mono font-bold text-[#F03B2E]">{enr.clientProfileId?.clientId || '—'}</span>
+                        <span className="font-bold text-[var(--text-primary)]">{enr.clientProfileId?.name || '—'}</span>
+                        <span className="font-mono font-bold text-[var(--accent-primary)]">{enr.clientProfileId?.clientId || '—'}</span>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] font-mono text-[#9CA0A8]">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
                         <span>{enr.branchId?.city || '—'} • {enr.enrollmentMethod}</span>
                         <span className="text-amber-400 font-bold">{enr.status}</span>
                       </div>
@@ -2640,7 +2640,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                         <button
                           type="button"
                           onClick={() => handleOpenEnrollmentDetail(enr._id)}
-                          className="min-h-[38px] px-3 py-1 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] text-[11px] font-bold uppercase cursor-pointer"
+                          className="min-h-[38px] px-3 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] text-[11px] font-bold uppercase cursor-pointer"
                         >
                           View Details
                         </button>
@@ -2656,7 +2656,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                             <button
                               type="button"
                               onClick={() => handleRejectEnrollment(enr)}
-                              className="min-h-[38px] px-3 py-1 rounded-lg bg-[#F03B2E]/20 text-[#FF493B] border border-[#F03B2E]/40 text-[11px] font-bold uppercase cursor-pointer"
+                              className="min-h-[38px] px-3 py-1 rounded-lg bg-[var(--accent-solid)]/20 text-[#FF493B] border border-[var(--accent-primary)]/40 text-[11px] font-bold uppercase cursor-pointer"
                             >
                               Reject
                             </button>
@@ -2670,14 +2670,14 @@ export default function BiometricDevices({ onNavigate = null }) {
             )}
 
             {enrTotalPages > 1 && (
-              <div className="px-4 py-3 border-t border-[#2A2A32] flex items-center justify-between text-xs text-[#9CA0A8]">
+              <div className="px-4 py-3 border-t border-[var(--border-primary)] flex items-center justify-between text-xs text-[var(--text-muted)]">
                 <span>Total: {enrTotal} • Page {enrPage} of {enrTotalPages}</span>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     disabled={enrPage <= 1}
                     onClick={() => setEnrPage((p) => p - 1)}
-                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[#1E1E24] border border-[#2A2A32] disabled:opacity-40"
+                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] disabled:opacity-40"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -2685,7 +2685,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                     type="button"
                     disabled={enrPage >= enrTotalPages}
                     onClick={() => setEnrPage((p) => p + 1)}
-                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[#1E1E24] border border-[#2A2A32] disabled:opacity-40"
+                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] disabled:opacity-40"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -2699,26 +2699,26 @@ export default function BiometricDevices({ onNavigate = null }) {
           {/* ── MANUAL & REMOTE ENROLLMENT SUB-TAB (METHODS A & B) ── */}
           {enrollmentSubTab === 'manual' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <form onSubmit={handleManualEnroll} className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4 text-xs">
+          <form onSubmit={handleManualEnroll} className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-4 text-xs">
             <div>
-              <span className="text-[11px] font-mono uppercase text-[#F03B2E] font-bold block">METHOD A &amp; B</span>
+              <span className="text-[11px] font-mono uppercase text-[var(--accent-primary)] font-bold block">METHOD A &amp; B</span>
               <h3 className="mm-page-title text-lg">PHYSICAL &amp; REMOTE ENROLLMENT</h3>
             </div>
 
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Search &amp; Select Member *</label>
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Search &amp; Select Member *</label>
               <input
                 type="text"
                 value={clientSearch}
                 onChange={(e) => setClientSearch(e.target.value)}
                 placeholder="Search by Client ID (MM...), name, phone, or email..."
-                className="w-full min-h-[40px] mb-2 bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7]"
+                className="w-full min-h-[40px] mb-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 text-[var(--text-primary)]"
               />
               <select
                 required
                 value={manualForm.clientProfileId}
                 onChange={(e) => setManualForm({ ...manualForm, clientProfileId: e.target.value })}
-                className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7]"
+                className="w-full min-h-[44px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 text-[var(--text-primary)]"
               >
                 <option value="">Choose a gym member</option>
                 {clientsList.map((c) => (
@@ -2731,12 +2731,12 @@ export default function BiometricDevices({ onNavigate = null }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Biometric Device *</label>
+                <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Biometric Device *</label>
                 <select
                   required
                   value={manualForm.deviceId}
                   onChange={(e) => setManualForm({ ...manualForm, deviceId: e.target.value })}
-                  className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7]"
+                  className="w-full min-h-[44px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 text-[var(--text-primary)]"
                 >
                   <option value="">Select device</option>
                   {devices.map((d) => (
@@ -2747,31 +2747,31 @@ export default function BiometricDevices({ onNavigate = null }) {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Biometric User ID (Uses Member ID if blank)</label>
+                <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Biometric User ID (Uses Member ID if blank)</label>
                 <input
                   type="text"
                   value={manualForm.biometricUserId}
                   onChange={(e) => setManualForm({ ...manualForm, biometricUserId: e.target.value })}
                   placeholder="Uses Member ID automatically (e.g. 1001)"
-                  className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7] font-mono"
+                  className="w-full min-h-[44px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 text-[var(--text-primary)] font-mono"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Capture Type</label>
+                <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Capture Type</label>
                 <select
                   value={manualForm.captureType}
                   onChange={(e) => setManualForm({ ...manualForm, captureType: e.target.value })}
-                  className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7]"
+                  className="w-full min-h-[44px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 text-[var(--text-primary)]"
                 >
                   <option value="FACE">Face</option>
                   <option value="FINGERPRINT">Fingerprint</option>
                   <option value="BOTH">Face + Fingerprint</option>
                 </select>
               </div>
-              <label className="flex items-center gap-2 min-h-[44px] px-3 rounded-xl bg-[#111114] border border-[#2A2A32] text-[#F5F5F7] cursor-pointer self-end">
+              <label className="flex items-center gap-2 min-h-[44px] px-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer self-end">
                 <input
                   type="checkbox"
                   checked={manualForm.verifiedByDevice}
@@ -2785,7 +2785,7 @@ export default function BiometricDevices({ onNavigate = null }) {
               <button
                 type="submit"
                 disabled={manualBusy}
-                className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-[#F03B2E] hover:bg-[#FF493B] text-white font-bold uppercase cursor-pointer"
+                className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white font-bold uppercase cursor-pointer"
               >
                 {manualBusy ? 'Saving...' : 'Confirm Physical Face Enrollment'}
               </button>
@@ -2793,15 +2793,15 @@ export default function BiometricDevices({ onNavigate = null }) {
                 type="button"
                 disabled={manualBusy}
                 onClick={handleRemoteEnroll}
-                className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] font-bold uppercase cursor-pointer"
+                className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] font-bold uppercase cursor-pointer"
               >
                 Initiate Remote Face Enrollment
               </button>
             </div>
           </form>
 
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-3 text-xs text-[#9CA0A8]">
-            <h4 className="font-display text-base font-bold uppercase text-[#F5F5F7]">
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-3 text-xs text-[var(--text-muted)]">
+            <h4 className="font-display text-base font-bold uppercase text-[var(--text-primary)]">
               eSSL X2008 Physical Enrollment Guide
             </h4>
             <ol className="space-y-2 list-decimal list-inside leading-relaxed">
@@ -2811,7 +2811,7 @@ export default function BiometricDevices({ onNavigate = null }) {
               <li>Capture the member&apos;s <strong>Face (Face VX3.5)</strong> or <strong>Fingerprint (Finger VX10.0)</strong> on the terminal and save.</li>
               <li>Click <strong>Confirm Physical Face Enrollment</strong> to store the permanent Member ↔ Biometric ID mapping.</li>
             </ol>
-            <p className="text-[11px] text-[#9CA0A8] pt-2 border-t border-[#1E1E24]">
+            <p className="text-[11px] text-[var(--text-muted)] pt-2 border-t border-[var(--border-secondary)]">
               Note: Standard ADMS push firmware (ZMM510-NF24VB-Ver1.3.13) does not support remote unattended face capture; clicking Remote Enrollment will honestly report firmware capability.
             </p>
           </div>
@@ -2821,12 +2821,12 @@ export default function BiometricDevices({ onNavigate = null }) {
           {/* ── EXISTING BIOMETRIC USERS MIGRATION SUB-TAB ── */}
           {enrollmentSubTab === 'migration' && (
         <div className="space-y-4">
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4 text-xs">
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-4 text-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <span className="text-[11px] font-mono uppercase text-[#F03B2E] font-bold block">NON-DESTRUCTIVE MIGRATION</span>
+                <span className="text-[11px] font-mono uppercase text-[var(--accent-primary)] font-bold block">NON-DESTRUCTIVE MIGRATION</span>
                 <h3 className="mm-page-title text-lg">EXISTING DEVICE USERS MIGRATION</h3>
-                <p className="text-[#9CA0A8] mt-1">
+                <p className="text-[var(--text-muted)] mt-1">
                   Automatically loads users discovered from the device&apos;s ADMS OPERLOG. Review match suggestions, run a dry-run check, and confirm mappings in MongoDB without modifying X2008 templates.
                 </p>
               </div>
@@ -2834,7 +2834,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 type="button"
                 disabled={migBusy || !migDeviceId}
                 onClick={() => loadMigrationPreview(migDeviceId, migFilter, migSearch)}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] font-bold uppercase inline-flex items-center gap-2 cursor-pointer shrink-0"
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] font-bold uppercase inline-flex items-center gap-2 cursor-pointer shrink-0"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${migBusy ? 'animate-spin' : ''}`} />
                 <span>Refresh Discovered</span>
@@ -2849,7 +2849,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                   setMigSelectedPins({});
                   setMigBulkReport(null);
                 }}
-                className="min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7]"
+                className="min-h-[44px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 text-[var(--text-primary)]"
               >
                 <option value="">Select Target Device</option>
                 {devices.map((d) => (
@@ -2860,7 +2860,7 @@ export default function BiometricDevices({ onNavigate = null }) {
               <select
                 value={migFilter}
                 onChange={(e) => setMigFilter(e.target.value)}
-                className="min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7]"
+                className="min-h-[44px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 text-[var(--text-primary)]"
               >
                 <option value="ALL">All Discovered Users</option>
                 <option value="UNMAPPED">Unmapped Only</option>
@@ -2874,7 +2874,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 value={migSearch}
                 onChange={(e) => setMigSearch(e.target.value)}
                 placeholder="Search PIN, device name, or member..."
-                className="min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7]"
+                className="min-h-[44px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 text-[var(--text-primary)]"
               />
             </div>
           </div>
@@ -2882,31 +2882,31 @@ export default function BiometricDevices({ onNavigate = null }) {
           {migPreview && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-                <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-3.5">
-                  <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Discovered</span>
-                  <span className="text-xl font-bold font-mono text-[#F5F5F7]">{migPreview.summary.totalDiscovered}</span>
+                <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-3.5">
+                  <span className="text-[11px] font-mono uppercase text-[var(--text-muted)] block">Discovered</span>
+                  <span className="text-xl font-bold font-mono text-[var(--text-primary)]">{migPreview.summary.totalDiscovered}</span>
                 </div>
-                <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-3.5">
-                  <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Mapped</span>
+                <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-3.5">
+                  <span className="text-[11px] font-mono uppercase text-[var(--text-muted)] block">Mapped</span>
                   <span className="text-xl font-bold font-mono text-emerald-400">{migPreview.summary.mappedCount}</span>
                 </div>
-                <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-3.5">
-                  <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Unmapped</span>
+                <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-3.5">
+                  <span className="text-[11px] font-mono uppercase text-[var(--text-muted)] block">Unmapped</span>
                   <span className="text-xl font-bold font-mono text-amber-400">{migPreview.summary.unmappedCount}</span>
                 </div>
-                <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-3.5">
-                  <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Duplicates</span>
+                <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-3.5">
+                  <span className="text-[11px] font-mono uppercase text-[var(--text-muted)] block">Duplicates</span>
                   <span className="text-xl font-bold font-mono text-amber-300">{migPreview.summary.potentialDuplicatesCount}</span>
                 </div>
-                <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-3.5">
-                  <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Conflicts</span>
+                <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-3.5">
+                  <span className="text-[11px] font-mono uppercase text-[var(--text-muted)] block">Conflicts</span>
                   <span className="text-xl font-bold font-mono text-[#FF493B]">{migPreview.summary.conflictsCount}</span>
                 </div>
               </div>
 
               {Object.values(migSelectedPins).some(Boolean) && (
-                <div className="bg-[#16161A] border border-[#F03B2E]/40 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                  <span className="font-mono text-[#F5F5F7]">
+                <div className="bg-[var(--bg-card)] border border-[var(--accent-primary)]/40 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <span className="font-mono text-[var(--text-primary)]">
                     <strong>{Object.values(migSelectedPins).filter(Boolean).length}</strong> user(s) selected for bulk mapping
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -2914,7 +2914,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                       type="button"
                       disabled={migBusy}
                       onClick={() => handleBulkMapMigration(true)}
-                      className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] font-bold uppercase cursor-pointer"
+                      className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] font-bold uppercase cursor-pointer"
                     >
                       Dry Run Validation
                     </button>
@@ -2922,7 +2922,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                       type="button"
                       disabled={migBusy}
                       onClick={() => handleBulkMapMigration(false)}
-                      className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#F03B2E] hover:bg-[#FF493B] text-white font-bold uppercase cursor-pointer"
+                      className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white font-bold uppercase cursor-pointer"
                     >
                       Confirm Bulk Mapping
                     </button>
@@ -2931,16 +2931,16 @@ export default function BiometricDevices({ onNavigate = null }) {
               )}
 
               {migBulkReport && (
-                <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 space-y-2 text-xs">
+                <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-[#F03B2E] uppercase">
+                    <span className="font-mono font-bold text-[var(--accent-primary)] uppercase">
                       {migBulkReport.dryRun ? 'Dry-Run Reconciliation Report' : 'Bulk Migration Report'}
                     </span>
-                    <button type="button" onClick={() => setMigBulkReport(null)} className="text-[#9CA0A8] hover:text-white">
+                    <button type="button" onClick={() => setMigBulkReport(null)} className="text-[var(--text-muted)] hover:text-white">
                       <X className="w-4 h-4" />
                     </button>
                   </div>
-                  <p className="text-[#9CA0A8]">
+                  <p className="text-[var(--text-muted)]">
                     Succeeded: <strong className="text-emerald-400">{migBulkReport.succeededCount}</strong> • Failed:{' '}
                     <strong className="text-[#FF493B]">{migBulkReport.failedCount}</strong> • Active Mappings:{' '}
                     <strong className="font-mono">{migBulkReport.beforeCounts.activeMappings} → {migBulkReport.afterCounts.activeMappings}</strong>
@@ -2957,13 +2957,13 @@ export default function BiometricDevices({ onNavigate = null }) {
                 </div>
               )}
 
-              <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden">
+              <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
                 {migPreview.users.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-[#9CA0A8] italic">
+                  <div className="py-10 text-center text-xs text-[var(--text-muted)] italic">
                     No discovered device users match the current filter. When the X2008 pushes OPERLOG user records, they appear here automatically.
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#1E1E24]">
+                  <div className="divide-y divide-[var(--border-secondary)]">
                     {migPreview.users.map((u) => (
                       <div key={u.biometricUserId} className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
                         <div className="flex items-start gap-3">
@@ -2979,8 +2979,8 @@ export default function BiometricDevices({ onNavigate = null }) {
                           )}
                           <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono font-bold text-[#F03B2E]">PIN: {u.biometricUserId}</span>
-                              <span className="font-bold text-[#F5F5F7]">{u.deviceUserName || '(No Device Name)'}</span>
+                              <span className="font-mono font-bold text-[var(--accent-primary)]">PIN: {u.biometricUserId}</span>
+                              <span className="font-bold text-[var(--text-primary)]">{u.deviceUserName || '(No Device Name)'}</span>
                               <span
                                 className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold border ${
                                   u.mappingStatus === 'MAPPED'
@@ -2997,22 +2997,22 @@ export default function BiometricDevices({ onNavigate = null }) {
                                       ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
                                       : u.confidence === 'POSSIBLE'
                                         ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-                                        : 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]'
+                                        : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border-primary)]'
                                   }`}
                                 >
                                   Match: {u.confidence}
                                 </span>
                               )}
                               {u.hasConflict && (
-                                <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-[#F03B2E]/15 text-[#FF493B] border border-[#F03B2E]/35">
+                                <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-[var(--accent-solid)]/15 text-[#FF493B] border border-[var(--accent-primary)]/35">
                                   CONFLICT: {u.conflictReason}
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-[#9CA0A8]">
+                            <p className="text-[11px] text-[var(--text-muted)]">
                               {u.branchName} • {u.deviceName}
                               {u.mappedClient && (
-                                <> → Mapped to <strong className="text-[#F5F5F7]">{u.mappedClient.clientId} {u.mappedClient.name}</strong></>
+                                <> → Mapped to <strong className="text-[var(--text-primary)]">{u.mappedClient.clientId} {u.mappedClient.name}</strong></>
                               )}
                               {!u.mappedClient && u.suggestedClient && (
                                 <> • Suggested: <strong className="text-emerald-300">{u.suggestedClient.clientId} {u.suggestedClient.name}</strong></>
@@ -3026,7 +3026,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                             <select
                               value={migAssignMap[u.biometricUserId] || ''}
                               onChange={(e) => setMigAssignMap({ ...migAssignMap, [u.biometricUserId]: e.target.value })}
-                              className="min-h-[38px] max-w-[260px] bg-[#111114] border border-[#2A2A32] rounded-lg px-2.5 text-xs text-[#F5F5F7]"
+                              className="min-h-[38px] max-w-[260px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2.5 text-xs text-[var(--text-primary)]"
                             >
                               <option value="">Select Member to Confirm</option>
                               {(u.candidates?.length > 0 ? u.candidates : []).map((cand) => (
@@ -3043,7 +3043,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                             <button
                               type="button"
                               onClick={() => handleMapMigrationRow(u.biometricUserId)}
-                              className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#F03B2E] hover:bg-[#FF493B] text-white text-[11px] font-bold uppercase cursor-pointer"
+                              className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[11px] font-bold uppercase cursor-pointer"
                             >
                               Confirm Map
                             </button>
@@ -3068,12 +3068,12 @@ export default function BiometricDevices({ onNavigate = null }) {
           onClick={() => setSelectedEnrollmentDetail(null)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-lg w-full sm:max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden"
+            className="bg-[var(--bg-card)] border-t sm:border border-[var(--border-primary)] rounded-t-2xl sm:rounded-lg w-full sm:max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
+            <div className="px-5 py-4 border-b border-[var(--border-secondary)] flex items-center justify-between shrink-0">
               <div>
-                <span className="text-[11px] font-mono uppercase text-[#F03B2E] font-bold block">ENROLLMENT REQUEST DETAILS</span>
+                <span className="text-[11px] font-mono uppercase text-[var(--accent-primary)] font-bold block">ENROLLMENT REQUEST DETAILS</span>
                 <h3 className="mm-page-title text-lg">
                   {selectedEnrollmentDetail?.enrollment?.clientProfileId?.name || 'Loading...'}
                 </h3>
@@ -3081,72 +3081,72 @@ export default function BiometricDevices({ onNavigate = null }) {
               <button
                 type="button"
                 onClick={() => setSelectedEnrollmentDetail(null)}
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#F5F5F7]"
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-[var(--bg-elevated)] text-[var(--text-primary)]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {enrDetailLoading || !selectedEnrollmentDetail?.enrollment ? (
-              <div className="p-8 text-center text-xs text-[#9CA0A8]">Loading enrollment details...</div>
+              <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading enrollment details...</div>
             ) : (() => {
               const e = selectedEnrollmentDetail.enrollment;
               const mem = selectedEnrollmentDetail.latestMembership;
               return (
                 <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[#111114] border border-[#1E1E24] rounded-xl p-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded-xl p-4">
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Client ID</span>
-                      <span className="font-mono font-bold text-[#F03B2E]">{e.clientProfileId?.clientId || '—'}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Client ID</span>
+                      <span className="font-mono font-bold text-[var(--accent-primary)]">{e.clientProfileId?.clientId || '—'}</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Branch</span>
-                      <span className="font-bold text-[#F5F5F7]">{e.branchId?.city || '—'}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Branch</span>
+                      <span className="font-bold text-[var(--text-primary)]">{e.branchId?.city || '—'}</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Request ID</span>
-                      <span className="font-mono text-[#9CA0A8]">{String(e._id).slice(-8)}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Request ID</span>
+                      <span className="font-mono text-[var(--text-muted)]">{String(e._id).slice(-8)}</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Consent Status</span>
-                      <span className="font-mono font-bold text-[#F5F5F7]">{e.consentStatus}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Consent Status</span>
+                      <span className="font-mono font-bold text-[var(--text-primary)]">{e.consentStatus}</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Capture Status</span>
-                      <span className="font-mono text-[#F5F5F7]">{e.mobileCaptureStatus}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Capture Status</span>
+                      <span className="font-mono text-[var(--text-primary)]">{e.mobileCaptureStatus}</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Identity Verification</span>
-                      <span className="font-mono text-[#F5F5F7]">{e.identityVerificationStatus}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Identity Verification</span>
+                      <span className="font-mono text-[var(--text-primary)]">{e.identityVerificationStatus}</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Admin Approval</span>
-                      <span className="font-mono text-[#F5F5F7]">{e.adminApprovalStatus}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Admin Approval</span>
+                      <span className="font-mono text-[var(--text-primary)]">{e.adminApprovalStatus}</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Device Enrollment</span>
-                      <span className="font-mono text-[#F5F5F7]">{e.deviceEnrollmentStatus}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Device Enrollment</span>
+                      <span className="font-mono text-[var(--text-primary)]">{e.deviceEnrollmentStatus}</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Face / Finger</span>
-                      <span className="font-mono text-[#F5F5F7]">{e.faceEnrollmentStatus} / {e.fingerprintEnrollmentStatus}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Face / Finger</span>
+                      <span className="font-mono text-[var(--text-primary)]">{e.faceEnrollmentStatus} / {e.fingerprintEnrollmentStatus}</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Assigned Device</span>
-                      <span className="text-[#F5F5F7]">{e.assignedDeviceId ? `${e.assignedDeviceId.model} (${e.assignedDeviceId.deviceName})` : '—'}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Assigned Device</span>
+                      <span className="text-[var(--text-primary)]">{e.assignedDeviceId ? `${e.assignedDeviceId.model} (${e.assignedDeviceId.deviceName})` : '—'}</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Biometric User ID</span>
-                      <span className="font-mono font-bold text-[#F5F5F7]">{e.biometricUserId || 'Not assigned'}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Biometric User ID</span>
+                      <span className="font-mono font-bold text-[var(--text-primary)]">{e.biometricUserId || 'Not assigned'}</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Membership</span>
-                      <span className="font-mono text-[#F5F5F7]">{mem ? `${mem.planName} (${mem.status})` : 'None'}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Membership</span>
+                      <span className="font-mono text-[var(--text-primary)]">{mem ? `${mem.planName} (${mem.status})` : 'None'}</span>
                     </div>
                   </div>
 
                   {e.captureQuality && e.captureQuality.frameCount > 0 && (
-                    <div className="bg-[#111114] border border-[#1E1E24] rounded-xl p-3.5 flex flex-wrap gap-4 font-mono">
+                    <div className="bg-[var(--bg-secondary)] border border-[var(--border-secondary)] rounded-xl p-3.5 flex flex-wrap gap-4 font-mono">
                       <span>Brightness: <strong>{e.captureQuality.brightnessScore}</strong></span>
                       <span>Sharpness: <strong>{e.captureQuality.sharpnessScore}</strong></span>
                       <span>Frames: <strong>{e.captureQuality.frameCount}</strong></span>
@@ -3155,15 +3155,15 @@ export default function BiometricDevices({ onNavigate = null }) {
                   )}
 
                   {e.failureReason && (
-                    <div className="p-3 rounded-xl bg-[#F03B2E]/10 border border-[#F03B2E]/35 text-[#FF6A5E]">
+                    <div className="p-3 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-primary)]/35 text-[#FF6A5E]">
                       <strong>Failure / Rejection Reason:</strong> {e.failureReason}
                     </div>
                   )}
 
                   {(e.biometricUserId || e.deviceUserSyncStatus !== 'NOT_STARTED') && (
-                    <div className="p-4 rounded-xl bg-[#111114] border border-[#1E1E24] space-y-2">
+                    <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-secondary)] space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Device User Sync</span>
+                        <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">Device User Sync</span>
                         <span className={`font-mono text-[11px] font-bold uppercase ${
                           e.deviceUserSyncStatus === 'VERIFIED' || e.deviceUserSyncStatus === 'ACKNOWLEDGED' || e.status === 'DEVICE_USER_READY'
                             ? 'text-emerald-400'
@@ -3178,12 +3178,12 @@ export default function BiometricDevices({ onNavigate = null }) {
                             : 'Syncing...'}
                         </span>
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] text-[#9CA0A8]">
-                        <div>Client: <strong className="font-mono text-[#F5F5F7]">{e.clientProfileId?.clientId || '—'}</strong></div>
-                        <div>Biometric ID: <strong className="font-mono text-[#F5F5F7]">{e.biometricUserId || '—'}</strong></div>
-                        <div>Device: <strong className="text-[#F5F5F7]">{e.assignedDeviceId?.deviceName || '—'}</strong></div>
-                        <div>Enrollment: <strong className="font-mono text-[#F5F5F7]">{e.adminApprovalStatus || 'PENDING'}</strong></div>
-                        <div>Face Enrollment: <strong className="font-mono text-[#F5F5F7]">{e.faceEnrollmentStatus || 'PENDING'}</strong></div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] text-[var(--text-muted)]">
+                        <div>Client: <strong className="font-mono text-[var(--text-primary)]">{e.clientProfileId?.clientId || '—'}</strong></div>
+                        <div>Biometric ID: <strong className="font-mono text-[var(--text-primary)]">{e.biometricUserId || '—'}</strong></div>
+                        <div>Device: <strong className="text-[var(--text-primary)]">{e.assignedDeviceId?.deviceName || '—'}</strong></div>
+                        <div>Enrollment: <strong className="font-mono text-[var(--text-primary)]">{e.adminApprovalStatus || 'PENDING'}</strong></div>
+                        <div>Face Enrollment: <strong className="font-mono text-[var(--text-primary)]">{e.faceEnrollmentStatus || 'PENDING'}</strong></div>
                       </div>
                       {(e.status === 'DEVICE_USER_READY' || e.deviceUserSyncStatus === 'VERIFIED' || e.deviceUserSyncStatus === 'ACKNOWLEDGED') && (
                         <p className="text-[11px] text-emerald-300 font-semibold">
@@ -3197,7 +3197,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                             <button
                               type="button"
                               onClick={() => handleRetryEnrollmentSync(e)}
-                              className="px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] text-[11px] font-bold uppercase cursor-pointer shrink-0"
+                              className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] text-[11px] font-bold uppercase cursor-pointer shrink-0"
                             >
                               Retry Sync
                             </button>
@@ -3208,15 +3208,15 @@ export default function BiometricDevices({ onNavigate = null }) {
                   )}
 
                   <div className="space-y-2">
-                    <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Enrollment History</span>
+                    <span className="text-[11px] font-mono uppercase text-[var(--text-muted)] block">Enrollment History</span>
                     <div className="space-y-1.5 max-h-44 overflow-y-auto">
                       {(e.history || []).map((h, i) => (
-                        <div key={i} className="p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24] flex justify-between gap-2">
+                        <div key={i} className="p-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)] flex justify-between gap-2">
                           <div>
-                            <span className="font-mono font-bold text-[#F03B2E]">{h.action}</span>
-                            {h.note && <p className="text-[#9CA0A8] mt-0.5">{h.note}</p>}
+                            <span className="font-mono font-bold text-[var(--accent-primary)]">{h.action}</span>
+                            {h.note && <p className="text-[var(--text-muted)] mt-0.5">{h.note}</p>}
                           </div>
-                          <span className="font-mono text-[11px] text-[#9CA0A8] shrink-0">
+                          <span className="font-mono text-[11px] text-[var(--text-muted)] shrink-0">
                             {new Date(h.timestamp).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
                           </span>
                         </div>
@@ -3224,7 +3224,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-[#1E1E24] flex flex-wrap justify-end gap-2">
+                  <div className="pt-3 border-t border-[var(--border-secondary)] flex flex-wrap justify-end gap-2">
                     {['CAPTURE_SUBMITTED', 'PENDING_REVIEW'].includes(e.status) && (
                       <>
                         <button
@@ -3237,7 +3237,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                         <button
                           type="button"
                           onClick={() => handleRejectEnrollment(e)}
-                          className="min-h-[40px] px-4 py-2 rounded-xl bg-[#F03B2E]/20 text-[#FF493B] border border-[#F03B2E]/40 font-bold uppercase cursor-pointer"
+                          className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--accent-solid)]/20 text-[#FF493B] border border-[var(--accent-primary)]/40 font-bold uppercase cursor-pointer"
                         >
                           Reject
                         </button>
@@ -3258,7 +3258,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                           setSelectedEnrollmentDetail(null);
                           setActiveTab('enrollments', 'manual');
                         }}
-                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[#F03B2E] text-white font-bold uppercase cursor-pointer"
+                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--accent-solid)] text-white font-bold uppercase cursor-pointer"
                       >
                         {['FAILED', 'REJECTED'].includes(e.status) ? 'Retry / Complete on Device' : 'Confirm Physical Face Enrollment'}
                       </button>
@@ -3282,14 +3282,14 @@ export default function BiometricDevices({ onNavigate = null }) {
           }}
         >
           <div
-            className="w-full sm:max-w-2xl bg-[#111114] border-t sm:border-l border-[#2A2A32] rounded-t-xl sm:rounded-none h-[92dvh] sm:h-full flex flex-col overflow-hidden"
+            className="w-full sm:max-w-2xl bg-[var(--bg-secondary)] border-t sm:border-l border-[var(--border-primary)] rounded-t-xl sm:rounded-none h-[92dvh] sm:h-full flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Device Header */}
-            <div className="px-5 py-4 border-b border-[#2A2A32] flex items-start justify-between gap-3 shrink-0 bg-[#16161A]">
+            <div className="px-5 py-4 border-b border-[var(--border-primary)] flex items-start justify-between gap-3 shrink-0 bg-[var(--bg-card)]">
               <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#9CA0A8]">
-                  <span className="font-medium text-[#F03B2E]">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                  <span className="font-medium text-[var(--accent-primary)]">
                     {deviceDetail?.device?.branchId?.name || deviceDetail?.device?.branchId?.city || 'Branch'}
                   </span>
                   <span>·</span>
@@ -3303,11 +3303,11 @@ export default function BiometricDevices({ onNavigate = null }) {
                     </span>
                   )}
                 </div>
-                <h3 className="font-display text-lg sm:text-xl font-bold text-[#F5F5F7] truncate">
+                <h3 className="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)] truncate">
                   {deviceDetail?.device?.deviceName || 'Loading...'}
                 </h3>
                 {deviceDetail?.device && (
-                  <p className="text-xs text-[#9CA0A8]">
+                  <p className="text-xs text-[var(--text-muted)]">
                     {deviceDetail.device.manufacturer} {deviceDetail.device.model} · Serial:{' '}
                     <span className="font-mono text-[#D4D4D4]">{deviceDetail.device.serialNumber}</span>
                   </p>
@@ -3321,18 +3321,18 @@ export default function BiometricDevices({ onNavigate = null }) {
                   setDeviceDetail(null);
                   setDeviceHealth(null);
                 }}
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] cursor-pointer shrink-0"
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {detailLoading || !deviceDetail ? (
-              <div className="p-8 text-center text-xs text-[#9CA0A8]">Loading device details...</div>
+              <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading device details...</div>
             ) : (
               <div className="flex-1 overflow-y-auto p-5 space-y-5">
                 {/* Drawer Tabs */}
-                <div className="flex flex-wrap gap-1.5 border-b border-[#2A2A32] pb-3">
+                <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-primary)] pb-3">
                   {[
                     { key: 'overview', label: 'Overview' },
                     { key: 'mappings', label: `User Mappings (${deviceDetail.device.mappedMembersCount ?? deviceDetail.mappings.length})` },
@@ -3348,8 +3348,8 @@ export default function BiometricDevices({ onNavigate = null }) {
                       }}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
                         detailTab === t.key
-                          ? 'bg-[#F03B2E] text-white'
-                          : 'bg-[#16161A] hover:bg-[#1E1E24] text-[#9CA0A8] border border-[#2A2A32]'
+                          ? 'bg-[var(--accent-solid)] text-white'
+                          : 'bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] border border-[var(--border-primary)]'
                       }`}
                     >
                       {t.label}
@@ -3360,54 +3360,54 @@ export default function BiometricDevices({ onNavigate = null }) {
                 {detailTab === 'overview' && (
                   <div className="space-y-4">
                     {/* Connection Overview */}
-                    <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3">
-                      <h4 className="text-xs font-semibold text-[#F5F5F7]">Connection Overview</h4>
+                    <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-4 space-y-3">
+                      <h4 className="text-xs font-semibold text-[var(--text-primary)]">Connection Overview</h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                         <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">GymOS Connect Status</span>
+                          <span className="text-[11px] text-[var(--text-muted)] block">GymOS Connect Status</span>
                           <span className={`font-medium ${deviceDetail.device.bridgeStatus?.available ? 'text-emerald-400' : 'text-[#FF493B]'}`}>
                             {deviceDetail.device.bridgeStatus?.available ? 'Running & Connected' : 'Not Connected'}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">Biometric Machine Status</span>
-                          <span className="font-medium text-[#F5F5F7]">
+                          <span className="text-[11px] text-[var(--text-muted)] block">Biometric Machine Status</span>
+                          <span className="font-medium text-[var(--text-primary)]">
                             {getStatusPill(deviceDetail.device.effectiveStatus, deviceHealth?.diagnosticState).label}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">Configured Device IP</span>
-                          <span className="font-mono text-[#F5F5F7]">
+                          <span className="text-[11px] text-[var(--text-muted)] block">Configured Device IP</span>
+                          <span className="font-mono text-[var(--text-primary)]">
                             {deviceDetail.device.configuredIp || deviceDetail.device.localIp || 'Not configured'}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">Last Detected Device IP</span>
-                          <span className="font-mono text-[#F5F5F7]">
+                          <span className="text-[11px] text-[var(--text-muted)] block">Last Detected Device IP</span>
+                          <span className="font-mono text-[var(--text-primary)]">
                             {deviceDetail.device.detectedIp || deviceDetail.device.lastKnownNetworkAddress || 'Not detected yet'}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">ADMS Port / Protocol</span>
-                          <span className="font-mono text-[#F5F5F7]">
+                          <span className="text-[11px] text-[var(--text-muted)] block">ADMS Port / Protocol</span>
+                          <span className="font-mono text-[var(--text-primary)]">
                             {deviceDetail.device.communicationProtocol} · Port {deviceDetail.device.admsServerPort}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">TCP Port / Device ID</span>
-                          <span className="font-mono text-[#F5F5F7]">
+                          <span className="text-[11px] text-[var(--text-muted)] block">TCP Port / Device ID</span>
+                          <span className="font-mono text-[var(--text-primary)]">
                             Port {deviceDetail.device.tcpPort} · ID #{deviceDetail.device.deviceId}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">Last Connected</span>
-                          <span className="text-[#F5F5F7]">
+                          <span className="text-[11px] text-[var(--text-muted)] block">Last Connected</span>
+                          <span className="text-[var(--text-primary)]">
                             {formatLastSeen(deviceDetail.device.lastSeenAt, deviceDetail.device.lastSeenSecondsAgo)}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">Last Successful Sync</span>
-                          <span className="text-[#F5F5F7]">
+                          <span className="text-[11px] text-[var(--text-muted)] block">Last Successful Sync</span>
+                          <span className="text-[var(--text-primary)]">
                             {deviceDetail.device.lastSyncSuccessAt || deviceDetail.device.lastSyncAt
                               ? new Date(deviceDetail.device.lastSyncSuccessAt || deviceDetail.device.lastSyncAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
                               : 'Never'}
@@ -3423,7 +3423,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                       )}
 
                       {(deviceDetail.device.lastAdmsError || deviceDetail.device.errorMessage) && (
-                        <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E]/30 text-xs text-[#FF6A5E]">
+                        <div className="p-3 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-primary)]/30 text-xs text-[#FF6A5E]">
                           <strong className="block mb-0.5">Connection Failure Reason</strong>
                           {deviceDetail.device.lastAdmsError || deviceDetail.device.errorMessage}
                         </div>
@@ -3436,10 +3436,10 @@ export default function BiometricDevices({ onNavigate = null }) {
                               key={`${item.code}-${idx}`}
                               className={`p-2.5 rounded-lg border text-xs ${
                                 item.severity === 'ERROR'
-                                  ? 'bg-[#F03B2E]/10 border-[#F03B2E]/30 text-[#FF6A5E]'
+                                  ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)]/30 text-[#FF6A5E]'
                                   : item.severity === 'WARNING'
                                     ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-                                    : 'bg-[#111114] border-[#2A2A32] text-[#D4D4D4]'
+                                    : 'bg-[var(--bg-secondary)] border-[var(--border-primary)] text-[#D4D4D4]'
                               }`}
                             >
                               {item.message}
@@ -3450,35 +3450,35 @@ export default function BiometricDevices({ onNavigate = null }) {
                     </div>
 
                     {/* Device Statistics */}
-                    <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3">
-                      <h4 className="text-xs font-semibold text-[#F5F5F7]">Device Statistics</h4>
+                    <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-4 space-y-3">
+                      <h4 className="text-xs font-semibold text-[var(--text-primary)]">Device Statistics</h4>
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
-                        <div className="p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24]">
-                          <span className="text-[11px] text-[#9CA0A8] block">Mapped Members</span>
-                          <span className="font-mono font-bold text-[#F5F5F7] text-sm">
+                        <div className="p-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)]">
+                          <span className="text-[11px] text-[var(--text-muted)] block">Mapped Members</span>
+                          <span className="font-mono font-bold text-[var(--text-primary)] text-sm">
                             {deviceDetail.device.mappedMembersCount ?? 0}
                           </span>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24]">
-                          <span className="text-[11px] text-[#9CA0A8] block">Events Today</span>
-                          <span className="font-mono font-bold text-[#F03B2E] text-sm">
+                        <div className="p-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)]">
+                          <span className="text-[11px] text-[var(--text-muted)] block">Events Today</span>
+                          <span className="font-mono font-bold text-[var(--accent-primary)] text-sm">
                             {deviceDetail.device.attendanceToday ?? 0}
                           </span>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24]">
-                          <span className="text-[11px] text-[#9CA0A8] block">This Month</span>
-                          <span className="font-mono font-bold text-[#F5F5F7] text-sm">
+                        <div className="p-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)]">
+                          <span className="text-[11px] text-[var(--text-muted)] block">This Month</span>
+                          <span className="font-mono font-bold text-[var(--text-primary)] text-sm">
                             {deviceDetail.device.attendanceThisMonth ?? 0}
                           </span>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24]">
-                          <span className="text-[11px] text-[#9CA0A8] block">Pending Sync</span>
+                        <div className="p-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)]">
+                          <span className="text-[11px] text-[var(--text-muted)] block">Pending Sync</span>
                           <span className="font-mono font-bold text-amber-400 text-sm">
                             {deviceDetail.device.pendingSyncCount ?? 0}
                           </span>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24]">
-                          <span className="text-[11px] text-[#9CA0A8] block">Failed Sync</span>
+                        <div className="p-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)]">
+                          <span className="text-[11px] text-[var(--text-muted)] block">Failed Sync</span>
                           <span className="font-mono font-bold text-[#FF493B] text-sm">
                             {deviceDetail.device.failedSyncCount ?? 0}
                           </span>
@@ -3488,9 +3488,9 @@ export default function BiometricDevices({ onNavigate = null }) {
 
                     {/* Membership-Based Door Access */}
                     {accessSyncStatus && (
-                      <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3 text-xs">
+                      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-4 space-y-3 text-xs">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h4 className="text-xs font-semibold text-[#F5F5F7]">Membership-Based Door Access</h4>
+                          <h4 className="text-xs font-semibold text-[var(--text-primary)]">Membership-Based Door Access</h4>
                           <span
                             className={`px-2 py-0.5 rounded-md text-[11px] font-medium border ${
                               accessSyncStatus.hardwareRelayVerified
@@ -3506,38 +3506,38 @@ export default function BiometricDevices({ onNavigate = null }) {
 
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                           <div>
-                            <span className="text-[11px] text-[#9CA0A8] block">Automatic Sync</span>
-                            <span className="font-medium text-[#F5F5F7]">
+                            <span className="text-[11px] text-[var(--text-muted)] block">Automatic Sync</span>
+                            <span className="font-medium text-[var(--text-primary)]">
                               {accessSyncStatus.accessControlSyncEnabled ? 'Enabled' : 'Disabled'}
                             </span>
                           </div>
                           <div>
-                            <span className="text-[11px] text-[#9CA0A8] block">Confirmed Access</span>
+                            <span className="text-[11px] text-[var(--text-muted)] block">Confirmed Access</span>
                             <span className="font-mono font-bold text-emerald-400">
                               {(accessSyncStatus.memberStatuses || []).filter((m) => m.accessSyncStatus === 'CONFIRMED' && m.desiredAccessState === 'ALLOWED').length}
                             </span>
                           </div>
                           <div>
-                            <span className="text-[11px] text-[#9CA0A8] block">Confirmed Restricted</span>
+                            <span className="text-[11px] text-[var(--text-muted)] block">Confirmed Restricted</span>
                             <span className="font-mono font-bold text-amber-400">
                               {(accessSyncStatus.memberStatuses || []).filter((m) => m.accessSyncStatus === 'CONFIRMED' && m.desiredAccessState !== 'ALLOWED').length}
                             </span>
                           </div>
                           <div>
-                            <span className="text-[11px] text-[#9CA0A8] block">Pending Updates</span>
-                            <span className="font-mono text-[#F5F5F7]">
+                            <span className="text-[11px] text-[var(--text-muted)] block">Pending Updates</span>
+                            <span className="font-mono text-[var(--text-primary)]">
                               {(accessSyncStatus.statusCounts?.QUEUED || 0) +
                                 (accessSyncStatus.statusCounts?.DISPATCHED || 0) +
                                 (accessSyncStatus.statusCounts?.ACKNOWLEDGED || 0)}
                             </span>
                           </div>
                           <div>
-                            <span className="text-[11px] text-[#9CA0A8] block">Failed Updates</span>
+                            <span className="text-[11px] text-[var(--text-muted)] block">Failed Updates</span>
                             <span className="font-mono text-[#FF493B]">{accessSyncStatus.failedCount || 0}</span>
                           </div>
                           <div>
-                            <span className="text-[11px] text-[#9CA0A8] block">Last Successful Sync</span>
-                            <span className="text-[#F5F5F7]">
+                            <span className="text-[11px] text-[var(--text-muted)] block">Last Successful Sync</span>
+                            <span className="text-[var(--text-primary)]">
                               {accessSyncStatus.lastSuccessfulSyncAt
                                 ? new Date(accessSyncStatus.lastSuccessfulSyncAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
                                 : 'Never'}
@@ -3549,7 +3549,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                           <button
                             type="button"
                             onClick={() => handleToggleAccessControlSync(deviceDetail.device)}
-                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer"
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
                           >
                             {accessSyncStatus.accessControlSyncEnabled ? 'Disable Automatic Sync' : 'Enable Automatic Sync'}
                           </button>
@@ -3557,7 +3557,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                             type="button"
                             disabled={reconcilingAccess || !deviceDetail.device.isActive}
                             onClick={() => handleReconcileAccessSync(deviceDetail.device._id)}
-                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer disabled:opacity-50"
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
                           >
                             {reconcilingAccess
                               ? 'Syncing...'
@@ -3568,7 +3568,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                           <button
                             type="button"
                             onClick={() => setShowDoorAccessAdvanced((prev) => !prev)}
-                            className="min-h-[36px] px-3 py-1.5 rounded-lg text-xs text-[#9CA0A8] hover:text-[#F5F5F7] inline-flex items-center gap-1 cursor-pointer"
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
                           >
                             {showDoorAccessAdvanced ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                             Advanced Diagnostics
@@ -3576,36 +3576,36 @@ export default function BiometricDevices({ onNavigate = null }) {
                         </div>
 
                         {showDoorAccessAdvanced && (
-                          <div className="pt-3 border-t border-[#2A2A32] space-y-3">
+                          <div className="pt-3 border-t border-[var(--border-primary)] space-y-3">
                             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
-                              <div className="p-2 rounded-lg bg-[#111114] border border-[#1E1E24]">
-                                <span className="text-[#9CA0A8] block">1. Queued</span>
-                                <span className="font-mono text-[#F5F5F7]">{accessSyncStatus.statusCounts?.QUEUED || 0}</span>
+                              <div className="p-2 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)]">
+                                <span className="text-[var(--text-muted)] block">1. Queued</span>
+                                <span className="font-mono text-[var(--text-primary)]">{accessSyncStatus.statusCounts?.QUEUED || 0}</span>
                               </div>
-                              <div className="p-2 rounded-lg bg-[#111114] border border-[#1E1E24]">
-                                <span className="text-[#9CA0A8] block">2. Sent</span>
-                                <span className="font-mono text-[#F5F5F7]">{accessSyncStatus.statusCounts?.DISPATCHED || 0}</span>
+                              <div className="p-2 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)]">
+                                <span className="text-[var(--text-muted)] block">2. Sent</span>
+                                <span className="font-mono text-[var(--text-primary)]">{accessSyncStatus.statusCounts?.DISPATCHED || 0}</span>
                               </div>
-                              <div className="p-2 rounded-lg bg-[#111114] border border-[#1E1E24]">
-                                <span className="text-[#9CA0A8] block">3. Acknowledged</span>
+                              <div className="p-2 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)]">
+                                <span className="text-[var(--text-muted)] block">3. Acknowledged</span>
                                 <span className="font-mono text-sky-400">{accessSyncStatus.statusCounts?.ACKNOWLEDGED || 0}</span>
                               </div>
-                              <div className="p-2 rounded-lg bg-[#111114] border border-[#1E1E24]">
-                                <span className="text-[#9CA0A8] block">4. Confirmed</span>
+                              <div className="p-2 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)]">
+                                <span className="text-[var(--text-muted)] block">4. Confirmed</span>
                                 <span className="font-mono text-emerald-400">{accessSyncStatus.statusCounts?.CONFIRMED || 0}</span>
                               </div>
-                              <div className="p-2 rounded-lg bg-[#111114] border border-[#1E1E24]">
-                                <span className="text-[#9CA0A8] block">5. Relay Verified</span>
-                                <span className="font-mono text-[#F5F5F7]">{accessSyncStatus.hardwareRelayVerified ? 'Yes' : 'No'}</span>
+                              <div className="p-2 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)]">
+                                <span className="text-[var(--text-muted)] block">5. Relay Verified</span>
+                                <span className="font-mono text-[var(--text-primary)]">{accessSyncStatus.hardwareRelayVerified ? 'Yes' : 'No'}</span>
                               </div>
                             </div>
 
                             {accessSyncStatus.deviceConfigReadiness?.requiresManualTzSetup && (
-                              <div className="p-2.5 rounded-lg bg-[#111114] border border-amber-500/30 text-[11px] text-amber-200">
+                              <div className="p-2.5 rounded-lg bg-[var(--bg-secondary)] border border-amber-500/30 text-[11px] text-amber-200">
                                 <span className="font-semibold block text-amber-300">
                                   Terminal Access Time Zone Configuration ({accessSyncStatus.deviceConfigReadiness.accessGroupModel})
                                 </span>
-                                <span className="text-[#C2C5CC] block mt-0.5">
+                                <span className="text-[var(--text-secondary)] block mt-0.5">
                                   {accessSyncStatus.deviceConfigReadiness.manualSetupSummary}
                                 </span>
                               </div>
@@ -3616,22 +3616,22 @@ export default function BiometricDevices({ onNavigate = null }) {
                                 {accessSyncStatus.memberStatuses.map((m) => (
                                   <div
                                     key={m.enrollmentId}
-                                    className="p-2 rounded-lg bg-[#111114] border border-[#1E1E24] flex items-center justify-between gap-2 text-[11px]"
+                                    className="p-2 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)] flex items-center justify-between gap-2 text-[11px]"
                                   >
                                     <div className="min-w-0">
-                                      <div className="font-medium text-[#F5F5F7] truncate">
-                                        {m.clientName} <span className="font-mono text-[#9CA0A8]">(PIN {m.biometricUserId})</span>
+                                      <div className="font-medium text-[var(--text-primary)] truncate">
+                                        {m.clientName} <span className="font-mono text-[var(--text-muted)]">(PIN {m.biometricUserId})</span>
                                       </div>
-                                      <div className="text-[#9CA0A8] truncate">
+                                      <div className="text-[var(--text-muted)] truncate">
                                         Desired: {m.desiredAccessState} (Grp={m.desiredAccessGroup ?? '—'}, TZ={m.desiredTimezone || '—'}) · Reported: {m.appliedAccessGroup ?? 'Unreported'}{m.appliedTimezone ? ` / ${m.appliedTimezone}` : ''}
                                       </div>
-                                      <div className="text-[#9CA0A8] font-mono truncate">
+                                      <div className="text-[var(--text-muted)] font-mono truncate">
                                         {m.lastAccessCommandId ? `CMD ${m.lastAccessCommandId}${m.commandStatus ? ` (${m.commandStatus})` : ''}` : 'No command'}
                                         {Number(m.retryCount || 0) > 0 ? ` · Retries: ${m.retryCount}` : ''}
                                         {m.accessSyncError ? ` · ${m.accessSyncError}` : ''}
                                       </div>
                                     </div>
-                                    <span className="px-2 py-0.5 rounded bg-[#1E1E24] font-mono text-[11px] text-[#D4D4D4] shrink-0">
+                                    <span className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] font-mono text-[11px] text-[#D4D4D4] shrink-0">
                                       {m.accessSyncStatus}
                                     </span>
                                   </div>
@@ -3644,15 +3644,15 @@ export default function BiometricDevices({ onNavigate = null }) {
                     )}
 
                     {/* Reorganized Device Actions */}
-                    <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-4">
+                    <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-4 space-y-4">
                       <div>
-                        <span className="text-[11px] font-medium text-[#9CA0A8] block mb-2">Primary Actions</span>
+                        <span className="text-[11px] font-medium text-[var(--text-muted)] block mb-2">Primary Actions</span>
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
                             disabled={!deviceDetail.device.isActive}
                             onClick={() => handleSyncDevice(deviceDetail.device._id)}
-                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#F03B2E] hover:bg-[#D62E1F] disabled:opacity-45 text-xs font-medium text-white cursor-pointer"
+                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-solid)] disabled:opacity-45 text-xs font-medium text-white cursor-pointer"
                           >
                             Sync Device
                           </button>
@@ -3660,29 +3660,29 @@ export default function BiometricDevices({ onNavigate = null }) {
                             type="button"
                             disabled={!deviceDetail.device.isActive}
                             onClick={() => handleTestConnection(deviceDetail.device._id)}
-                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] disabled:opacity-45 border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer"
+                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] disabled:opacity-45 border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
                           >
                             Test Connection
                           </button>
                           <button
                             type="button"
                             onClick={() => openEditModal(deviceDetail.device)}
-                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer"
+                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
                           >
                             Edit Device
                           </button>
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-[#2A2A32]">
-                        <span className="text-[11px] font-medium text-[#9CA0A8] block mb-2">Device Management</span>
+                      <div className="pt-3 border-t border-[var(--border-primary)]">
+                        <span className="text-[11px] font-medium text-[var(--text-muted)] block mb-2">Device Management</span>
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
                             onClick={() => openReplaceDialog(deviceDetail.device)}
-                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
+                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
                           >
-                            <ArrowRightLeft className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                            <ArrowRightLeft className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                             Replace Device
                           </button>
                           <button
@@ -3690,7 +3690,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                             onClick={() => requestToggleDevice(deviceDetail.device)}
                             className={`min-h-[38px] px-3.5 py-2 rounded-lg border text-xs font-medium cursor-pointer ${
                               deviceDetail.device.isActive
-                                ? 'bg-[#1E1E24] hover:bg-[#2A2A32] text-[#D4D4D4] border-[#2A2A32]'
+                                ? 'bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[#D4D4D4] border-[var(--border-primary)]'
                                 : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                             }`}
                           >
@@ -3699,18 +3699,18 @@ export default function BiometricDevices({ onNavigate = null }) {
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-[#F03B2E]/25 bg-[#F03B2E]/5 -mx-4 -mb-4 p-4 rounded-b-xl space-y-2">
+                      <div className="pt-3 border-t border-[var(--accent-primary)]/25 bg-[var(--accent-solid)]/5 -mx-4 -mb-4 p-4 rounded-b-xl space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <span className="text-xs font-semibold text-[#FF493B] block">Danger Zone</span>
-                            <p className="text-[11px] text-[#9CA0A8]">
+                            <p className="text-[11px] text-[var(--text-muted)]">
                               Removes this device registration and revokes its credentials from GymOS. Stored data on the physical machine and historical attendance remain intact.
                             </p>
                           </div>
                           <button
                             type="button"
                             onClick={() => openDeleteDialog(deviceDetail.device)}
-                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#F03B2E]/15 hover:bg-[#F03B2E]/25 border border-[#F03B2E]/40 text-xs font-semibold text-[#FF493B] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[var(--accent-solid)]/15 hover:bg-[var(--accent-solid)]/25 border border-[var(--accent-primary)]/40 text-xs font-semibold text-[#FF493B] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                             Delete Device
@@ -3723,8 +3723,8 @@ export default function BiometricDevices({ onNavigate = null }) {
 
                 {detailTab === 'mappings' && (
                   <div className="space-y-4">
-                    <form onSubmit={handleMapUser} className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3">
-                      <span className="text-xs font-semibold text-[#F5F5F7] block">Map Biometric User ID</span>
+                    <form onSubmit={handleMapUser} className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-4 space-y-3">
+                      <span className="text-xs font-semibold text-[var(--text-primary)] block">Map Biometric User ID</span>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <input
                           type="text"
@@ -3732,13 +3732,13 @@ export default function BiometricDevices({ onNavigate = null }) {
                           value={mapBioId}
                           onChange={(e) => setMapBioId(e.target.value)}
                           placeholder="Device User ID (e.g. 101)"
-                          className="min-h-[40px] px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-lg text-xs text-[#F5F5F7] font-mono"
+                          className="min-h-[40px] px-3 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg text-xs text-[var(--text-primary)] font-mono"
                         />
                         <select
                           required
                           value={mapClientProfileId}
                           onChange={(e) => setMapClientProfileId(e.target.value)}
-                          className="min-h-[40px] px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-lg text-xs text-[#F5F5F7]"
+                          className="min-h-[40px] px-3 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg text-xs text-[var(--text-primary)]"
                         >
                           <option value="">Select Member</option>
                           {clientsList.map((c) => (
@@ -3750,7 +3750,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                         <button
                           type="submit"
                           disabled={mappingBusy}
-                          className="min-h-[40px] px-4 py-2 rounded-lg bg-[#F03B2E] text-white text-xs font-medium cursor-pointer"
+                          className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--accent-solid)] text-white text-xs font-medium cursor-pointer"
                         >
                           {mappingBusy ? 'Mapping...' : 'Map User'}
                         </button>
@@ -3760,7 +3760,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                     {/* Search, Filters & Reconcile */}
                     <div className="flex flex-col sm:flex-row gap-2">
                       <div className="relative flex-1">
-                        <Search className="w-3.5 h-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
+                        <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           type="text"
                           value={mapSearch}
@@ -3769,7 +3769,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                             setMapPage(1);
                           }}
                           placeholder="Search name, member ID, or device user ID..."
-                          className="w-full min-h-[38px] pl-8 pr-3 bg-[#16161A] border border-[#2A2A32] rounded-lg text-xs text-[#F5F5F7]"
+                          className="w-full min-h-[38px] pl-8 pr-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-xs text-[var(--text-primary)]"
                         />
                       </div>
                       <select
@@ -3778,7 +3778,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                           setMapStatusFilter(e.target.value);
                           setMapPage(1);
                         }}
-                        className="min-h-[38px] px-2.5 bg-[#16161A] border border-[#2A2A32] rounded-lg text-xs text-[#F5F5F7]"
+                        className="min-h-[38px] px-2.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-xs text-[var(--text-primary)]"
                       >
                         <option value="ALL">All Statuses</option>
                         <option value="ACTIVE">Active</option>
@@ -3790,7 +3790,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                           setMapSyncFilter(e.target.value);
                           setMapPage(1);
                         }}
-                        className="min-h-[38px] px-2.5 bg-[#16161A] border border-[#2A2A32] rounded-lg text-xs text-[#F5F5F7]"
+                        className="min-h-[38px] px-2.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-xs text-[var(--text-primary)]"
                       >
                         <option value="ALL">All Sync</option>
                         <option value="VERIFIED">Verified</option>
@@ -3802,33 +3802,33 @@ export default function BiometricDevices({ onNavigate = null }) {
                         type="button"
                         disabled={reconcilingMappings}
                         onClick={handleReconcileMappings}
-                        className="min-h-[38px] px-3 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer disabled:opacity-50 shrink-0"
+                        className="min-h-[38px] px-3 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50 shrink-0"
                       >
                         {reconcilingMappings ? 'Reconciling...' : 'Reconcile'}
                       </button>
                     </div>
 
                     {mappingsLoading ? (
-                      <div className="p-6 text-center text-xs text-[#9CA0A8]">Loading user mappings...</div>
+                      <div className="p-6 text-center text-xs text-[var(--text-muted)]">Loading user mappings...</div>
                     ) : mappingsData.items.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-[#9CA0A8] bg-[#16161A] border border-[#2A2A32] rounded-xl">
+                      <div className="p-6 text-center text-xs text-[var(--text-muted)] bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl">
                         No biometric user mappings match your filters.
                       </div>
                     ) : (
                       <div className="space-y-2">
                         {mappingsData.items.map((m) => (
-                          <div key={m._id} className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                          <div key={m._id} className="p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-primary)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                             <div className="min-w-0 space-y-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-mono font-semibold text-[#F03B2E]">ID: {m.biometricUserId}</span>
-                                <span className="font-semibold text-[#F5F5F7] truncate">
+                                <span className="font-mono font-semibold text-[var(--accent-primary)]">ID: {m.biometricUserId}</span>
+                                <span className="font-semibold text-[var(--text-primary)] truncate">
                                   {m.clientProfileId?.name || 'Unlinked'}
                                 </span>
                                 {m.clientProfileId?.clientId && (
-                                  <span className="font-mono text-[11px] text-[#9CA0A8]">#{m.clientProfileId.clientId}</span>
+                                  <span className="font-mono text-[11px] text-[var(--text-muted)]">#{m.clientProfileId.clientId}</span>
                                 )}
                               </div>
-                              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#9CA0A8]">
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
                                 <span>Mapping: <strong className="text-[#D4D4D4]">{m.status}</strong></span>
                                 <span>·</span>
                                 <span>Enrollment: <strong className="text-[#D4D4D4]">{m.enrollmentStatus}</strong></span>
@@ -3852,7 +3852,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                                 <button
                                   type="button"
                                   onClick={() => handleRetryMappingSync(m.enrollmentId)}
-                                  className="px-2.5 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] text-[11px] font-medium cursor-pointer"
+                                  className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] text-[11px] font-medium cursor-pointer"
                                 >
                                   Retry Sync
                                 </button>
@@ -3860,7 +3860,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                               <button
                                 type="button"
                                 onClick={() => requestUnmapUser(m)}
-                                className="px-2.5 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#F03B2E]/20 text-[#FF493B] text-[11px] font-medium cursor-pointer"
+                                className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--accent-solid)]/20 text-[#FF493B] text-[11px] font-medium cursor-pointer"
                               >
                                 Unmap
                               </button>
@@ -3869,7 +3869,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                         ))}
 
                         {mappingsData.pagination.totalPages > 1 && (
-                          <div className="flex items-center justify-between pt-2 text-xs text-[#9CA0A8]">
+                          <div className="flex items-center justify-between pt-2 text-xs text-[var(--text-muted)]">
                             <span>
                               Page {mappingsData.pagination.page} of {mappingsData.pagination.totalPages} ({mappingsData.pagination.total} total)
                             </span>
@@ -3878,7 +3878,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                                 type="button"
                                 disabled={mappingsData.pagination.page <= 1}
                                 onClick={() => setMapPage((p) => Math.max(1, p - 1))}
-                                className="px-2.5 py-1 rounded-lg bg-[#16161A] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
+                                className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
                               >
                                 Previous
                               </button>
@@ -3886,7 +3886,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                                 type="button"
                                 disabled={mappingsData.pagination.page >= mappingsData.pagination.totalPages}
                                 onClick={() => setMapPage((p) => p + 1)}
-                                className="px-2.5 py-1 rounded-lg bg-[#16161A] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
+                                className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
                               >
                                 Next
                               </button>
@@ -3900,11 +3900,11 @@ export default function BiometricDevices({ onNavigate = null }) {
 
                 {detailTab === 'commands' && (
                   <div className="space-y-4 text-xs">
-                    <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3">
-                      <span className="font-mono uppercase text-[#F03B2E] font-bold block">
+                    <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-4 space-y-3">
+                      <span className="font-mono uppercase text-[var(--accent-primary)] font-bold block">
                         Safe Read-Only ADMS Commands
                       </span>
-                      <p className="text-[#9CA0A8] text-[11px]">
+                      <p className="text-[var(--text-muted)] text-[11px]">
                         Only allowlisted read-only commands are permitted. Destructive commands (CLEAR, DELETE, RESET) are permanently blocked.
                       </p>
                       <div className="flex flex-wrap gap-2">
@@ -3918,7 +3918,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                             type="button"
                             disabled={queueCmdBusy}
                             onClick={() => handleQueueCommand(c.type)}
-                            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] font-bold uppercase cursor-pointer disabled:opacity-50"
+                            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] font-bold uppercase cursor-pointer disabled:opacity-50"
                           >
                             {c.label}
                           </button>
@@ -3927,7 +3927,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                           type="button"
                           disabled={queueCmdBusy}
                           onClick={handleReconcileQueue}
-                          className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#BD2417] text-white font-bold uppercase cursor-pointer disabled:opacity-50"
+                          className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[var(--accent-solid)] hover:bg-[#BD2417] text-white font-bold uppercase cursor-pointer disabled:opacity-50"
                         >
                           {queueCmdBusy ? 'Reconciling...' : 'Reconcile & Deduplicate Queue'}
                         </button>
@@ -3935,51 +3935,51 @@ export default function BiometricDevices({ onNavigate = null }) {
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
-                      <div className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32]">
-                        <span className="text-[11px] text-[#9CA0A8] block">Pending</span>
+                      <div className="p-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-primary)]">
+                        <span className="text-[11px] text-[var(--text-muted)] block">Pending</span>
                         <span className="font-mono font-bold text-amber-400">{deviceCommandsData.counts.pending}</span>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32]">
-                        <span className="text-[11px] text-[#9CA0A8] block">Sent</span>
+                      <div className="p-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-primary)]">
+                        <span className="text-[11px] text-[var(--text-muted)] block">Sent</span>
                         <span className="font-mono font-bold text-sky-400">{deviceCommandsData.counts.sent}</span>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32]">
-                        <span className="text-[11px] text-[#9CA0A8] block">Acknowledged</span>
+                      <div className="p-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-primary)]">
+                        <span className="text-[11px] text-[var(--text-muted)] block">Acknowledged</span>
                         <span className="font-mono font-bold text-indigo-400">
                           {deviceCommandsData.counts.acknowledged ?? 0}
                         </span>
                         {(deviceCommandsData.counts.acknowledgedDeletes || 0) > 0 && (
-                          <span className="text-[10px] text-[#9CA0A8] block">
+                          <span className="text-[10px] text-[var(--text-muted)] block">
                             {deviceCommandsData.counts.acknowledgedUserSync || 0} sync / {deviceCommandsData.counts.acknowledgedDeletes} del
                           </span>
                         )}
                       </div>
-                      <div className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32]">
-                        <span className="text-[11px] text-[#9CA0A8] block">Completed</span>
+                      <div className="p-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-primary)]">
+                        <span className="text-[11px] text-[var(--text-muted)] block">Completed</span>
                         <span className="font-mono font-bold text-emerald-400">{deviceCommandsData.counts.completed}</span>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32]">
-                        <span className="text-[11px] text-[#9CA0A8] block">Failed</span>
+                      <div className="p-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-primary)]">
+                        <span className="text-[11px] text-[var(--text-muted)] block">Failed</span>
                         <span className="font-mono font-bold text-[#FF493B]">{deviceCommandsData.counts.failed}</span>
                       </div>
                     </div>
 
                     {commandsLoading ? (
-                      <p className="text-[#9CA0A8] font-mono">Loading command queue...</p>
+                      <p className="text-[var(--text-muted)] font-mono">Loading command queue...</p>
                     ) : deviceCommandsData.commands.length === 0 ? (
-                      <p className="text-[#9CA0A8] italic">No ADMS commands queued yet.</p>
+                      <p className="text-[var(--text-muted)] italic">No ADMS commands queued yet.</p>
                     ) : (
                       <div className="space-y-2">
                         {deviceCommandsData.commands.map((cmd) => (
-                          <div key={cmd._id} className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] flex items-center justify-between gap-2">
+                          <div key={cmd._id} className="p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-primary)] flex items-center justify-between gap-2">
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-mono font-bold text-[#F5F5F7]">{cmd.commandType}</span>
-                                <span className="font-mono text-[11px] text-[#9CA0A8]">ID: {cmd.commandId}</span>
+                                <span className="font-mono font-bold text-[var(--text-primary)]">{cmd.commandType}</span>
+                                <span className="font-mono text-[11px] text-[var(--text-muted)]">ID: {cmd.commandId}</span>
                                 {cmd.targetPin && (
                                   <span className="font-mono text-[11px] text-sky-300">PIN: {cmd.targetPin}</span>
                                 )}
-                                <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-[#1E1E24] text-amber-300 border border-[#2A2A32]">
+                                <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-[var(--bg-elevated)] text-amber-300 border border-[var(--border-primary)]">
                                   {cmd.status}
                                 </span>
                                 {Number(cmd.retryCount || 0) > 0 && (
@@ -3988,7 +3988,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                                   </span>
                                 )}
                               </div>
-                              <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[#9CA0A8] mt-1 font-mono">
+                              <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[var(--text-muted)] mt-1 font-mono">
                                 {cmd.createdAt && <span>Queued: {new Date(cmd.createdAt).toLocaleString()}</span>}
                                 {cmd.sentAt && <span>Sent: {new Date(cmd.sentAt).toLocaleString()}</span>}
                                 {cmd.acknowledgedAt && <span>Ack: {new Date(cmd.acknowledgedAt).toLocaleString()}</span>}
@@ -4004,7 +4004,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                               <button
                                 type="button"
                                 onClick={() => handleCancelCommand(cmd._id)}
-                                className="px-2.5 py-1 rounded bg-[#1E1E24] text-[#FF493B] text-[11px] font-bold uppercase cursor-pointer"
+                                className="px-2.5 py-1 rounded bg-[var(--bg-elevated)] text-[#FF493B] text-[11px] font-bold uppercase cursor-pointer"
                               >
                                 Cancel
                               </button>
@@ -4025,7 +4025,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                           setLogsCategory(e.target.value);
                           setLogsPage(1);
                         }}
-                        className="min-h-[36px] px-2.5 bg-[#16161A] border border-[#2A2A32] rounded-lg text-xs text-[#F5F5F7]"
+                        className="min-h-[36px] px-2.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-xs text-[var(--text-primary)]"
                       >
                         <option value="ALL">All Categories</option>
                         <option value="HEARTBEAT">Heartbeat</option>
@@ -4038,36 +4038,36 @@ export default function BiometricDevices({ onNavigate = null }) {
                       <button
                         type="button"
                         onClick={() => fetchDeviceLogs(deviceDetail.device._id)}
-                        className="min-h-[36px] px-3 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs text-[#F5F5F7] cursor-pointer"
+                        className="min-h-[36px] px-3 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] cursor-pointer"
                       >
                         Refresh Logs
                       </button>
                     </div>
 
                     {logsLoading ? (
-                      <div className="p-6 text-center text-xs text-[#9CA0A8]">Loading connection logs...</div>
+                      <div className="p-6 text-center text-xs text-[var(--text-muted)]">Loading connection logs...</div>
                     ) : logsData.items.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-[#9CA0A8] bg-[#16161A] border border-[#2A2A32] rounded-xl">
+                      <div className="p-6 text-center text-xs text-[var(--text-muted)] bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl">
                         No connection or audit logs recorded for this filter.
                       </div>
                     ) : (
                       <div className="space-y-2">
                         {logsData.items.map((l) => (
-                          <div key={l._id} className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs space-y-1">
+                          <div key={l._id} className="p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs space-y-1">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-medium text-[#F03B2E]">
+                              <span className="font-medium text-[var(--accent-primary)]">
                                 {l.category} {l.action ? `· ${l.action}` : ''}
                               </span>
-                              <span className="font-mono text-[11px] text-[#9CA0A8]">
+                              <span className="font-mono text-[11px] text-[var(--text-muted)]">
                                 {new Date(l.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
                               </span>
                             </div>
-                            <p className="text-[#F5F5F7]">{l.message}</p>
+                            <p className="text-[var(--text-primary)]">{l.message}</p>
                           </div>
                         ))}
 
                         {logsData.pagination.totalPages > 1 && (
-                          <div className="flex items-center justify-between pt-2 text-xs text-[#9CA0A8]">
+                          <div className="flex items-center justify-between pt-2 text-xs text-[var(--text-muted)]">
                             <span>
                               Page {logsData.pagination.page} of {logsData.pagination.totalPages} ({logsData.pagination.total} logs)
                             </span>
@@ -4076,7 +4076,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                                 type="button"
                                 disabled={logsData.pagination.page <= 1}
                                 onClick={() => setLogsPage((p) => Math.max(1, p - 1))}
-                                className="px-2.5 py-1 rounded-lg bg-[#16161A] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
+                                className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
                               >
                                 Previous
                               </button>
@@ -4084,7 +4084,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                                 type="button"
                                 disabled={logsData.pagination.page >= logsData.pagination.totalPages}
                                 onClick={() => setLogsPage((p) => p + 1)}
-                                className="px-2.5 py-1 rounded-lg bg-[#16161A] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
+                                className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
                               >
                                 Next
                               </button>
@@ -4108,15 +4108,15 @@ export default function BiometricDevices({ onNavigate = null }) {
           onClick={() => !savingDevice && setIsDeviceModalOpen(false)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-xl sm:rounded-xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden"
+            className="bg-[var(--bg-card)] border-t sm:border border-[var(--border-primary)] rounded-t-xl sm:rounded-xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#2A2A32] flex items-center justify-between shrink-0">
+            <div className="px-5 py-4 border-b border-[var(--border-primary)] flex items-center justify-between shrink-0">
               <div>
                 <h3 className="mm-page-title text-lg">
                   {editingDevice ? 'Edit Biometric Device' : 'Register Biometric Device'}
                 </h3>
-                <p className="text-xs text-[#9CA0A8]">
+                <p className="text-xs text-[var(--text-muted)]">
                   Configure basic terminal details and network settings
                 </p>
               </div>
@@ -4124,7 +4124,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 type="button"
                 disabled={savingDevice}
                 onClick={() => setIsDeviceModalOpen(false)}
-                className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] cursor-pointer"
+                className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -4133,23 +4133,23 @@ export default function BiometricDevices({ onNavigate = null }) {
             <form onSubmit={handleSaveDevice} className="flex-1 flex flex-col min-h-0 text-xs">
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
                 {deviceModalError && (
-                  <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-[#F5F5F7]">
+                  <div className="p-3 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-primary)] text-[var(--text-primary)]">
                     {deviceModalError}
                   </div>
                 )}
 
                 {/* Basic Configuration */}
                 <div className="space-y-3">
-                  <h4 className="text-xs font-semibold text-[#F5F5F7]">Basic Configuration</h4>
+                  <h4 className="text-xs font-semibold text-[var(--text-primary)]">Basic Configuration</h4>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Branch *</label>
+                      <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">Branch *</label>
                       <select
                         required
                         value={deviceForm.branchId}
                         onChange={(e) => setDeviceForm({ ...deviceForm, branchId: e.target.value })}
-                        className="w-full min-h-[42px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                        className="w-full min-h-[42px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)]"
                       >
                         {branches.map((b) => (
                           <option key={b._id} value={b._id}>{b.name || b.city}</option>
@@ -4157,12 +4157,12 @@ export default function BiometricDevices({ onNavigate = null }) {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Device Purpose *</label>
+                      <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">Device Purpose *</label>
                       <select
                         required
                         value={deviceForm.devicePurpose}
                         onChange={(e) => setDeviceForm({ ...deviceForm, devicePurpose: e.target.value })}
-                        className="w-full min-h-[42px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                        className="w-full min-h-[42px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)]"
                       >
                         <option value="CHECK_IN">Check-in</option>
                         <option value="CHECK_OUT">Check-out</option>
@@ -4171,43 +4171,43 @@ export default function BiometricDevices({ onNavigate = null }) {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Device Name *</label>
+                    <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">Device Name *</label>
                     <input
                       type="text"
                       required
                       value={deviceForm.deviceName}
                       onChange={(e) => setDeviceForm({ ...deviceForm, deviceName: e.target.value })}
                       placeholder="e.g. Main Entrance Terminal"
-                      className="w-full min-h-[42px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                      className="w-full min-h-[42px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)]"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Manufacturer</label>
+                      <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">Manufacturer</label>
                       <input
                         type="text"
                         value={deviceForm.manufacturer}
                         onChange={(e) => setDeviceForm({ ...deviceForm, manufacturer: e.target.value })}
                         placeholder="e.g. eSSL"
-                        className="w-full min-h-[42px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                        className="w-full min-h-[42px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Model</label>
+                      <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">Model</label>
                       <input
                         type="text"
                         value={deviceForm.model}
                         onChange={(e) => setDeviceForm({ ...deviceForm, model: e.target.value })}
                         placeholder="e.g. X2008"
-                        className="w-full min-h-[42px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                        className="w-full min-h-[42px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)]"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Serial Number *</label>
+                      <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">Serial Number *</label>
                       <input
                         type="text"
                         required
@@ -4216,24 +4216,24 @@ export default function BiometricDevices({ onNavigate = null }) {
                         value={deviceForm.serialNumber}
                         onChange={(e) => setDeviceForm({ ...deviceForm, serialNumber: e.target.value })}
                         placeholder="Enter hardware serial number"
-                        className="w-full min-h-[42px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono disabled:opacity-60"
+                        className="w-full min-h-[42px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)] font-mono disabled:opacity-60"
                       />
                       {editingDevice && (
-                        <p className="text-[11px] text-[#9CA0A8] mt-1">
-                          Read-only. To swap physical hardware, use <button type="button" onClick={() => { setIsDeviceModalOpen(false); openReplaceDialog(editingDevice); }} className="text-[#F03B2E] underline cursor-pointer">Replace Device</button>.
+                        <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                          Read-only. To swap physical hardware, use <button type="button" onClick={() => { setIsDeviceModalOpen(false); openReplaceDialog(editingDevice); }} className="text-[var(--accent-primary)] underline cursor-pointer">Replace Device</button>.
                         </p>
                       )}
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Configured Device IP</label>
+                      <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">Configured Device IP</label>
                       <input
                         type="text"
                         value={deviceForm.localIp}
                         onChange={(e) => setDeviceForm({ ...deviceForm, localIp: e.target.value })}
                         placeholder="e.g. 192.168.1.50"
-                        className="w-full min-h-[42px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono"
+                        className="w-full min-h-[42px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)] font-mono"
                       />
-                      <p className="text-[11px] text-[#9CA0A8] mt-1">
+                      <p className="text-[11px] text-[var(--text-muted)] mt-1">
                         Static LAN IP assigned to this machine. Never overwritten by ADMS heartbeats.
                       </p>
                     </div>
@@ -4241,79 +4241,79 @@ export default function BiometricDevices({ onNavigate = null }) {
                 </div>
 
                 {/* Collapsible Advanced Configuration */}
-                <div className="border border-[#2A2A32] rounded-xl overflow-hidden">
+                <div className="border border-[var(--border-primary)] rounded-xl overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setShowAdvancedForm((prev) => !prev)}
-                    className="w-full px-4 py-3 bg-[#111114] flex items-center justify-between text-xs font-medium text-[#F5F5F7] cursor-pointer"
+                    className="w-full px-4 py-3 bg-[var(--bg-secondary)] flex items-center justify-between text-xs font-medium text-[var(--text-primary)] cursor-pointer"
                   >
                     <span>Advanced Configuration</span>
-                    {showAdvancedForm ? <ChevronUp className="w-4 h-4 text-[#9CA0A8]" /> : <ChevronDown className="w-4 h-4 text-[#9CA0A8]" />}
+                    {showAdvancedForm ? <ChevronUp className="w-4 h-4 text-[var(--text-muted)]" /> : <ChevronDown className="w-4 h-4 text-[var(--text-muted)]" />}
                   </button>
                   {showAdvancedForm && (
-                    <div className="p-4 space-y-3 border-t border-[#2A2A32] bg-[#16161A]">
+                    <div className="p-4 space-y-3 border-t border-[var(--border-primary)] bg-[var(--bg-card)]">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Internal Device ID</label>
+                          <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">Internal Device ID</label>
                           <input
                             type="number"
                             min="1"
                             required
                             value={deviceForm.deviceId}
                             onChange={(e) => setDeviceForm({ ...deviceForm, deviceId: e.target.value })}
-                            className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono"
+                            className="w-full min-h-[40px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)] font-mono"
                           />
-                          <p className="text-[11px] text-[#9CA0A8] mt-1">Unique numeric ID within this branch.</p>
+                          <p className="text-[11px] text-[var(--text-muted)] mt-1">Unique numeric ID within this branch.</p>
                         </div>
                         <div>
-                          <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">MAC Address</label>
+                          <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">MAC Address</label>
                           <input
                             type="text"
                             value={deviceForm.macAddress}
                             onChange={(e) => setDeviceForm({ ...deviceForm, macAddress: e.target.value })}
                             placeholder="aa:bb:cc:dd:ee:ff"
-                            className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono"
+                            className="w-full min-h-[40px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)] font-mono"
                           />
-                          <p className="text-[11px] text-[#9CA0A8] mt-1">Optional hardware Ethernet MAC address.</p>
+                          <p className="text-[11px] text-[var(--text-muted)] mt-1">Optional hardware Ethernet MAC address.</p>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                          <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Protocol</label>
+                          <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">Protocol</label>
                           <select
                             value={deviceForm.communicationProtocol}
                             onChange={(e) => setDeviceForm({ ...deviceForm, communicationProtocol: e.target.value })}
-                            className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                            className="w-full min-h-[40px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)]"
                           >
                             <option value="ADMS">ADMS</option>
                             <option value="TCP">TCP</option>
                           </select>
                         </div>
                         <div>
-                          <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">ADMS Port</label>
+                          <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">ADMS Port</label>
                           <input
                             type="number"
                             min="1"
                             max="65535"
                             value={deviceForm.admsServerPort}
                             onChange={(e) => setDeviceForm({ ...deviceForm, admsServerPort: e.target.value })}
-                            className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono"
+                            className="w-full min-h-[40px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)] font-mono"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">TCP Port</label>
+                          <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">TCP Port</label>
                           <input
                             type="number"
                             min="1"
                             max="65535"
                             value={deviceForm.tcpPort}
                             onChange={(e) => setDeviceForm({ ...deviceForm, tcpPort: e.target.value })}
-                            className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono"
+                            className="w-full min-h-[40px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)] font-mono"
                           />
                         </div>
                       </div>
-                      <p className="text-[11px] text-[#9CA0A8]">
+                      <p className="text-[11px] text-[var(--text-muted)]">
                         ADMS port (typically 8081) is the GymOS Connect listener port; TCP port (typically 4370) is used for local LAN diagnostics.
                       </p>
                     </div>
@@ -4322,19 +4322,19 @@ export default function BiometricDevices({ onNavigate = null }) {
               </div>
 
               {/* Fixed Footer */}
-              <div className="px-5 py-3.5 border-t border-[#2A2A32] bg-[#111114] flex justify-end gap-2 shrink-0">
+              <div className="px-5 py-3.5 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   disabled={savingDevice}
                   onClick={() => setIsDeviceModalOpen(false)}
-                  className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#9CA0A8] font-medium cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-muted)] font-medium cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingDevice}
-                  className="min-h-[40px] px-5 py-2 rounded-lg bg-[#F03B2E] hover:bg-[#D62E1F] text-white font-medium cursor-pointer disabled:opacity-50"
+                  className="min-h-[40px] px-5 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-solid)] text-white font-medium cursor-pointer disabled:opacity-50"
                 >
                   {savingDevice ? 'Saving...' : editingDevice ? 'Save Changes' : 'Register Device'}
                 </button>
@@ -4357,17 +4357,17 @@ export default function BiometricDevices({ onNavigate = null }) {
           }}
         >
           <div
-            className="bg-[#16161A] border border-[#2A2A32] rounded-xl max-w-lg w-full max-h-[92dvh] flex flex-col overflow-hidden"
+            className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl max-w-lg w-full max-h-[92dvh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#2A2A32] flex items-center justify-between shrink-0">
+            <div className="px-5 py-4 border-b border-[var(--border-primary)] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center">
-                  <ArrowRightLeft className="w-4 h-4 text-[#F03B2E]" />
+                <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] flex items-center justify-center">
+                  <ArrowRightLeft className="w-4 h-4 text-[var(--accent-primary)]" />
                 </div>
                 <div>
-                  <h4 className="mm-page-title text-lg text-[#F5F5F7]">Replace Biometric Device</h4>
-                  <p className="text-xs text-[#9CA0A8]">Migrate member mappings to replacement hardware</p>
+                  <h4 className="mm-page-title text-lg text-[var(--text-primary)]">Replace Biometric Device</h4>
+                  <p className="text-xs text-[var(--text-muted)]">Migrate member mappings to replacement hardware</p>
                 </div>
               </div>
               <button
@@ -4378,7 +4378,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                   setReplacePreview(null);
                   setReplaceConfirmed(false);
                 }}
-                className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[#9CA0A8] hover:text-[#F5F5F7] hover:bg-[#1E1E24] cursor-pointer"
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -4387,31 +4387,31 @@ export default function BiometricDevices({ onNavigate = null }) {
             <form onSubmit={handleConfirmReplaceDevice} className="flex-1 flex flex-col min-h-0 text-xs">
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
                 {replaceError && (
-                  <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-[#FF6A5E]">
+                  <div className="p-3 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-primary)] text-[#FF6A5E]">
                     {replaceError}
                   </div>
                 )}
 
-                <div className="bg-[#111114] border border-[#2A2A32] rounded-lg p-3.5 space-y-2">
-                  <span className="text-[11px] font-semibold text-[#9CA0A8] block">Existing Device</span>
+                <div className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg p-3.5 space-y-2">
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)] block">Existing Device</span>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Name</span>
-                      <span className="font-medium text-[#F5F5F7]">{replacePreview?.deviceName || replaceModalDevice.deviceName}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Name</span>
+                      <span className="font-medium text-[var(--text-primary)]">{replacePreview?.deviceName || replaceModalDevice.deviceName}</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Serial Number</span>
-                      <span className="font-mono text-[#F5F5F7]">{replacePreview?.serialNumber || replaceModalDevice.serialNumber}</span>
+                      <span className="text-[11px] text-[var(--text-muted)] block">Serial Number</span>
+                      <span className="font-mono text-[var(--text-primary)]">{replacePreview?.serialNumber || replaceModalDevice.serialNumber}</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Associated Members</span>
-                      <span className="font-mono text-[#F5F5F7]">
+                      <span className="text-[11px] text-[var(--text-muted)] block">Associated Members</span>
+                      <span className="font-mono text-[var(--text-primary)]">
                         {replacePreviewLoading ? 'Loading...' : replacePreview?.associatedMembersCount ?? 0}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-[#9CA0A8] block">Pending Sync Tasks</span>
-                      <span className="font-mono text-[#F5F5F7]">
+                      <span className="text-[11px] text-[var(--text-muted)] block">Pending Sync Tasks</span>
+                      <span className="font-mono text-[var(--text-primary)]">
                         {replacePreviewLoading ? 'Checking...' : replacePreview?.pendingSyncCount ?? 0}
                       </span>
                     </div>
@@ -4419,58 +4419,58 @@ export default function BiometricDevices({ onNavigate = null }) {
                 </div>
 
                 <div className="space-y-3">
-                  <span className="text-[11px] font-semibold text-[#F5F5F7] block">Replacement Hardware Details</span>
+                  <span className="text-[11px] font-semibold text-[var(--text-primary)] block">Replacement Hardware Details</span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">New Serial Number *</label>
+                      <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">New Serial Number *</label>
                       <input
                         type="text"
                         required
                         value={replaceForm.newSerialNumber}
                         onChange={(e) => setReplaceForm({ ...replaceForm, newSerialNumber: e.target.value })}
                         placeholder="Enter new serial number"
-                        className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono"
+                        className="w-full min-h-[40px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)] font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">New Local IP Address</label>
+                      <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">New Local IP Address</label>
                       <input
                         type="text"
                         value={replaceForm.localIp}
                         onChange={(e) => setReplaceForm({ ...replaceForm, localIp: e.target.value })}
                         placeholder="e.g. 192.168.1.55"
-                        className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono"
+                        className="w-full min-h-[40px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)] font-mono"
                       />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Manufacturer</label>
+                      <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">Manufacturer</label>
                       <input
                         type="text"
                         value={replaceForm.manufacturer}
                         onChange={(e) => setReplaceForm({ ...replaceForm, manufacturer: e.target.value })}
-                        className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                        className="w-full min-h-[40px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Model</label>
+                      <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">Model</label>
                       <input
                         type="text"
                         value={replaceForm.model}
                         onChange={(e) => setReplaceForm({ ...replaceForm, model: e.target.value })}
-                        className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                        className="w-full min-h-[40px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)]"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Replacement Reason (Optional)</label>
+                    <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">Replacement Reason (Optional)</label>
                     <input
                       type="text"
                       value={replaceForm.replacementReason}
                       onChange={(e) => setReplaceForm({ ...replaceForm, replacementReason: e.target.value })}
                       placeholder="e.g. Hardware upgrade or sensor failure"
-                      className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                      className="w-full min-h-[40px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 text-[var(--text-primary)]"
                     />
                   </div>
                 </div>
@@ -4485,7 +4485,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                     checked={replaceConfirmed}
                     disabled={replacingDevice}
                     onChange={(e) => setReplaceConfirmed(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 rounded border-[#2A2A32] accent-[#F03B2E] cursor-pointer"
+                    className="mt-0.5 w-4 h-4 rounded border-[var(--border-primary)] accent-[#F03B2E] cursor-pointer"
                   />
                   <span>
                     I confirm replacing this biometric device and migrating its active member mappings to the new serial number.
@@ -4493,7 +4493,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 </label>
               </div>
 
-              <div className="px-5 py-3.5 border-t border-[#2A2A32] bg-[#111114] flex justify-end gap-2 shrink-0">
+              <div className="px-5 py-3.5 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   disabled={replacingDevice}
@@ -4502,14 +4502,14 @@ export default function BiometricDevices({ onNavigate = null }) {
                     setReplacePreview(null);
                     setReplaceConfirmed(false);
                   }}
-                  className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#9CA0A8] font-medium cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-muted)] font-medium cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!replaceConfirmed || replacingDevice}
-                  className="min-h-[40px] px-5 py-2 rounded-lg bg-[#F03B2E] hover:bg-[#D62E1F] disabled:opacity-45 text-white font-medium cursor-pointer"
+                  className="min-h-[40px] px-5 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-solid)] disabled:opacity-45 text-white font-medium cursor-pointer"
                 >
                   {replacingDevice ? 'Replacing...' : 'Replace Device'}
                 </button>
@@ -4522,14 +4522,14 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* ── CONFIRM DIALOG ── */}
       {confirmDialog && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={() => setConfirmDialog(null)}>
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg max-w-sm w-full p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg max-w-sm w-full p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
             <h4 className="mm-page-title text-lg">{confirmDialog.title}</h4>
-            <p className="text-xs text-[#9CA0A8]">{confirmDialog.description}</p>
+            <p className="text-xs text-[var(--text-muted)]">{confirmDialog.description}</p>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setConfirmDialog(null)} className="min-h-[40px] px-4 py-2 rounded-xl bg-[#1E1E24] text-xs font-bold uppercase text-[#9CA0A8] cursor-pointer">
+              <button type="button" onClick={() => setConfirmDialog(null)} className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--bg-elevated)] text-xs font-bold uppercase text-[var(--text-muted)] cursor-pointer">
                 Cancel
               </button>
-              <button type="button" onClick={confirmDialog.onConfirm} className="min-h-[40px] px-4 py-2 rounded-xl bg-[#F03B2E] text-xs font-bold uppercase text-white cursor-pointer">
+              <button type="button" onClick={confirmDialog.onConfirm} className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--accent-solid)] text-xs font-bold uppercase text-white cursor-pointer">
                 {confirmDialog.confirmLabel}
               </button>
             </div>
@@ -4550,17 +4550,17 @@ export default function BiometricDevices({ onNavigate = null }) {
           }}
         >
           <div
-            className="bg-[#16161A] border border-[#2A2A32] rounded-lg max-w-lg w-full p-5 sm:p-6 space-y-4"
+            className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg max-w-lg w-full p-5 sm:p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#F03B2E]/15 border border-[#F03B2E]/35 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[var(--accent-solid)]/15 border border-[var(--accent-primary)]/35 flex items-center justify-center shrink-0">
                   <Trash2 className="w-4 h-4 text-[#FF493B]" />
                 </div>
                 <div>
-                  <h4 className="mm-page-title text-lg text-[#F5F5F7]">Delete Biometric Device</h4>
-                  <p className="text-xs text-[#9CA0A8]">Review device details before removing this registration</p>
+                  <h4 className="mm-page-title text-lg text-[var(--text-primary)]">Delete Biometric Device</h4>
+                  <p className="text-xs text-[var(--text-muted)]">Review device details before removing this registration</p>
                 </div>
               </div>
               <button
@@ -4571,52 +4571,52 @@ export default function BiometricDevices({ onNavigate = null }) {
                   setDeletePreview(null);
                   setDeleteConfirmed(false);
                 }}
-                className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[#9CA0A8] hover:text-[#F5F5F7] hover:bg-[#1E1E24] disabled:opacity-50 cursor-pointer"
+                className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] disabled:opacity-50 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="bg-[#111114] border border-[#2A2A32] rounded-xl p-3.5 space-y-2 text-xs">
+            <div className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl p-3.5 space-y-2 text-xs">
               <div className="flex justify-between gap-3">
-                <span className="text-[#9CA0A8]">Device Name</span>
-                <span className="font-semibold text-[#F5F5F7] text-right">
+                <span className="text-[var(--text-muted)]">Device Name</span>
+                <span className="font-semibold text-[var(--text-primary)] text-right">
                   {deletePreview?.deviceName || deleteModalDevice.deviceName}
                 </span>
               </div>
               <div className="flex justify-between gap-3">
-                <span className="text-[#9CA0A8]">Serial Number</span>
-                <span className="font-mono text-[#F5F5F7]">
+                <span className="text-[var(--text-muted)]">Serial Number</span>
+                <span className="font-mono text-[var(--text-primary)]">
                   {deletePreview?.serialNumber || deleteModalDevice.serialNumber}
                 </span>
               </div>
               <div className="flex justify-between gap-3">
-                <span className="text-[#9CA0A8]">Branch</span>
-                <span className="text-[#F5F5F7]">
+                <span className="text-[var(--text-muted)]">Branch</span>
+                <span className="text-[var(--text-primary)]">
                   {deletePreview?.branchName || deleteModalDevice.branchId?.name || 'Branch'}
                 </span>
               </div>
               <div className="flex justify-between gap-3">
-                <span className="text-[#9CA0A8]">IP Address</span>
-                <span className="font-mono text-[#F5F5F7]">
+                <span className="text-[var(--text-muted)]">IP Address</span>
+                <span className="font-mono text-[var(--text-primary)]">
                   {deletePreview?.ipAddress || deleteModalDevice.localIp || '—'}
                 </span>
               </div>
               <div className="flex justify-between gap-3 items-center">
-                <span className="text-[#9CA0A8]">Connection Status</span>
-                <span className="font-mono font-bold text-[#F5F5F7]">
+                <span className="text-[var(--text-muted)]">Connection Status</span>
+                <span className="font-mono font-bold text-[var(--text-primary)]">
                   {deletePreview?.connectionStatus || deleteModalDevice.effectiveStatus || 'OFFLINE'}
                 </span>
               </div>
               <div className="flex justify-between gap-3">
-                <span className="text-[#9CA0A8]">Associated Members</span>
-                <span className="font-mono text-[#F5F5F7]">
+                <span className="text-[var(--text-muted)]">Associated Members</span>
+                <span className="font-mono text-[var(--text-primary)]">
                   {deletePreviewLoading ? 'Loading...' : deletePreview?.associatedMembersCount ?? 0}
                 </span>
               </div>
               <div className="flex justify-between gap-3">
-                <span className="text-[#9CA0A8]">Pending Synchronization</span>
-                <span className="font-mono text-[#F5F5F7]">
+                <span className="text-[var(--text-muted)]">Pending Synchronization</span>
+                <span className="font-mono text-[var(--text-primary)]">
                   {deletePreviewLoading
                     ? 'Checking...'
                     : (deletePreview?.pendingSyncCount ?? 0) > 0
@@ -4626,7 +4626,7 @@ export default function BiometricDevices({ onNavigate = null }) {
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#F03B2E]/10 border border-[#F03B2E]/30 text-xs text-[#F5F5F7] leading-relaxed">
+            <div className="p-3.5 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-primary)]/30 text-xs text-[var(--text-primary)] leading-relaxed">
               Deleting this device will remove it from your GymOS account and stop future attendance synchronization. Existing member profiles, biometric attendance history, and financial records will remain unaffected.
             </div>
 
@@ -4636,7 +4636,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 checked={deleteConfirmed}
                 disabled={deletingDevice}
                 onChange={(e) => setDeleteConfirmed(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded border-[#2A2A32] accent-[#F03B2E] cursor-pointer"
+                className="mt-0.5 w-4 h-4 rounded border-[var(--border-primary)] accent-[#F03B2E] cursor-pointer"
               />
               <span>
                 I confirm that I want to delete this device registration from GymOS. Stored data on the physical biometric machine will not be erased.
@@ -4652,7 +4652,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                   setDeletePreview(null);
                   setDeleteConfirmed(false);
                 }}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase text-[#9CA0A8] disabled:opacity-50 cursor-pointer"
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-bold uppercase text-[var(--text-muted)] disabled:opacity-50 cursor-pointer"
               >
                 Cancel
               </button>
@@ -4660,7 +4660,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 type="button"
                 disabled={!deleteConfirmed || deletingDevice}
                 onClick={handleConfirmDeleteDevice}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-[#D62E1F] hover:bg-[#B82518] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold uppercase text-white inline-flex items-center gap-2 cursor-pointer"
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold uppercase text-white inline-flex items-center gap-2 cursor-pointer"
               >
                 {deletingDevice ? (
                   <>

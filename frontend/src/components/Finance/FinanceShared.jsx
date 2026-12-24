@@ -76,7 +76,7 @@ export const InvoiceStatusBadge = ({ status }) => {
     PAID: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400',
     PARTIALLY_PAID: 'bg-amber-500/15 border-amber-500/35 text-amber-400',
     PENDING: 'bg-rose-500/15 border-rose-500/35 text-rose-400',
-    CANCELLED: 'bg-[#1E1E24] border-[#2A2A32] text-[#9CA0A8]',
+    CANCELLED: 'bg-[var(--bg-elevated)] border-[var(--border-primary)] text-[var(--text-muted)]',
     REFUNDED: 'bg-blue-500/15 border-blue-500/35 text-blue-400',
   };
   return (
@@ -96,9 +96,9 @@ export const ExportButtons = ({ onCSV, onExcel, onPrint }) => (
       <button
         type="button"
         onClick={onCSV}
-        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold uppercase bg-[#16161A] hover:bg-[#1E1E24] text-[#F5F5F7] border border-[#2A2A32] cursor-pointer transition-colors"
+        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold uppercase bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-primary)] cursor-pointer transition-colors"
       >
-        <Download className="w-3.5 h-3.5 text-[#F24B3D]" />
+        <Download className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
         <span>CSV</span>
       </button>
     )}
@@ -106,7 +106,7 @@ export const ExportButtons = ({ onCSV, onExcel, onPrint }) => (
       <button
         type="button"
         onClick={onExcel}
-        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold uppercase bg-[#16161A] hover:bg-[#1E1E24] text-[#F5F5F7] border border-[#2A2A32] cursor-pointer transition-colors"
+        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold uppercase bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-primary)] cursor-pointer transition-colors"
       >
         <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
         <span>Excel</span>
@@ -116,9 +116,9 @@ export const ExportButtons = ({ onCSV, onExcel, onPrint }) => (
       <button
         type="button"
         onClick={onPrint}
-        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold uppercase bg-[#16161A] hover:bg-[#1E1E24] text-[#F5F5F7] border border-[#2A2A32] cursor-pointer transition-colors"
+        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold uppercase bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-primary)] cursor-pointer transition-colors"
       >
-        <Printer className="w-3.5 h-3.5 text-[#9CA0A8]" />
+        <Printer className="w-3.5 h-3.5 text-[var(--text-muted)]" />
         <span>Print</span>
       </button>
     )}
@@ -126,10 +126,10 @@ export const ExportButtons = ({ onCSV, onExcel, onPrint }) => (
 );
 
 export const EmptyFinanceState = ({ title = 'No financial transactions yet.', subtitle = 'Real invoices, payments, and expenses from MongoDB will appear here once recorded.' }) => (
-  <div className="p-10 text-center bg-[#16161A] border border-[#2A2A32] rounded-lg flex flex-col items-center justify-center gap-2">
-    <Receipt className="w-9 h-9 text-[#9CA0A8]" />
-    <p className="text-sm font-bold text-[#F5F5F7]">{title}</p>
-    <p className="text-xs text-[#9CA0A8] max-w-md">{subtitle}</p>
+  <div className="p-10 text-center bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg flex flex-col items-center justify-center gap-2">
+    <Receipt className="w-9 h-9 text-[var(--text-muted)]" />
+    <p className="text-sm font-bold text-[var(--text-primary)]">{title}</p>
+    <p className="text-xs text-[var(--text-muted)] max-w-md">{subtitle}</p>
   </div>
 );
 
@@ -296,38 +296,38 @@ export function RecordPaymentModal({ invoice, paymentMethods = [], onClose, onSu
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden shadow-lg my-auto">
-        <div className="p-5 bg-[#111114] border-b border-[#2A2A32] flex items-center justify-between">
+      <div className="w-full max-w-md bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden shadow-lg my-auto">
+        <div className="p-5 bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-mono uppercase text-[#F24B3D] font-bold">
+            <span className="text-[11px] font-mono uppercase text-[var(--accent-primary)] font-bold">
               RECORD PARTIAL OR FULL PAYMENT
             </span>
-            <h3 className="text-base font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
+            <h3 className="text-base font-bold uppercase text-[var(--text-primary)]">
               {invoice.invoiceNumber}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer"
+            className="p-2 rounded-lg bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-[#111114] border border-[#2A2A32] text-center">
+          <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-center">
             <div>
-              <span className="block text-[11px] font-mono text-[#9CA0A8]">INVOICE</span>
-              <span className="text-xs font-bold text-[#F5F5F7] tabular-nums">{formatINR(invoice.totalAmount)}</span>
+              <span className="block text-[11px] font-mono text-[var(--text-muted)]">INVOICE</span>
+              <span className="text-xs font-bold text-[var(--text-primary)] tabular-nums">{formatINR(invoice.totalAmount)}</span>
             </div>
             <div>
-              <span className="block text-[11px] font-mono text-[#9CA0A8]">PAID</span>
+              <span className="block text-[11px] font-mono text-[var(--text-muted)]">PAID</span>
               <span className="text-xs font-bold text-emerald-400 tabular-nums">{formatINR(invoice.paidAmount)}</span>
             </div>
             <div>
-              <span className="block text-[11px] font-mono text-[#9CA0A8]">BALANCE</span>
-              <span className="text-xs font-bold text-[#F24B3D] tabular-nums">{formatINR(invoice.balanceAmount)}</span>
+              <span className="block text-[11px] font-mono text-[var(--text-muted)]">BALANCE</span>
+              <span className="text-xs font-bold text-[var(--accent-primary)] tabular-nums">{formatINR(invoice.balanceAmount)}</span>
             </div>
           </div>
 
@@ -339,7 +339,7 @@ export function RecordPaymentModal({ invoice, paymentMethods = [], onClose, onSu
           )}
 
           <div>
-            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
+            <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">
               Amount (INR ₹) *
             </label>
             <input
@@ -350,19 +350,19 @@ export function RecordPaymentModal({ invoice, paymentMethods = [], onClose, onSu
               required
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3.5 py-2 text-xs text-[var(--text-primary)] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">
                 Payment Method *
               </label>
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
               >
                 {activeMethods.map((m) => (
                   <option key={m.code} value={m.code}>
@@ -372,7 +372,7 @@ export function RecordPaymentModal({ invoice, paymentMethods = [], onClose, onSu
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">
                 Payment Date *
               </label>
               <input
@@ -380,13 +380,13 @@ export function RecordPaymentModal({ invoice, paymentMethods = [], onClose, onSu
                 required
                 value={paymentDate}
                 onChange={(e) => setPaymentDate(e.target.value)}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
+            <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">
               Reference Number (UPI/Txn/Cheque)
             </label>
             <input
@@ -394,33 +394,33 @@ export function RecordPaymentModal({ invoice, paymentMethods = [], onClose, onSu
               placeholder="Optional transaction reference"
               value={referenceNumber}
               onChange={(e) => setReferenceNumber(e.target.value)}
-              className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3.5 py-2 text-xs text-[var(--text-primary)] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Notes</label>
+            <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Notes</label>
             <textarea
               rows="2"
               placeholder="Optional settlement note"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3.5 py-2 text-xs text-[var(--text-primary)] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#2A2A32]">
+          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-primary)]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-[#1E1E24] text-xs font-bold uppercase text-[#9CA0A8] cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[var(--bg-elevated)] text-xs font-bold uppercase text-[var(--text-muted)] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-xs font-bold uppercase text-white cursor-pointer disabled:opacity-60"
+              className="px-5 py-2 rounded-xl bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-xs font-bold uppercase text-white cursor-pointer disabled:opacity-60"
             >
               {submitting ? 'Saving...' : 'Confirm Payment'}
             </button>
@@ -490,18 +490,18 @@ export function InvoiceDetailModal({ invoiceId, onClose, onRecordPayment, onView
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-2xl bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden shadow-lg my-auto">
-        <div className="p-5 bg-[#111114] border-b border-[#2A2A32] flex items-center justify-between">
+      <div className="w-full max-w-2xl bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden shadow-lg my-auto">
+        <div className="p-5 bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-mono uppercase text-[#F24B3D] font-bold">INVOICE RECORD</span>
-            <h3 className="text-lg font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
+            <span className="text-[11px] font-mono uppercase text-[var(--accent-primary)] font-bold">INVOICE RECORD</span>
+            <h3 className="text-lg font-bold uppercase text-[var(--text-primary)]">
               {inv?.invoiceNumber || 'Loading...'}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer"
+            className="p-2 rounded-lg bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -509,25 +509,25 @@ export function InvoiceDetailModal({ invoiceId, onClose, onRecordPayment, onView
 
         <div className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
           {loading || !inv ? (
-            <div className="py-12 text-center text-xs text-[#9CA0A8]">Loading invoice details...</div>
+            <div className="py-12 text-center text-xs text-[var(--text-muted)]">Loading invoice details...</div>
           ) : (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-[#111114] border border-[#2A2A32] text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs">
                 <div>
-                  <span className="block text-[11px] font-mono text-[#9CA0A8]">MEMBER</span>
+                  <span className="block text-[11px] font-mono text-[var(--text-muted)]">MEMBER</span>
                   <span className="font-bold text-[var(--text-primary)]">{resolveInvoiceMemberName(inv)}</span>
-                  <span className="block text-[11px] text-[#9CA0A8]">{inv.clientId?.phone || ''}</span>
+                  <span className="block text-[11px] text-[var(--text-muted)]">{inv.clientId?.phone || ''}</span>
                 </div>
                 <div>
-                  <span className="block text-[11px] font-mono text-[#9CA0A8]">BRANCH</span>
-                  <span className="font-bold text-[#F5F5F7]">{inv.branchId?.city || '—'}</span>
+                  <span className="block text-[11px] font-mono text-[var(--text-muted)]">BRANCH</span>
+                  <span className="font-bold text-[var(--text-primary)]">{inv.branchId?.city || '—'}</span>
                 </div>
                 <div>
-                  <span className="block text-[11px] font-mono text-[#9CA0A8]">DATE (IST)</span>
-                  <span className="font-semibold text-[#F5F5F7]">{formatISTDate(inv.invoiceDate)}</span>
+                  <span className="block text-[11px] font-mono text-[var(--text-muted)]">DATE (IST)</span>
+                  <span className="font-semibold text-[var(--text-primary)]">{formatISTDate(inv.invoiceDate)}</span>
                 </div>
                 <div>
-                  <span className="block text-[11px] font-mono text-[#9CA0A8]">STATUS</span>
+                  <span className="block text-[11px] font-mono text-[var(--text-muted)]">STATUS</span>
                   <div className="mt-0.5">
                     <InvoiceStatusBadge status={inv.status} />
                   </div>
@@ -535,34 +535,34 @@ export function InvoiceDetailModal({ invoiceId, onClose, onRecordPayment, onView
               </div>
 
               {/* Line Items & Breakdown */}
-              <div className="rounded-xl border border-[#2A2A32] overflow-x-auto">
+              <div className="rounded-xl border border-[var(--border-primary)] overflow-x-auto">
                 <table className="w-full text-xs">
-                  <thead className="bg-[#111114] text-[#9CA0A8] font-mono uppercase text-[11px]">
+                  <thead className="bg-[var(--bg-secondary)] text-[var(--text-muted)] font-mono uppercase text-[11px]">
                     <tr>
                       <th className="text-left px-4 py-2.5">Description</th>
                       <th className="text-right px-4 py-2.5">Amount</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1E1E24]">
+                  <tbody className="divide-y divide-[var(--border-secondary)]">
                     {(inv.items?.length ? inv.items : [{ title: inv.description, amount: inv.subtotal }]).map((item, idx) => (
                       <tr key={idx}>
-                        <td className="px-4 py-2.5 text-[#F5F5F7]">{item.title}</td>
-                        <td className="px-4 py-2.5 text-right font-mono text-[#F5F5F7] tabular-nums">{formatINR(item.amount)}</td>
+                        <td className="px-4 py-2.5 text-[var(--text-primary)]">{item.title}</td>
+                        <td className="px-4 py-2.5 text-right font-mono text-[var(--text-primary)] tabular-nums">{formatINR(item.amount)}</td>
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot className="bg-[#111114] border-t border-[#2A2A32] font-bold">
+                  <tfoot className="bg-[var(--bg-secondary)] border-t border-[var(--border-primary)] font-bold">
                     <tr>
-                      <td className="px-4 py-2.5 text-[#F5F5F7]">Total Amount</td>
-                      <td className="px-4 py-2.5 text-right font-mono text-[#F5F5F7] tabular-nums">{formatINR(inv.totalAmount)}</td>
+                      <td className="px-4 py-2.5 text-[var(--text-primary)]">Total Amount</td>
+                      <td className="px-4 py-2.5 text-right font-mono text-[var(--text-primary)] tabular-nums">{formatINR(inv.totalAmount)}</td>
                     </tr>
                     <tr>
                       <td className="px-4 py-2 text-emerald-400">Paid Amount</td>
                       <td className="px-4 py-2 text-right font-mono text-emerald-400 tabular-nums">{formatINR(inv.paidAmount)}</td>
                     </tr>
                     <tr>
-                      <td className="px-4 py-2.5 text-[#F24B3D]">Balance Due</td>
-                      <td className="px-4 py-2.5 text-right font-mono text-[#F24B3D] tabular-nums">{formatINR(inv.balanceAmount)}</td>
+                      <td className="px-4 py-2.5 text-[var(--accent-primary)]">Balance Due</td>
+                      <td className="px-4 py-2.5 text-right font-mono text-[var(--accent-primary)] tabular-nums">{formatINR(inv.balanceAmount)}</td>
                     </tr>
                   </tfoot>
                 </table>
@@ -570,26 +570,26 @@ export function InvoiceDetailModal({ invoiceId, onClose, onRecordPayment, onView
 
               {/* Linked Payments & Receipts */}
               <div className="space-y-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#F5F5F7]">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
                   Linked Payments ({payments.length})
                 </h4>
                 {payments.length === 0 ? (
-                  <p className="text-xs text-[#9CA0A8]">No payments recorded against this invoice yet.</p>
+                  <p className="text-xs text-[var(--text-muted)]">No payments recorded against this invoice yet.</p>
                 ) : (
                   <div className="space-y-2">
                     {payments.map((p) => (
                       <div
                         key={p._id}
-                        className="p-3 rounded-xl bg-[#111114] border border-[#2A2A32] flex flex-wrap items-center justify-between gap-2 text-xs"
+                        className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] flex flex-wrap items-center justify-between gap-2 text-xs"
                       >
                         <div>
-                          <span className="font-mono font-bold text-[#F5F5F7]">
+                          <span className="font-mono font-bold text-[var(--text-primary)]">
                             {p.receiptNumber || p.transactionId}
                           </span>
-                          <span className="mx-2 text-[#9CA0A8]">•</span>
-                          <span className="text-[#9CA0A8]">{p.paymentMethod}</span>
-                          <span className="mx-2 text-[#9CA0A8]">•</span>
-                          <span className="text-[#9CA0A8]">{formatISTDateTime(p.date)}</span>
+                          <span className="mx-2 text-[var(--text-muted)]">•</span>
+                          <span className="text-[var(--text-muted)]">{p.paymentMethod}</span>
+                          <span className="mx-2 text-[var(--text-muted)]">•</span>
+                          <span className="text-[var(--text-muted)]">{formatISTDateTime(p.date)}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="font-mono font-bold text-emerald-400 tabular-nums">{formatINR(p.amount)}</span>
@@ -601,7 +601,7 @@ export function InvoiceDetailModal({ invoiceId, onClose, onRecordPayment, onView
                                 const res = await financeService.getPaymentReceipt(p._id);
                                 onViewReceipt && onViewReceipt(res.receipt);
                               }}
-                              className="px-2.5 py-1 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] text-[11px] font-bold uppercase text-[#F5F5F7] border border-[#2A2A32] cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-bold uppercase text-[var(--text-primary)] border border-[var(--border-primary)] cursor-pointer"
                             >
                               Receipt
                             </button>
@@ -616,17 +616,17 @@ export function InvoiceDetailModal({ invoiceId, onClose, onRecordPayment, onView
               {/* Audit Trail */}
               {inv.auditLogs?.length > 0 && (
                 <div className="space-y-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#9CA0A8] flex items-center gap-1.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
                     <History className="w-3.5 h-3.5" />
                     <span>Audit Trail</span>
                   </h4>
                   <div className="space-y-1.5 max-h-36 overflow-y-auto">
                     {inv.auditLogs.map((log, i) => (
-                      <div key={i} className="text-[11px] p-2 rounded-lg bg-[#111114] border border-[#1E1E24] flex justify-between gap-2">
-                        <span className="text-[#9CA0A8]">
-                          <strong className="text-[#F5F5F7]">{log.action}</strong> — {log.reason}
+                      <div key={i} className="text-[11px] p-2 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)] flex justify-between gap-2">
+                        <span className="text-[var(--text-muted)]">
+                          <strong className="text-[var(--text-primary)]">{log.action}</strong> — {log.reason}
                         </span>
-                        <span className="font-mono text-[#9CA0A8] shrink-0">{formatISTDateTime(log.timestamp)}</span>
+                        <span className="font-mono text-[var(--text-muted)] shrink-0">{formatISTDateTime(log.timestamp)}</span>
                       </div>
                     ))}
                   </div>
@@ -634,12 +634,12 @@ export function InvoiceDetailModal({ invoiceId, onClose, onRecordPayment, onView
               )}
 
               {/* Actions */}
-              <div className="flex flex-wrap justify-between gap-2 pt-3 border-t border-[#2A2A32]">
+              <div className="flex flex-wrap justify-between gap-2 pt-3 border-t border-[var(--border-primary)]">
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => printDocumentHtml(getInvoicePrintHtml(inv))}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1E1E24] text-xs font-bold uppercase text-[#F5F5F7] border border-[#2A2A32] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--bg-elevated)] text-xs font-bold uppercase text-[var(--text-primary)] border border-[var(--border-primary)] cursor-pointer"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     <span>Print</span>
@@ -647,7 +647,7 @@ export function InvoiceDetailModal({ invoiceId, onClose, onRecordPayment, onView
                   <button
                     type="button"
                     onClick={() => downloadThermalPdf(inv, 'INVOICE')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1E1E24] text-xs font-bold uppercase text-[#F5F5F7] border border-[#2A2A32] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--bg-elevated)] text-xs font-bold uppercase text-[var(--text-primary)] border border-[var(--border-primary)] cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>PDF</span>
@@ -681,7 +681,7 @@ export function InvoiceDetailModal({ invoiceId, onClose, onRecordPayment, onView
                     <button
                       type="button"
                       onClick={() => onRecordPayment && onRecordPayment(inv)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-xs font-bold uppercase text-white cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-xs font-bold uppercase text-white cursor-pointer"
                     >
                       <CreditCard className="w-3.5 h-3.5" />
                       <span>Record Payment</span>
@@ -775,15 +775,15 @@ export function CreateInvoiceModal({ branches = [], clients = [], config = null,
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-xl bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden shadow-lg my-auto">
-        <div className="p-5 bg-[#111114] border-b border-[#2A2A32] flex items-center justify-between">
+      <div className="w-full max-w-xl bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden shadow-lg my-auto">
+        <div className="p-5 bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-mono uppercase text-[#F24B3D] font-bold">BILLABLE TRANSACTION</span>
-            <h3 className="text-lg font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
+            <span className="text-[11px] font-mono uppercase text-[var(--accent-primary)] font-bold">BILLABLE TRANSACTION</span>
+            <h3 className="text-lg font-bold uppercase text-[var(--text-primary)]">
               Create New Invoice
             </h3>
           </div>
-          <button type="button" onClick={onClose} className="p-2 rounded-lg bg-[#1E1E24] text-[#9CA0A8] cursor-pointer">
+          <button type="button" onClick={onClose} className="p-2 rounded-lg bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -795,12 +795,12 @@ export function CreateInvoiceModal({ branches = [], clients = [], config = null,
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Member *</label>
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Member *</label>
               <select
                 required
                 value={clientId}
                 onChange={(e) => handleClientChange(e.target.value)}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]"
               >
                 <option value="">Select Member...</option>
                 {clients.map((c) => (
@@ -811,12 +811,12 @@ export function CreateInvoiceModal({ branches = [], clients = [], config = null,
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Branch *</label>
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Branch *</label>
               <select
                 required
                 value={branchId}
                 onChange={(e) => setBranchId(e.target.value)}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]"
               >
                 <option value="">Select Branch...</option>
                 {branches.map((b) => (
@@ -830,11 +830,11 @@ export function CreateInvoiceModal({ branches = [], clients = [], config = null,
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Service Category *</label>
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Service Category *</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]"
               >
                 <option value="MEMBERSHIP_PURCHASE">Membership Purchase</option>
                 <option value="MEMBERSHIP_RENEWAL">Membership Renewal</option>
@@ -844,32 +844,32 @@ export function CreateInvoiceModal({ branches = [], clients = [], config = null,
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Invoice Date *</label>
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Invoice Date *</label>
               <input
                 type="date"
                 required
                 value={invoiceDate}
                 onChange={(e) => setInvoiceDate(e.target.value)}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Description *</label>
+            <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Description *</label>
             <input
               type="text"
               required
               placeholder="e.g. 6 Months Strength Membership + PT Assessment"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-[#F5F5F7]"
+              className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3.5 py-2 text-[var(--text-primary)]"
             />
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Base Amount *</label>
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Base Amount *</label>
               <input
                 type="number"
                 min="0"
@@ -877,46 +877,46 @@ export function CreateInvoiceModal({ branches = [], clients = [], config = null,
                 required
                 value={subtotal}
                 onChange={(e) => setSubtotal(e.target.value)}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Joining Fee</label>
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Joining Fee</label>
               <input
                 type="number"
                 min="0"
                 step="0.01"
                 value={joiningFee}
                 onChange={(e) => setJoiningFee(e.target.value)}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Extra Charges</label>
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Extra Charges</label>
               <input
                 type="number"
                 min="0"
                 step="0.01"
                 value={additionalCharges}
                 onChange={(e) => setAdditionalCharges(e.target.value)}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Discount (-)</label>
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Discount (-)</label>
               <input
                 type="number"
                 min="0"
                 step="0.01"
                 value={discount}
                 onChange={(e) => setDiscount(e.target.value)}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]"
               />
             </div>
           </div>
 
           {config?.invoiceSettings?.gstEnabled && (
-            <label className="flex items-center gap-2 text-xs text-[#9CA0A8] cursor-pointer">
+            <label className="flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={applyTax}
@@ -927,14 +927,14 @@ export function CreateInvoiceModal({ branches = [], clients = [], config = null,
             </label>
           )}
 
-          <div className="p-3 rounded-xl bg-[#111114] border border-[#2A2A32] flex items-center justify-between">
-            <span className="font-mono uppercase text-[#9CA0A8]">Final Invoice Total</span>
-            <span className="text-base font-bold font-mono text-[#F5F5F7] tabular-nums">{formatINR(computedTotal)}</span>
+          <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] flex items-center justify-between">
+            <span className="font-mono uppercase text-[var(--text-muted)]">Final Invoice Total</span>
+            <span className="text-base font-bold font-mono text-[var(--text-primary)] tabular-nums">{formatINR(computedTotal)}</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">
                 Initial Paid Amount (blank = Full, 0 = Pending)
               </label>
               <input
@@ -945,15 +945,15 @@ export function CreateInvoiceModal({ branches = [], clients = [], config = null,
                 placeholder={`Default: ${computedTotal}`}
                 value={paidAmount}
                 onChange={(e) => setPaidAmount(e.target.value)}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Payment Method</label>
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Payment Method</label>
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]"
               >
                 {(activeMethods.length ? activeMethods : [{ code: 'CASH', label: 'Cash' }, { code: 'UPI', label: 'UPI' }, { code: 'CARD', label: 'Card' }]).map((m) => (
                   <option key={m.code} value={m.code}>
@@ -966,33 +966,33 @@ export function CreateInvoiceModal({ branches = [], clients = [], config = null,
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Reference No</label>
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Reference No</label>
               <input
                 type="text"
                 value={referenceNumber}
                 onChange={(e) => setReferenceNumber(e.target.value)}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Notes</label>
+              <label className="block text-[11px] font-mono uppercase text-[var(--text-muted)] mb-1">Notes</label>
               <input
                 type="text"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-[#F5F5F7]"
+                className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-[var(--text-primary)]"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-[#2A2A32]">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#1E1E24] font-bold uppercase text-[#9CA0A8] cursor-pointer">
+          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border-primary)]">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[var(--bg-elevated)] font-bold uppercase text-[var(--text-muted)] cursor-pointer">
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] font-bold uppercase text-white cursor-pointer disabled:opacity-60"
+              className="px-5 py-2 rounded-xl bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] font-bold uppercase text-white cursor-pointer disabled:opacity-60"
             >
               {submitting ? 'Generating...' : 'Generate Invoice'}
             </button>
