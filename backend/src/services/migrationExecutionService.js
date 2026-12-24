@@ -686,7 +686,16 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
     return found;
   };
 
-  const CATEGORY_ORDER = ['MEMBERS', 'BIOMETRIC_MAPPINGS', 'TRAINERS', 'EMPLOYEES', 'MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE'];
+  const CATEGORY_ORDER = [
+    'MEMBERSHIP_PLANS',
+    'MEMBERS',
+    'BIOMETRIC_MAPPINGS',
+    'TRAINERS',
+    'EMPLOYEES',
+    'MEMBERSHIPS',
+    'PAYMENTS',
+    'ATTENDANCE',
+  ];
   let maxNumericImported = 0;
 
   let totalCommittedOutboxEvents = 0;
@@ -955,7 +964,75 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
 
           const d = rec.normalizedData || {};
 
-          if (category === 'MEMBERS') {
+          if (category === 'MEMBERSHIP_PLANS') {
+            const srcPlanId = String(d.sourcePlanId || '').trim();
+            const srcPlatform = String(session.sourcePlatform || session.config?.sourcePlatform || '').trim();
+            const planNameClean = String(d.planName || '').trim();
+            if (!planNameClean) throw new Error('Plan name is required.');
+
+            const existingPlan =
+              (srcPlanId &&
+                plans.find(
+                  (p) =>
+                    String(p.sourcePlanId || '').trim().toUpperCase() === srcPlanId.toUpperCase() &&
+                    String(p.sourcePlatform || '').trim().toUpperCase() === srcPlatform.toUpperCase()
+                )) ||
+              planByName.get(planNameClean.toLowerCase()) ||
+              null;
+
+            if (existingPlan) {
+              const durMismatch = d.durationDays !== null && d.durationDays !== undefined && existingPlan.durationDays !== d.durationDays;
+              const priceMismatch = d.price !== null && d.price !== undefined && existingPlan.price !== d.price;
+              if (durMismatch || priceMismatch) {
+                throw new Error(
+                  `Plan "${planNameClean}" conflicts with existing plan (${existingPlan.durationDays}d, ${existingPlan.price}). Resolve manually before importing.`
+                );
+              }
+              queueStagingUpdate(rec._id, {
+                executionStatus: 'SKIPPED',
+                createdTargetModel: 'MembershipPlan',
+                createdTargetId: existingPlan._id,
+              });
+              batchSkipped += 1;
+              return;
+            }
+
+            const hasPrice = d.price !== null && d.price !== undefined && Number.isFinite(Number(d.price));
+            const priceVal = hasPrice ? Math.max(0, Number(d.price)) : 0;
+            const durationDays =
+              d.durationDays !== null && d.durationDays !== undefined && Number(d.durationDays) > 0
+                ? Math.round(Number(d.durationDays))
+                : 30;
+            const isDiscontinued = String(d.status || '').toUpperCase() === 'DISCONTINUED';
+            const planBranchId = resolveTargetBranchId(d);
+            const planDoc = await MembershipPlan.create({
+              tenantId,
+              name: planNameClean,
+              code: srcPlanId ? srcPlanId.toUpperCase().slice(0, 32) : '',
+              description: String(d.description || '').trim(),
+              durationDays,
+              durationMonths: Math.max(1, Math.round(durationDays / 30)),
+              price: priceVal,
+              isFree: hasPrice && priceVal === 0,
+              pricingStatus: hasPrice ? (priceVal === 0 ? 'FREE' : 'CONFIGURED') : 'NEEDS_CONFIGURATION',
+              taxRatePercent: d.taxRatePercent !== null && Number.isFinite(Number(d.taxRatePercent)) ? Number(d.taxRatePercent) : 0,
+              accessType: d.accessType || 'SINGLE_BRANCH',
+              branchId: d.accessType === 'ALL_BRANCHES' ? null : planBranchId,
+              biometricAccessEligible: d.biometricAccessEligible !== false,
+              isActive: !isDiscontinued,
+              isArchived: isDiscontinued,
+              archivedAt: isDiscontinued ? new Date() : null,
+              sourcePlanId: srcPlanId,
+              sourcePlatform: srcPlatform,
+              migrationSessionId: session._id,
+              createdBy: actorUserId || null,
+            });
+            const leanPlan = planDoc.toObject();
+            plans.push(leanPlan);
+            planByName.set(planNameClean.toLowerCase(), leanPlan);
+            rec.createdTargetModel = 'MembershipPlan';
+            rec.createdTargetId = planDoc._id;
+          } else if (category === 'MEMBERS') {
             let targetProfile = null;
             let createdNewProfile = false;
             const biometricMode = session.config?.biometricMode || 'MEMBER_ONLY';

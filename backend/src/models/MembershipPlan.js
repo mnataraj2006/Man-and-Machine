@@ -195,6 +195,22 @@ const membershipPlanSchema = new mongoose.Schema(
       ref: 'User',
       default: null,
     },
+    sourcePlanId: {
+      type: String,
+      trim: true,
+      default: '',
+      index: true,
+    },
+    sourcePlatform: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    migrationSessionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'MigrationSession',
+      default: null,
+    },
   },
   {
     timestamps: true,

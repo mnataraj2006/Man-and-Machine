@@ -47,7 +47,18 @@ const STEPS = [
   { id: 5, label: 'Import & results', title: 'Migration results' },
 ];
 
-const CATEGORIES = ['MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE', 'TRAINERS', 'EMPLOYEES'];
+const CATEGORIES = [
+  'MEMBERSHIP_PLANS',
+  'MEMBERS',
+  'ACTIVE_MEMBERS',
+  'ALL_MEMBERS',
+  'MEMBERSHIPS',
+  'EMPLOYEES',
+  'TRAINERS',
+  'PAYMENTS',
+  'ATTENDANCE',
+  'BIOMETRIC_MAPPINGS',
+];
 const TOKEN_KEY = 'mm_auth_token';
 const VALID_TABS = new Set(['overview', 'members', 'employees', 'finance', 'history']);
 const DRAFT_STATUSES = new Set([

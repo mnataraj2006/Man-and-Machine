@@ -334,6 +334,21 @@ const MEMBERSHIP_EXTRA_FIELDS = [
 
 const FIELD_DEFINITIONS = {
   MEMBERS: UNIVERSAL_MEMBER_FIELDS,
+  MEMBERSHIP_PLANS: [
+    { key: 'sourcePlanId', label: 'Source Plan ID', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['plan_id', 'source_plan_id', 'package_id', 'plan_code', 'code'] },
+    { key: 'planName', label: 'Plan Name', group: FIELD_GROUPS.MEMBERSHIP, required: true, aliases: ['plan_name', 'name', 'membership_plan', 'package_name', 'package', 'title'] },
+    { key: 'description', label: 'Description', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['description', 'details', 'notes', 'summary'] },
+    { key: 'durationDays', label: 'Duration', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['duration', 'duration_days', 'days', 'validity', 'validity_days', 'term'] },
+    { key: 'durationUnit', label: 'Duration Unit', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['duration_unit', 'unit', 'validity_unit', 'period_unit'] },
+    { key: 'price', label: 'Membership Price', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['price', 'base_price', 'amount', 'fee', 'fees', 'rate', 'cost', 'plan_price'] },
+    { key: 'joiningFee', label: 'Registration / Joining Fee', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['joining_fee', 'registration_fee', 'admission_fee', 'signup_fee'] },
+    { key: 'taxRatePercent', label: 'Tax Rate (%)', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['tax', 'tax_rate', 'tax_percent', 'gst', 'gst_percent'] },
+    { key: 'discountAmount', label: 'Discount', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['discount', 'discount_amount', 'discount_value'] },
+    { key: 'status', label: 'Plan Status', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['status', 'plan_status', 'active', 'is_active', 'state'] },
+    { key: 'branchName', label: 'Branch', group: FIELD_GROUPS.ORGANIZATION, required: false, aliases: ['branch', 'branch_name', 'center', 'club', 'outlet'] },
+    { key: 'accessType', label: 'Access Scope', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['access_type', 'access_scope', 'branch_access'] },
+    { key: 'biometricAccessEligible', label: 'Biometric Access Eligible', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['biometric_eligible', 'biometric_access', 'door_access'] },
+  ],
   MEMBERSHIPS: [...MEMBERSHIP_EXTRA_FIELDS, ...UNIVERSAL_MEMBER_FIELDS].map((f) => {
     if (['planName', 'startDate', 'expiryDate'].includes(f.key)) {
       return { ...f, required: true };

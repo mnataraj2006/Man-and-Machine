@@ -246,6 +246,16 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, s
     const dt = normalized.eventTime ? new Date(normalized.eventTime).toISOString() : '';
     baseKey = `ATT:CANON:${memberKey}:${dt}:${normalized.eventType || 'UNKNOWN'}:${normalized.deviceSerial || ''}`;
     useOccurrence = true;
+  } else if (effectiveCategory === 'MEMBERSHIP_PLANS') {
+    const srcPlanId = String(normalized.sourcePlanId || '').trim().toUpperCase();
+    if (srcPlanId) {
+      baseKey = `PLAN:ID:${platformKey}:${srcPlanId}`;
+    } else {
+      const pName = String(normalized.planName || '').trim().toUpperCase();
+      const dur = normalized.durationDays ?? 'NONE';
+      const pr = normalized.price ?? 'NONE';
+      baseKey = `PLAN:NAME:${pName}:${dur}:${pr}`;
+    }
   } else if (effectiveCategory === 'MEMBERSHIPS') {
     const srcMemId = String(normalized.sourceMembershipId || '').trim().toUpperCase();
     if (srcMemId) {
@@ -352,7 +362,49 @@ const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO'
     out.membershipDuration = Number.isFinite(dur) && dur > 0 ? dur : null;
   }
 
-  if (category === 'MEMBERS' || category === 'MEMBERSHIPS') {
+  if (category === 'MEMBERSHIP_PLANS') {
+    out.sourcePlanId = String(out.sourcePlanId || '').trim();
+    out.planName = normalizePlanName(out.planName);
+    out.description = String(out.description || '').trim();
+    const rawUnit = String(out.durationUnit || '').trim().toUpperCase();
+    out.durationUnit = ['DAY', 'DAYS', 'WEEK', 'WEEKS', 'MONTH', 'MONTHS', 'YEAR', 'YEARS'].includes(rawUnit)
+      ? rawUnit.replace(/S$/, '')
+      : '';
+    if (out.durationDays !== undefined && out.durationDays !== '') {
+      const rawDurStr = String(out.durationDays).trim().toLowerCase();
+      const numMatch = rawDurStr.match(/(\d+(?:\.\d+)?)/);
+      const parsedNum = numMatch ? Number(numMatch[1]) : NaN;
+      if (Number.isFinite(parsedNum) && parsedNum > 0) {
+        if (out.durationUnit === 'YEAR' || /year|yr/.test(rawDurStr)) out.durationDays = Math.round(parsedNum * 365);
+        else if (out.durationUnit === 'MONTH' || /month|mo/.test(rawDurStr)) out.durationDays = Math.round(parsedNum * 30);
+        else if (out.durationUnit === 'WEEK' || /week|wk/.test(rawDurStr)) out.durationDays = Math.round(parsedNum * 7);
+        else out.durationDays = Math.round(parsedNum);
+      } else {
+        out.durationDays = null;
+      }
+    } else {
+      out.durationDays = null;
+    }
+    const parseOptNum = (v) => {
+      if (v === undefined || v === null || String(v).trim() === '') return null;
+      const n = normalizeCurrency(v);
+      return Number.isFinite(n) ? n : NaN;
+    };
+    out.price = parseOptNum(out.price);
+    out.joiningFee = parseOptNum(out.joiningFee);
+    out.taxRatePercent = parseOptNum(out.taxRatePercent);
+    out.discountAmount = parseOptNum(out.discountAmount);
+    const rawSt = String(out.status || 'ACTIVE').trim().toUpperCase();
+    out.status = ['INACTIVE', 'ARCHIVED', 'DISCONTINUED', 'EXPIRED', 'DISABLED'].includes(rawSt)
+      ? 'DISCONTINUED'
+      : 'ACTIVE';
+    const rawBio = String(out.biometricAccessEligible ?? '').trim().toUpperCase();
+    out.biometricAccessEligible = ['NO', 'FALSE', '0', 'N'].includes(rawBio) ? false : true;
+    const rawAccess = String(out.accessType || '').trim().toUpperCase();
+    out.accessType = ['ALL_BRANCHES', 'SELECTED_BRANCHES', 'SINGLE_BRANCH'].includes(rawAccess)
+      ? rawAccess
+      : 'SINGLE_BRANCH';
+  } else if (category === 'MEMBERS' || category === 'MEMBERSHIPS') {
     if (out.sourceMembershipId !== undefined) out.sourceMembershipId = String(out.sourceMembershipId || '').trim();
     if (out.freezeReason !== undefined) out.freezeReason = String(out.freezeReason || '').trim();
     if (out.dateOfBirth) out.dateOfBirth = parseFlexibleDate(out.dateOfBirth, dateFormat);
@@ -479,6 +531,17 @@ const validateNormalizedRow = ({ category, normalized, scenario = 'SOFTWARE_ONLY
     }
     if (normalized.biometricPin && isReservedMemberId(normalized.biometricPin)) {
       errors.push(`Biometric PIN "${normalized.biometricPin}" is a reserved system PIN.`);
+    }
+  } else if (category === 'MEMBERSHIP_PLANS') {
+    if (!normalized.planName) errors.push('Plan name is required.');
+    if (normalized.durationDays !== null && (!Number.isFinite(normalized.durationDays) || normalized.durationDays <= 0)) {
+      errors.push('Duration must be a positive number of days.');
+    }
+    if (normalized.price !== null && (Number.isNaN(normalized.price) || normalized.price < 0)) {
+      errors.push('Plan price must be a non-negative number.');
+    }
+    if (normalized.taxRatePercent !== null && (Number.isNaN(normalized.taxRatePercent) || normalized.taxRatePercent < 0 || normalized.taxRatePercent > 100)) {
+      errors.push('Tax rate must be between 0 and 100.');
     }
   } else if (category === 'MEMBERSHIPS') {
     const hasMemberIdentity = Boolean(normalized.memberRef || normalized.legacyMemberId || normalized.phone || normalized.fullName);
@@ -833,6 +896,26 @@ const stageAndReconcileSourceRows = async ({
       priorLiveTargetByKey.set(key, { _id: tid });
     }
   }
+
+    const existingPlansForRecon =
+      effectiveCategory === 'MEMBERSHIP_PLANS'
+        ? await MembershipPlan.find({ tenantId })
+            .select('_id name code sourcePlanId sourcePlatform durationDays price isActive isArchived')
+            .lean()
+        : [];
+    const existingPlanBySourceId = new Map();
+    const existingPlansByName = new Map();
+    for (const ep of existingPlansForRecon) {
+      if (ep.sourcePlanId) {
+        const key = `${String(ep.sourcePlatform || '').trim().toUpperCase()}:${String(ep.sourcePlanId).trim().toUpperCase()}`;
+        existingPlanBySourceId.set(key, ep);
+      }
+      const nKey = String(ep.name || '').trim().toLowerCase();
+      if (nKey) {
+        if (!existingPlansByName.has(nKey)) existingPlansByName.set(nKey, []);
+        existingPlansByName.get(nKey).push(ep);
+      }
+    }
 
   const stagingDocs = [];
   const BATCH_SIZE = Number(process.env.MIGRATION_BATCH_SIZE) || 200;
@@ -1307,7 +1390,45 @@ const stageAndReconcileSourceRows = async ({
       if (!isPriorImported) {
         resolutionAction = validationStatus === 'VALID' ? 'CREATE_NEW' : 'SKIP';
       }
-      if (effectiveCategory === 'MEMBERSHIPS') {
+      if (effectiveCategory === 'MEMBERSHIP_PLANS') {
+        const platformKey = String(session.sourcePlatform || session.config?.sourcePlatform || 'GENERIC_SPREADSHEET').trim().toUpperCase();
+        const srcPlanId = String(normalized.sourcePlanId || '').trim().toUpperCase();
+        const nameKey = String(normalized.planName || '').trim().toLowerCase();
+        const bySrcId = srcPlanId ? existingPlanBySourceId.get(`${platformKey}:${srcPlanId}`) : null;
+        const nameCandidates = nameKey ? (existingPlansByName.get(nameKey) || []) : [];
+
+        if (bySrcId) {
+          matchStatus = 'VERIFIED_MATCH';
+          resolutionAction = session.config?.conflictPolicy === 'SKIP' ? 'SKIP' : 'LINK_EXISTING';
+          matchEvidence.push(`Existing Plan — Matched by source Plan ID "${normalized.sourcePlanId}" (${bySrcId.name}).`);
+        } else if (nameCandidates.length > 0) {
+          const exactCompat = nameCandidates.find((ep) => {
+            const durOk = normalized.durationDays === null || ep.durationDays === normalized.durationDays;
+            const priceOk = normalized.price === null || ep.price === normalized.price;
+            return durOk && priceOk;
+          });
+          if (exactCompat) {
+            matchStatus = 'VERIFIED_MATCH';
+            resolutionAction = session.config?.conflictPolicy === 'SKIP' ? 'SKIP' : 'LINK_EXISTING';
+            matchEvidence.push(`Existing Plan — Compatible match "${exactCompat.name}" (${exactCompat.durationDays}d, ${exactCompat.price}).`);
+          } else {
+            // Same name exists with different price or duration -> NEVER silently merge!
+            matchStatus = 'PLAN_CONFLICT';
+            resolutionAction = 'PENDING';
+            matchEvidence.push(
+              `Plan Conflict — "${normalized.planName}" already exists with different duration or price. Map manually or rename before import.`
+            );
+          }
+        } else if (!isPriorImported && validationStatus === 'VALID') {
+          matchStatus = 'NEW_MEMBER';
+          resolutionAction = 'CREATE_NEW';
+          matchEvidence.push(
+            normalized.price === null
+              ? 'New Plan — Price not provided; will be flagged NEEDS_CONFIGURATION (never invented).'
+              : 'New Plan — No existing matching plan found.'
+          );
+        }
+      } else if (effectiveCategory === 'MEMBERSHIPS') {
         const ref = String(normalized.memberRef || normalized.legacyMemberId || normalized.biometricPin || '').trim();
         const refUpper = ref.toUpperCase();
         const pinRef = String(normalized.biometricPin || '').trim();
@@ -1447,6 +1568,7 @@ const stageAndReconcileSourceRows = async ({
         'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
         'STALE_DEVICE_ASSOCIATION',
         'SHARED_CONTACT_MATCH',
+        'PLAN_CONFLICT',
         'SUGGESTED_MATCH',
         'MANUAL_REVIEW',
       ].includes(d.matchStatus)
