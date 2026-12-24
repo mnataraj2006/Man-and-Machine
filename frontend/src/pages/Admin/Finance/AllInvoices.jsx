@@ -15,6 +15,7 @@ import financeService from '../../../services/financeService.js';
 import adminService from '../../../services/adminService.js';
 import { useAdmin } from '../../../components/Admin/AdminLayout.jsx';
 import PortalActionMenu from '../../../components/Common/PortalActionMenu.jsx';
+import { AdminPageHeader, AdminSummaryStrip } from '../../../components/Common/AdminUI.jsx';
 import {
   formatINR,
   formatISTDate,
@@ -141,61 +142,40 @@ export default function AllInvoices() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-            All invoices
-          </h2>
-          <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            View, manage and track your gym&apos;s billing records.
-          </p>
-        </div>
+      <AdminPageHeader
+        title="All invoices"
+        badge={`${Number(totalCount || 0).toLocaleString('en-IN')} total`}
+        description="View, manage and track your gym's billing records."
+        actions={
+          <>
+            <ExportButtons
+              onCSV={async () => financeService.exportToCSV(await buildExportRows(), `invoices_${Date.now()}.csv`)}
+              onExcel={async () => financeService.exportToExcel(await buildExportRows(), `invoices_${Date.now()}.xls`, 'Invoices')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(true)}
+              className="inline-flex items-center gap-1.5 h-[38px] px-4 rounded-[4px] bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[14px] font-semibold cursor-pointer transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Manual Invoice</span>
+            </button>
+          </>
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <ExportButtons
-            onCSV={async () => financeService.exportToCSV(await buildExportRows(), `invoices_${Date.now()}.csv`)}
-            onExcel={async () => financeService.exportToExcel(await buildExportRows(), `invoices_${Date.now()}.xls`, 'Invoices')}
-          />
-          <button
-            type="button"
-            onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold cursor-pointer transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create Manual Invoice</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Compact Financial Summary Strip */}
-      <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 sm:divide-x divide-[var(--border-secondary)]">
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-[var(--text-muted)]">Total invoiced</div>
-            <div className="font-mono tabular-nums text-lg font-bold text-[var(--text-primary)] mt-0.5">
-              {formatINR(totals.totalAmount)}
-            </div>
-          </div>
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-[var(--text-muted)]">Amount collected</div>
-            <div className="font-mono tabular-nums text-lg font-bold text-[var(--success)] mt-0.5">
-              {formatINR(totals.paidAmount)}
-            </div>
-          </div>
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-[var(--text-muted)]">Outstanding balance</div>
-            <div className={`font-mono tabular-nums text-lg font-bold mt-0.5 ${Number(totals.balanceAmount || 0) > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-primary)]'}`}>
-              {formatINR(totals.balanceAmount)}
-            </div>
-          </div>
-          <div className="px-4 py-3">
-            <div className="text-[11px] font-medium text-[var(--text-muted)]">Total invoices</div>
-            <div className="font-mono tabular-nums text-lg font-bold text-[var(--text-primary)] mt-0.5">
-              {Number(totalCount || 0).toLocaleString('en-IN')}
-            </div>
-          </div>
-        </div>
-      </div>
+      <AdminSummaryStrip
+        items={[
+          { label: 'Total invoiced', value: formatINR(totals.totalAmount) },
+          { label: 'Amount collected', value: formatINR(totals.paidAmount), tone: 'text-[var(--success)]' },
+          {
+            label: 'Outstanding balance',
+            value: formatINR(totals.balanceAmount),
+            tone: Number(totals.balanceAmount || 0) > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-primary)]',
+          },
+          { label: 'Total invoices', value: Number(totalCount || 0).toLocaleString('en-IN') },
+        ]}
+      />
 
       {/* Filters */}
       <form
