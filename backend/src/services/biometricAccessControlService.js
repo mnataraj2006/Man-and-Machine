@@ -473,6 +473,7 @@ const syncDeviceUserAccess = async (
       }
 
       const commandId = generateAccessCommandId();
+      const inheritedSyncJobId = activeCommands.find((c) => c.syncJobId)?.syncJobId || null;
       const staleIds = activeCommands.map((c) => c._id);
       if (staleIds.length > 0) {
         await BiometricDeviceCommand.updateMany(
@@ -496,6 +497,7 @@ const syncDeviceUserAccess = async (
           commandId,
           commandType: 'DATA_UPDATE_USERINFO',
           commandPayload: built.payload,
+          syncJobId: inheritedSyncJobId,
           targetPin: built.cleanPin,
           accessControlAction: desiredConfig.action,
           desiredAccessGroup: desiredConfig.grp,
@@ -504,6 +506,19 @@ const syncDeviceUserAccess = async (
           status: 'PENDING',
           createdBy: actorUserId,
         });
+        if (inheritedSyncJobId && cmd?._id) {
+          const BiometricDeviceSyncJob = require('../models/BiometricDeviceSyncJob');
+          await BiometricDeviceSyncJob.updateOne(
+            { _id: inheritedSyncJobId, status: { $in: ['PENDING', 'SENT'] } },
+            {
+              $set: {
+                commandId: cmd.commandId,
+                deviceCommandId: cmd._id,
+                responseStatus: 'COMMAND_SUPERSEDED_BY_ACCESS_CONTROL',
+              },
+            }
+          ).catch(() => {});
+        }
       } catch (createErr) {
         if (createErr?.code === 11000) {
           const winner = await BiometricDeviceCommand.findOne({

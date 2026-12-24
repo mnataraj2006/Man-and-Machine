@@ -4206,7 +4206,136 @@ const recoverStaleDeviceCommands = async (deviceId = null, now = new Date()) => 
       }
     }
   }
-  return { expiredCount: expiredCmds.length, recoveredSentCount: staleSent.length };
+
+  // Reconcile orphaned or superseded PENDING/SENT sync jobs (older than 120s)
+  let reconciledOrphanJobs = 0;
+  try {
+    const BiometricDeviceSyncJob = require('../models/BiometricDeviceSyncJob');
+    const staleJobFilter = {
+      ...(deviceId ? { deviceId } : {}),
+      status: { $in: ['PENDING', 'SENT'] },
+      updatedAt: { $lt: staleThreshold },
+    };
+    const staleJobs = await BiometricDeviceSyncJob.find(staleJobFilter).limit(50);
+    for (const job of staleJobs) {
+      let cmd = job.deviceCommandId
+        ? await BiometricDeviceCommand.findById(job.deviceCommandId).lean()
+        : job.commandId
+          ? await BiometricDeviceCommand.findOne({ deviceId: job.deviceId, commandId: job.commandId }).lean()
+          : null;
+
+      // Follow superseding chain (bounded depth 5)
+      let hops = 0;
+      while (cmd && cmd.status === 'SUPERSEDED' && cmd.supersededByCommandId && hops < 5) {
+        const next = await BiometricDeviceCommand.findOne({
+          deviceId: job.deviceId,
+          commandId: cmd.supersededByCommandId,
+        }).lean();
+        if (!next) break;
+        cmd = next;
+        hops += 1;
+      }
+
+      if (!cmd) {
+        const backoffMs = Math.min(30 * 60 * 1000, 30 * 1000 * Math.pow(2, Math.max(0, Number(job.attemptCount || 1) - 1)));
+        const exhausted = Number(job.attemptCount || 0) >= Number(job.maxAttempts || 5);
+        await BiometricDeviceSyncJob.updateOne(
+          { _id: job._id },
+          {
+            $set: {
+              status: 'FAILED',
+              responseStatus: 'COMMAND_MISSING',
+              failureReason: 'Linked device command is missing; queued for bounded retry.',
+              nextRetryAt: exhausted ? null : new Date(now.getTime() + backoffMs),
+            },
+          }
+        );
+        await BiometricEnrollment.updateOne(
+          { _id: job.enrollmentId, status: 'DEVICE_USER_SYNCING' },
+          {
+            $set: {
+              deviceUserSyncStatus: 'FAILED',
+              deviceUserSyncError: 'Linked device command is missing; queued for bounded retry.',
+              status: 'AWAITING_PHYSICAL_ENROLLMENT',
+            },
+          }
+        ).catch(() => {});
+        reconciledOrphanJobs += 1;
+      } else if (['ACKNOWLEDGED', 'COMPLETED'].includes(cmd.status)) {
+        const ackedAt = cmd.acknowledgedAt || cmd.completedAt || now;
+        await BiometricDeviceSyncJob.updateOne(
+          { _id: job._id },
+          {
+            $set: {
+              status: 'ACKNOWLEDGED',
+              commandId: cmd.commandId,
+              deviceCommandId: cmd._id,
+              acknowledgedAt: ackedAt,
+              responseStatus: hops > 0 ? 'SUPERSEDED_COMMAND_ACKNOWLEDGED' : 'DEVICE_RETURN_0',
+              failureReason: '',
+              nextRetryAt: null,
+            },
+          }
+        );
+        await BiometricEnrollment.updateOne(
+          { _id: job.enrollmentId, deviceUserSyncStatus: { $in: ['PENDING', 'FAILED'] } },
+          {
+            $set: {
+              deviceUserSyncStatus: 'ACKNOWLEDGED',
+              deviceUserSyncError: '',
+            },
+          }
+        ).catch(() => {});
+        await BiometricEnrollment.updateOne(
+          { _id: job.enrollmentId, status: 'DEVICE_USER_SYNCING' },
+          { $set: { status: 'AWAITING_PHYSICAL_ENROLLMENT' } }
+        ).catch(() => {});
+        reconciledOrphanJobs += 1;
+      } else if (['PENDING', 'SENT'].includes(cmd.status) && hops > 0) {
+        await BiometricDeviceSyncJob.updateOne(
+          { _id: job._id },
+          {
+            $set: {
+              commandId: cmd.commandId,
+              deviceCommandId: cmd._id,
+              status: cmd.status,
+              responseStatus: 'COMMAND_SUPERSEDED_BY_ACCESS_CONTROL',
+            },
+          }
+        );
+        reconciledOrphanJobs += 1;
+      } else if (['FAILED', 'EXPIRED'].includes(cmd.status)) {
+        const exhausted = Number(job.attemptCount || 0) >= Number(job.maxAttempts || 5);
+        const backoffMs = Math.min(30 * 60 * 1000, 30 * 1000 * Math.pow(2, Math.max(0, Number(job.attemptCount || 1) - 1)));
+        await BiometricDeviceSyncJob.updateOne(
+          { _id: job._id },
+          {
+            $set: {
+              status: 'FAILED',
+              responseStatus: cmd.status,
+              failureReason: cmd.error || `Device command ${cmd.status.toLowerCase()}.`,
+              nextRetryAt: exhausted ? null : new Date(now.getTime() + backoffMs),
+            },
+          }
+        );
+        await BiometricEnrollment.updateOne(
+          { _id: job.enrollmentId, status: 'DEVICE_USER_SYNCING' },
+          {
+            $set: {
+              deviceUserSyncStatus: 'FAILED',
+              deviceUserSyncError: cmd.error || `Device command ${cmd.status.toLowerCase()}.`,
+              status: 'AWAITING_PHYSICAL_ENROLLMENT',
+            },
+          }
+        ).catch(() => {});
+        reconciledOrphanJobs += 1;
+      }
+    }
+  } catch (err) {
+    console.warn('[BiometricRecovery] Orphan sync job reconciliation warning:', err?.message || err);
+  }
+
+  return { expiredCount: expiredCmds.length, recoveredSentCount: staleSent.length, reconciledOrphanJobs };
 };
 
 const dispatchPendingCommandsForDevice = async (snOrDevice) => {

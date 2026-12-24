@@ -3829,30 +3829,49 @@ export default function BiometricDevices({ onNavigate = null }) {
                                 )}
                               </div>
                               <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                                <span>Mapping: <strong className="text-[#D4D4D4]">{m.status}</strong></span>
+                                <span>Mapping: <strong className="text-[var(--text-primary)]">{m.status}</strong></span>
                                 <span>·</span>
-                                <span>Enrollment: <strong className="text-[#D4D4D4]">{m.enrollmentStatus}</strong></span>
+                                <span>Enrollment: <strong className="text-[var(--text-primary)]">{
+                                  m.enrollmentStatus === 'DEVICE_USER_SYNCING' ? 'Awaiting device response'
+                                    : m.enrollmentStatus === 'DEVICE_USER_READY' ? 'Ready for enrollment'
+                                    : m.enrollmentStatus === 'AWAITING_PHYSICAL_ENROLLMENT' ? 'Pending physical scan'
+                                    : m.enrollmentStatus
+                                }</strong></span>
                                 <span>·</span>
-                                <span>Sync: <strong className={m.syncStatus === 'FAILED' ? 'text-[#FF493B]' : m.syncStatus === 'VERIFIED' ? 'text-emerald-400' : 'text-[#D4D4D4]'}>{m.syncStatus}</strong></span>
+                                <span>Sync: <strong className={
+                                  m.syncStatus === 'FAILED' ? 'text-rose-400'
+                                    : ['VERIFIED', 'ACKNOWLEDGED'].includes(m.syncStatus) ? 'text-emerald-400'
+                                    : ['PENDING', 'SENT'].includes(m.syncStatus) ? 'text-amber-400'
+                                    : 'text-[var(--text-primary)]'
+                                }>{
+                                  m.syncStatus === 'PENDING' ? 'Queued for synchronization'
+                                    : m.syncStatus === 'SENT' ? 'Awaiting device response'
+                                    : ['VERIFIED', 'ACKNOWLEDGED'].includes(m.syncStatus) ? 'Synchronized'
+                                    : m.syncStatus === 'FAILED' ? 'Synchronization failed'
+                                    : m.syncStatus === 'UNSYNCED' ? 'Not yet synchronized'
+                                    : m.syncStatus
+                                }</strong></span>
                                 <span>·</span>
-                                <span>Membership: <strong className="text-[#D4D4D4]">{m.membershipStatus}</strong></span>
+                                <span>Membership: <strong className={m.membershipStatus === 'INACTIVE' ? 'text-amber-400' : 'text-[var(--text-primary)]'}>{
+                                  m.membershipStatus === 'INACTIVE' ? 'Inactive (access denied)' : m.membershipStatus
+                                }</strong></span>
                                 {m.lastSyncedAt && (
                                   <>
                                     <span>·</span>
-                                    <span>Synced: {new Date(m.lastSyncedAt).toLocaleDateString('en-IN')}</span>
+                                    <span>Last sync: {new Date(m.lastSyncedAt).toLocaleDateString('en-IN')}</span>
                                   </>
                                 )}
                               </div>
                               {m.failureReason && (
-                                <p className="text-[11px] text-[#FF6A5E]">{m.failureReason}</p>
+                                <p className="text-[11px] text-rose-400">{m.failureReason}</p>
                               )}
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
-                              {m.enrollmentId && ['FAILED', 'UNSYNCED'].includes(m.syncStatus) && (
+                              {m.enrollmentId && ['FAILED', 'UNSYNCED', 'PENDING', 'SENT'].includes(m.syncStatus) && (
                                 <button
                                   type="button"
                                   onClick={() => handleRetryMappingSync(m.enrollmentId)}
-                                  className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] text-[11px] font-medium cursor-pointer"
+                                  className="px-2.5 py-1.5 rounded-md bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] text-[11px] font-medium cursor-pointer"
                                 >
                                   Retry Sync
                                 </button>
