@@ -15,6 +15,12 @@ const clientProfileSchema = new mongoose.Schema(
       uppercase: true,
       default: '',
     },
+    sourcePlatform: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: '',
+    },
     memberIdSource: {
       type: String,
       enum: ['UNIFIED_SEQUENCE', 'LEGACY_RETAINED', 'RECONCILED_FROM_PIN', 'IMPORTED'],

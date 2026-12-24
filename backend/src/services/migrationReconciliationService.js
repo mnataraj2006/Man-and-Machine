@@ -669,7 +669,7 @@ const stageAndReconcileSourceRows = async ({
   // Preload tenant identity indexes in memory for O(1) matching (avoids N+1 queries)
   const [existingClients, existingMappings, existingTrainers, existingEmployees, pendingDeleteCmds, selectedDeviceDocs] = await Promise.all([
     ClientProfile.find({ tenantId })
-      .select('_id clientId legacyMemberId name phone email branchId isDeleted status')
+      .select('_id clientId legacyMemberId sourcePlatform name phone email branchId isDeleted status')
       .lean(),
     BiometricUserMapping.find({ tenantId, status: 'ACTIVE' })
       .select('_id biometricUserId deviceId subjectType clientProfileId employeeId')
@@ -716,7 +716,14 @@ const stageAndReconcileSourceRows = async ({
   const byPhone = new Map();
   const byEmail = new Map();
 
+  const sessionPlatformKey = String(session.sourcePlatform || session.config?.sourcePlatform || '').trim().toUpperCase();
+  const isPlatformCompatible = (c) => {
+    const cPlat = String(c?.sourcePlatform || '').trim().toUpperCase();
+    if (!cPlat || !sessionPlatformKey) return true;
+    return cPlat === sessionPlatformKey;
+  };
   for (const c of existingClients) {
+    if (!isPlatformCompatible(c)) continue;
     if (c.clientId) byClientId.set(String(c.clientId).trim(), c);
     if (c.legacyMemberId) byLegacyId.set(String(c.legacyMemberId).trim().toUpperCase(), c);
     if (c.phone) {

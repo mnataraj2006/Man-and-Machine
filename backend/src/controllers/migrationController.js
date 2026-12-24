@@ -60,6 +60,12 @@ const {
 
 const getTenantId = (req) => req.user?.tenantId?._id || req.user?.tenantId || null;
 
+// Unified staging router: only legacy FINANCE sessions use stageAndReconcileFinancialRows;
+// all unified sessions route every category through stageAndReconcileSourceRows consistently.
+const shouldUseLegacyFinancialPipeline = (session, category) =>
+  String(session?.migrationType || '').toUpperCase() === 'FINANCE' &&
+  FINANCIAL_CATEGORIES.includes(String(category || '').toUpperCase());
+
 function computeReconciledCounts(session, excludedOverride = null) {
   const prog = session?.progress || {};
   const sourceTotal = Array.isArray(session?.sources)
@@ -1785,7 +1791,7 @@ exports.restageSession = async (req, res) => {
         executionStatus: 'PENDING',
       });
       const mapping = (session.columnMappings && session.columnMappings[src.sourceId]) || {};
-      const staged = FINANCIAL_CATEGORIES.includes(src.category)
+      const staged = shouldUseLegacyFinancialPipeline(session, src.category)
         ? await stageAndReconcileFinancialRows({
             session,
             sourceId: src.sourceId,

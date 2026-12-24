@@ -673,7 +673,14 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
     return trainerUserByName.get(tVal) || null;
   };
 
-  // Helper to resolve a member by verified MEMBER ID (legacyMemberId or clientId) ONLY — never by phone!
+  // Centralized exact source-identity resolver: tenant + sourcePlatform + exact MEMBER ID (preserving leading zeros).
+  // Never matches by phone number, and never matches across two different non-empty sourcePlatform values.
+  const sessionSourcePlatform = String(session.sourcePlatform || session.config?.sourcePlatform || '').trim().toUpperCase();
+  const isPlatformCompatible = (profile) => {
+    const pPlat = String(profile?.sourcePlatform || '').trim().toUpperCase();
+    if (!pPlat || !sessionSourcePlatform) return true;
+    return pPlat === sessionSourcePlatform;
+  };
   const memberCache = new Map();
   const resolveMemberProfile = async (ref) => {
     const clean = String(ref || '').trim();
@@ -681,13 +688,17 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
     const key = clean.toUpperCase();
     if (memberCache.has(key)) return memberCache.get(key);
 
-    const found = await ClientProfile.findOne({
+    const candidates = await ClientProfile.find({
       tenantId,
       $or: [
         { legacyMemberId: key },
         { clientId: clean },
       ],
     }).lean();
+    const found =
+      candidates.find((c) => sessionSourcePlatform && String(c.sourcePlatform || '').trim().toUpperCase() === sessionSourcePlatform) ||
+      candidates.find((c) => isPlatformCompatible(c)) ||
+      null;
     if (found) {
       memberCache.set(key, found);
       if (found.clientId) memberCache.set(String(found.clientId).trim().toUpperCase(), found);
@@ -948,14 +959,15 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           if (rec.resolutionAction === 'SKIP' || rec.resolutionAction === 'DEFER') {
             queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
             batchSkipped += 1;
-            return;
+            continue;
           }
           const d = rec.normalizedData || {};
+          const attMemberRef = d.legacyMemberId || d.memberRef || '';
           const profile = rec.matchedClientProfileId
             ? await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId }).lean()
-            : await resolveMemberProfile(d.memberRef);
+            : await resolveMemberProfile(attMemberRef);
           if (!profile) {
-            const attErr = `Member not found for attendance reference "${d.memberRef}".`;
+            const attErr = `Member not found for attendance reference "${attMemberRef}".`;
             const classified = classifyStagingFailure({ errorMessage: attErr, record: rec });
             queueStagingUpdate(rec._id, {
               executionStatus: 'FAILED',
@@ -1000,14 +1012,51 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
         }
 
         if (docsToInsert.length > 0) {
-          await Attendance.insertMany(docsToInsert, { ordered: false }).catch(() => {});
-          for (const [docId, recId] of recByDocId.entries()) {
-            queueStagingUpdate(recId, {
-              executionStatus: 'PROCESSED',
-              createdTargetModel: 'Attendance',
-              createdTargetId: new mongoose.Types.ObjectId(docId),
-            });
-            batchSucceeded += 1;
+          const failedByIndex = new Map();
+          try {
+            await Attendance.insertMany(docsToInsert, { ordered: false });
+          } catch (insertErr) {
+            const writeErrors = Array.isArray(insertErr?.writeErrors)
+              ? insertErr.writeErrors
+              : Array.isArray(insertErr?.result?.writeErrors)
+                ? insertErr.result.writeErrors
+                : null;
+            if (writeErrors) {
+              for (const we of writeErrors) {
+                failedByIndex.set(we.index, we);
+              }
+            } else {
+              for (let idx = 0; idx < docsToInsert.length; idx += 1) {
+                failedByIndex.set(idx, { code: insertErr.code, errmsg: insertErr.message });
+              }
+            }
+          }
+          for (let idx = 0; idx < docsToInsert.length; idx += 1) {
+            const doc = docsToInsert[idx];
+            const recId = recByDocId.get(String(doc._id));
+            if (!recId) continue;
+            const we = failedByIndex.get(idx);
+            if (!we) {
+              queueStagingUpdate(recId, {
+                executionStatus: 'PROCESSED',
+                createdTargetModel: 'Attendance',
+                createdTargetId: doc._id,
+              });
+              batchSucceeded += 1;
+            } else if (we.code === 11000) {
+              queueStagingUpdate(recId, {
+                executionStatus: 'SKIPPED',
+                executionError: `Duplicate attendance skipped (${doc.rawEventReference}).`,
+              });
+              batchSkipped += 1;
+            } else {
+              queueStagingUpdate(recId, {
+                executionStatus: 'FAILED',
+                executionError: we.errmsg || 'Attendance insert failed.',
+                retryEligible: true,
+              });
+              batchFailed += 1;
+            }
           }
         }
       } else {
@@ -1255,6 +1304,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 branchId: recordBranchId,
                 ...(preservedClientId ? { clientId: preservedClientId } : {}),
                 legacyMemberId: d.legacyMemberId || preservedClientId || '',
+                sourcePlatform: sessionSourcePlatform,
                 memberIdSource: preservedClientId ? 'LEGACY_RETAINED' : 'UNIFIED_SEQUENCE',
                 idReconciliationStatus:
                   !effectivePin || effectivePin === (preservedClientId || '')
@@ -2779,6 +2829,54 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
 
       emitMigrationProgress(tenantId, session._id, updated.progress);
     }
+  }
+
+  // Ensure no VALID/PENDING row in an unhandled category (e.g., INVOICES/REFUNDS/FINANCIAL_COMBINED in a unified session)
+  // is ever silently skipped or left unaccounted for.
+  const handledCategories = [...CATEGORY_ORDER, 'ACTIVE_MEMBERS', 'ALL_MEMBERS'];
+  const unhandledAgg = await MigrationStagingRecord.aggregate([
+    {
+      $match: {
+        sessionId: session._id,
+        tenantId,
+        category: { $nin: handledCategories },
+        validationStatus: 'VALID',
+        executionStatus: 'PENDING',
+      },
+    },
+    { $group: { _id: '$category', count: { $sum: 1 } } },
+  ]);
+  for (const row of unhandledAgg) {
+    const cat = String(row._id || 'UNKNOWN');
+    const count = Number(row.count || 0);
+    if (count <= 0) continue;
+    await MigrationStagingRecord.updateMany(
+      {
+        sessionId: session._id,
+        tenantId,
+        category: cat,
+        validationStatus: 'VALID',
+        executionStatus: 'PENDING',
+      },
+      {
+        $set: {
+          executionStatus: 'FAILED',
+          executionError: `Category "${cat}" requires the dedicated Finance Migration workflow and cannot be executed in a unified Members session.`,
+          retryEligible: false,
+        },
+      }
+    );
+    await MigrationSession.updateOne(
+      { _id: session._id, tenantId, 'executionLease.ownerId': ownerId, 'executionLease.fencingToken': fencingToken },
+      {
+        $inc: {
+          'progress.processed': count,
+          'progress.failed': count,
+          'totals.processedRecords': count,
+          'totals.failedRecords': count,
+        },
+      }
+    );
   }
 
   // Post-reconciliation biometric access evaluation:
