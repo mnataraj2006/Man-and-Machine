@@ -884,6 +884,11 @@ const executeFinancialSession = async ({ session, actorUserId }) => {
             tenantId,
             invoiceNumber: gymosInvNumber,
             clientProfileId: profile._id,
+            customerSnapshot: {
+              name: String(profile.name || '').trim(),
+              memberId: String(profile.clientId || '').trim(),
+              phone: String(profile.phone || '').trim(),
+            },
             clientId: profile.userId || null,
             branchId,
             category: 'OTHER_SERVICE',

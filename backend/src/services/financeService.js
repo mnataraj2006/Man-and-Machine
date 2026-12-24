@@ -453,6 +453,38 @@ const createInvoiceAndOptionalPayment = async ({
         ];
 
   const createOpts = session ? { session } : {};
+  // Build authoritative server-side customerSnapshot so historical invoices retain
+  // member identity even if the member profile is renamed, archived, or deleted later.
+  let customerSnapshot = { name: '', memberId: '', phone: '' };
+  try {
+    const ClientProfileModel = require('../models/ClientProfile');
+    const UserModel = require('../models/User');
+    if (clientProfileId) {
+      const q = ClientProfileModel.findOne({ _id: clientProfileId, tenantId: resolvedTenantId }).select('name clientId phone').lean();
+      const prof = session ? await q.session(session) : await q;
+      if (prof) {
+        customerSnapshot = {
+          name: String(prof.name || '').trim(),
+          memberId: String(prof.clientId || '').trim(),
+          phone: String(prof.phone || '').trim(),
+        };
+      }
+    }
+    if (!customerSnapshot.name && clientId) {
+      const q = UserModel.findOne({ _id: clientId, tenantId: resolvedTenantId }).select('name phone').lean();
+      const usr = session ? await q.session(session) : await q;
+      if (usr) {
+        customerSnapshot = {
+          name: String(usr.name || '').trim(),
+          memberId: customerSnapshot.memberId || '',
+          phone: String(usr.phone || '').trim(),
+        };
+      }
+    }
+  } catch {
+    // Non-blocking snapshot lookup; never abort financial invoice creation
+  }
+
   const [invoice] = await Invoice.create(
     [
       {
@@ -460,6 +492,7 @@ const createInvoiceAndOptionalPayment = async ({
         invoiceNumber,
         clientId,
         clientProfileId,
+        customerSnapshot,
         membershipId,
         trainerBookingId,
         branchId,
