@@ -455,7 +455,7 @@ const getDashboardOverview = async (req, res, next) => {
         Employee.countDocuments({ ...branchFilter, employmentStatus: 'ACTIVE', isDeleted: { $ne: true } }),
         Membership.aggregate([
           { $match: { ...aggTenantFilter, ...validMemberOwnerMatch } },
-          { $project: { clientProfileId: 1, userId: 1, branchId: 1, status: 1, startDate: 1, expiryDate: 1 } },
+          { $project: { clientProfileId: 1, userId: 1, branchId: 1, status: 1, startDate: 1, expiryDate: 1, createdAt: 1, renewedFrom: 1 } },
           {
             $facet: {
               activeMemberIds: [
@@ -481,6 +481,35 @@ const getDashboardOverview = async (req, res, next) => {
                   },
                 },
                 { $group: { _id: { $ifNull: ['$clientProfileId', '$userId'] } } },
+              ],
+              allMembershipMemberIds: [
+                {
+                  $match: {
+                    ...aggOnlyBranchFilter,
+                    $or: [{ clientProfileId: { $ne: null } }, { userId: { $ne: null } }],
+                  },
+                },
+                { $group: { _id: { $ifNull: ['$clientProfileId', '$userId'] } } },
+              ],
+              periodNewMemberships: [
+                {
+                  $match: {
+                    ...aggOnlyBranchFilter,
+                    createdAt: { $gte: rangeWindow.start, $lte: rangeWindow.end },
+                    $or: [{ renewedFrom: null }, { renewedFrom: { $exists: false } }],
+                  },
+                },
+                { $count: 'count' },
+              ],
+              periodRenewals: [
+                {
+                  $match: {
+                    ...aggOnlyBranchFilter,
+                    createdAt: { $gte: rangeWindow.start, $lte: rangeWindow.end },
+                    renewedFrom: { $ne: null },
+                  },
+                },
+                { $count: 'count' },
               ],
               expiringTodayCount: [
                 { $match: { ...aggOnlyBranchFilter, status: 'ACTIVE', expiryDate: { $gte: startOfToday, $lte: endOfToday } } },
@@ -600,6 +629,33 @@ const getDashboardOverview = async (req, res, next) => {
                   },
                 },
                 { $count: 'count' },
+              ],
+              todayEmployeeCheckIns: [
+                {
+                  $match: {
+                    ...aggOnlyBranchFilter,
+                    date: { $gte: startOfToday, $lte: endOfToday },
+                    subjectType: 'EMPLOYEE',
+                  },
+                },
+                { $group: { _id: { $ifNull: ['$userId', '$_id'] } } },
+                { $count: 'count' },
+              ],
+              peakHoursToday: [
+                {
+                  $match: {
+                    ...aggOnlyBranchFilter,
+                    date: { $gte: startOfToday, $lte: endOfToday },
+                    $or: [{ subjectType: 'CLIENT' }, { subjectType: { $exists: false } }],
+                  },
+                },
+                {
+                  $group: {
+                    _id: { $hour: { date: { $ifNull: ['$eventTime', { $ifNull: ['$checkInTime', '$date'] }] }, timezone: 'Asia/Kolkata' } },
+                    count: { $sum: 1 },
+                  },
+                },
+                { $sort: { _id: 1 } },
               ],
               todayLatestPerMember: [
                 {
@@ -774,9 +830,13 @@ const getDashboardOverview = async (req, res, next) => {
       const mFacet = membershipFacetAgg[0] || {};
       const activeMemberIds = (mFacet.activeMemberIds || []).map((x) => x._id).filter(Boolean);
       const expiredMemberIds = (mFacet.expiredMemberIds || []).map((x) => x._id).filter(Boolean);
+      const allMembershipMemberIds = (mFacet.allMembershipMemberIds || []).map((x) => x._id).filter(Boolean);
       const activeMembers = activeMemberIds.length;
       const activeUserSet = new Set(activeMemberIds.map((id) => String(id)));
       const expiredMemberships = expiredMemberIds.filter((id) => !activeUserSet.has(String(id))).length;
+      const membersWithoutMembership = Math.max(0, totalClients - allMembershipMemberIds.length);
+      const periodNewMembershipsCount = mFacet.periodNewMemberships?.[0]?.count || 0;
+      const periodRenewalsCount = mFacet.periodRenewals?.[0]?.count || 0;
       const expiringTodayCount = mFacet.expiringTodayCount?.[0]?.count || 0;
       const expiringTomorrowCount = mFacet.expiringTomorrowCount?.[0]?.count || 0;
       const expiring7DaysCount = mFacet.expiring7DaysCount?.[0]?.count || 0;
@@ -792,6 +852,8 @@ const getDashboardOverview = async (req, res, next) => {
       const todayUniqueCheckIns = aFacet.todayUniqueMembers?.[0]?.count || 0;
       const todayCheckInEvents = aFacet.todayCheckInEvents?.[0]?.count || 0;
       const todayCheckOutEvents = aFacet.todayCheckOutEvents?.[0]?.count || 0;
+      const todayEmployeeCheckIns = aFacet.todayEmployeeCheckIns?.[0]?.count || 0;
+      const peakHoursToday = (aFacet.peakHoursToday || []).map((h) => ({ hour: h._id, count: h.count || 0 }));
       const dailyAttendanceAgg = aFacet.dailyAttendanceAgg || [];
       const branchAttendanceAgg = aFacet.branchAttendanceAgg || [];
 
@@ -962,12 +1024,14 @@ const getDashboardOverview = async (req, res, next) => {
         .slice(0, 10);
 
       const periodCollections = canViewFinance ? financeSummary?.collectedRevenue ?? 0 : null;
+      const periodInvoiced = canViewFinance ? financeSummary?.grossRevenue ?? 0 : null;
       const periodRefunds = canViewFinance ? financeSummary?.refunds ?? 0 : null;
       const periodNetCollections = canViewFinance ? financeSummary?.netCollections ?? 0 : null;
       const periodExpenses = canViewFinance ? financeSummary?.totalExpenses ?? 0 : null;
       const periodNetOperatingIncome = canViewFinance ? financeSummary?.netRevenue ?? 0 : null;
       const pendingPaymentsTotal = canViewFinance ? financeSummary?.pendingBalance ?? 0 : null;
       const pendingPaymentsCount = canViewFinance ? financeSummary?.pendingInvoicesCount ?? 0 : null;
+      const paymentMethodBreakdown = canViewFinance ? financeSummary?.paymentMethodBreakdown || [] : [];
 
       let collectionsChangePct = null;
       if (canViewFinance && prevPeriodCollections > 0 && periodCollections !== null) {
@@ -994,10 +1058,16 @@ const getDashboardOverview = async (req, res, next) => {
           activeMembers,
           activeMemberships: activeMembers,
           expiredMemberships,
+          membersWithoutMembership,
+          frozenMemberships: memDistMap.get('FROZEN') || 0,
+          periodNewMembershipsCount,
+          periodRenewalsCount,
           todayAttendance: todayUniqueCheckIns,
           todayUniqueCheckIns,
           todayCheckInEvents,
           todayCheckOutEvents,
+          todayTotalScanEvents: todayCheckInEvents + todayCheckOutEvents,
+          todayEmployeeCheckIns,
           currentlyInside,
           totalTrainers,
           activeTrainers,
@@ -1008,6 +1078,7 @@ const getDashboardOverview = async (req, res, next) => {
           newEnquiries,
           // Financial metrics for selected period
           periodCollections,
+          periodInvoiced,
           periodRefunds,
           periodNetCollections,
           periodExpenses,
@@ -1016,6 +1087,7 @@ const getDashboardOverview = async (req, res, next) => {
           collectionsChangePct,
           pendingPayments: pendingPaymentsCount,
           pendingPaymentsTotal,
+          paymentMethodBreakdown,
           // Backward-compatible aliases
           monthlyRevenue: canViewFinance ? financeSummary?.thisMonthCollection ?? 0 : null,
           monthlyExpenses: canViewFinance ? financeSummary?.monthExpenses ?? 0 : null,
@@ -1025,6 +1097,7 @@ const getDashboardOverview = async (req, res, next) => {
         charts: {
           revenueChart,
           dailyAttendanceChart,
+          peakHoursToday,
           branchComparison,
           membershipDistribution,
         },

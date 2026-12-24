@@ -20,6 +20,14 @@ import {
   Activity,
   Building2,
   SlidersHorizontal,
+  ArrowUp,
+  ArrowDown,
+  RotateCcw,
+  Receipt,
+  UserPlus,
+  Wallet,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModal.jsx';
@@ -33,8 +41,8 @@ import whatsappService from '../../services/whatsappService.js';
 
 const RANGE_OPTIONS = [
   { id: 'today', label: 'Today' },
-  { id: '7days', label: 'Last 7 Days' },
-  { id: '30days', label: 'Last 30 Days' },
+  { id: '7days', label: '7 Days' },
+  { id: '30days', label: '30 Days' },
   { id: 'thisMonth', label: 'This Month' },
   { id: 'lastMonth', label: 'Last Month' },
   { id: 'custom', label: 'Custom' },
@@ -49,9 +57,44 @@ const STATUS_COLORS = {
   CANCELLED: '#94A3B8',
 };
 
+const DASH_PREFS_KEY = 'gymos_admin_dashboard_layout_v2';
+const DEFAULT_LAYOUT_ORDER = ['row3', 'row4', 'row5'];
+const DEFAULT_PREFS = {
+  density: 'compact',
+  order: DEFAULT_LAYOUT_ORDER,
+  hidden: {},
+};
+
+function loadLayoutPrefs() {
+  try {
+    const raw = localStorage.getItem(DASH_PREFS_KEY);
+    if (!raw) return DEFAULT_PREFS;
+    const parsed = JSON.parse(raw);
+    const validOrder = Array.isArray(parsed.order)
+      ? parsed.order.filter((k) => DEFAULT_LAYOUT_ORDER.includes(k))
+      : [];
+    const order = [...validOrder, ...DEFAULT_LAYOUT_ORDER.filter((k) => !validOrder.includes(k))];
+    return {
+      density: parsed.density === 'comfortable' ? 'comfortable' : 'compact',
+      order,
+      hidden: parsed.hidden && typeof parsed.hidden === 'object' ? parsed.hidden : {},
+    };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
 function formatCurrency(val) {
-  if (val === null || val === undefined) return '—';
+  if (val === null || val === undefined || !Number.isFinite(Number(val))) return '—';
   return `₹${Number(val).toLocaleString('en-IN')}`;
+}
+
+function formatCompactCurrency(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return '—';
+  if (Math.abs(n) >= 100000) return `₹${(n / 100000).toFixed(1)}L`;
+  if (Math.abs(n) >= 1000) return `₹${Math.round(n / 1000)}k`;
+  return `₹${n}`;
 }
 
 function formatRelativeTime(iso) {
@@ -64,15 +107,20 @@ function formatRelativeTime(iso) {
   if (min < 60) return `${min}m ago`;
   const hr = Math.floor(min / 60);
   if (hr < 24) return `${hr}h ago`;
-  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 }
 
-function DonutChart({ items = [] }) {
+function formatHourLabel(hour) {
+  if (hour === 0) return '12a';
+  if (hour === 12) return '12p';
+  return hour > 12 ? `${hour - 12}p` : `${hour}a`;
+}
+
+function DonutChart({ items = [], size = 128 }) {
   const total = items.reduce((sum, item) => sum + (item.count || 0), 0);
   if (total === 0) return null;
 
-  const size = 148;
-  const strokeWidth = 20;
+  const strokeWidth = 16;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
 
@@ -94,7 +142,7 @@ function DonutChart({ items = [] }) {
 
   return (
     <div className="relative flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Membership status distribution chart">
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Membership record status distribution">
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -121,14 +169,20 @@ function DonutChart({ items = [] }) {
         </g>
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-        <span className="text-xl font-semibold text-[var(--text-primary)] mm-tabular">
+        <span className="text-lg font-semibold text-[var(--text-primary)] mm-tabular">
           {total.toLocaleString('en-IN')}
         </span>
-        <span className="text-[11px] text-[var(--text-muted)]">Total</span>
+        <span className="text-[11px] text-[var(--text-muted)]">Records</span>
       </div>
     </div>
   );
 }
+
+const SECTION_LABELS = {
+  row3: 'Financial Performance & Needs Attention',
+  row4: 'Membership Intelligence & Attendance',
+  row5: 'Recent Activity & Gym Operations',
+};
 
 export default function DashboardHome({ onNavigate }) {
   const { selectedBranch, branches, hasFeature } = useAdmin();
@@ -149,34 +203,38 @@ export default function DashboardHome({ onNavigate }) {
   const [whatsappSummary, setWhatsappSummary] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
 
-  // Renew Membership Member Search & Renewal Modal state
+  // Dashboard Customization popover
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [layoutPrefs, setLayoutPrefs] = useState(loadLayoutPrefs);
+
+  // Renew Membership Modal state
   const [isRenewSearchOpen, setIsRenewSearchOpen] = useState(false);
   const [memberSearchQuery, setMemberSearchQuery] = useState('');
   const [memberSearchResults, setMemberSearchResults] = useState([]);
   const [memberSearchLoading, setMemberSearchLoading] = useState(false);
   const [memberSearchError, setMemberSearchError] = useState('');
   const [renewalTarget, setRenewalTarget] = useState(null);
+
   const searchInputRef = useRef(null);
   const abortControllerRef = useRef(null);
   const debounceTimerRef = useRef(null);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(DASH_PREFS_KEY, JSON.stringify(layoutPrefs));
+    } catch {}
+  }, [layoutPrefs]);
+
   const fetchData = useCallback(
     async ({ isBackground = false, skipCache = false } = {}) => {
-      if (range === 'custom' && (!customStart || !customEnd)) {
-        return;
-      }
+      if (range === 'custom' && (!customStart || !customEnd)) return;
 
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
+      if (abortControllerRef.current) abortControllerRef.current.abort();
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
-      if (isBackground) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
+      if (isBackground) setRefreshing(true);
+      else setLoading(true);
       setError(null);
 
       try {
@@ -188,7 +246,9 @@ export default function DashboardHome({ onNavigate }) {
             skipCache,
           }),
           adminService.getConfiguredDashboardSummary(selectedBranch).catch(() => null),
-          hasWhatsappFeature ? whatsappService.summary().catch(() => ({ summary: null })) : Promise.resolve({ summary: null }),
+          hasWhatsappFeature
+            ? whatsappService.summary().catch(() => ({ summary: null }))
+            : Promise.resolve({ summary: null }),
         ]);
 
         if (controller.signal.aborted) return;
@@ -209,7 +269,7 @@ export default function DashboardHome({ onNavigate }) {
     [selectedBranch, range, customStart, customEnd, hasWhatsappFeature]
   );
 
-  // Clear stale scope data immediately when switching branches so another branch's numbers never flash
+  // Clear stale scope immediately on branch switch
   useEffect(() => {
     setData(null);
   }, [selectedBranch]);
@@ -217,13 +277,11 @@ export default function DashboardHome({ onNavigate }) {
   useEffect(() => {
     fetchData({ isBackground: Boolean(data) });
     return () => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
+      if (abortControllerRef.current) abortControllerRef.current.abort();
     };
   }, [fetchData]);
 
-  // Debounced real-time updates (with proper cleanup & dependency array)
+  // Debounced live refresh events
   useEffect(() => {
     const scheduleRefresh = () => {
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
@@ -240,7 +298,7 @@ export default function DashboardHome({ onNavigate }) {
     };
   }, [fetchData]);
 
-  // Member search for Renew membership modal
+  // Renew Membership search debounce
   useEffect(() => {
     if (!isRenewSearchOpen) return;
     setTimeout(() => searchInputRef.current?.focus(), 50);
@@ -253,32 +311,28 @@ export default function DashboardHome({ onNavigate }) {
           branchId: selectedBranch !== 'ALL' ? selectedBranch : undefined,
           limit: 20,
         })
-        .then((res) => {
-          setMemberSearchResults(res?.clients || []);
-        })
-        .catch((err) => {
-          setMemberSearchError(err.message || 'Failed to search members');
-        })
-        .finally(() => {
-          setMemberSearchLoading(false);
-        });
+        .then((res) => setMemberSearchResults(res?.clients || []))
+        .catch((err) => setMemberSearchError(err.message || 'Failed to search members'))
+        .finally(() => setMemberSearchLoading(false));
     }, 200);
     return () => clearTimeout(timer);
   }, [isRenewSearchOpen, memberSearchQuery, selectedBranch]);
 
   useEffect(() => {
-    if (!isRenewSearchOpen) return;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setIsRenewSearchOpen(false);
+      if (e.key === 'Escape') {
+        if (isRenewSearchOpen) setIsRenewSearchOpen(false);
+        if (customizeOpen) setCustomizeOpen(false);
+      }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isRenewSearchOpen]);
+  }, [isRenewSearchOpen, customizeOpen]);
 
   const todayFormatted = useMemo(
     () =>
       new Date().toLocaleDateString('en-IN', {
-        weekday: 'long',
+        weekday: 'short',
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -292,7 +346,7 @@ export default function DashboardHome({ onNavigate }) {
       return branches.length > 0 ? `All Branches (${branches.length})` : 'All Branches';
     }
     const found = branches.find((b) => b._id === selectedBranch);
-    return found ? `${found.city || found.name} Branch` : 'Selected Branch';
+    return found ? `${found.city || found.name}` : 'Selected Branch';
   }, [selectedBranch, branches]);
 
   const kpis = data?.kpis || {};
@@ -301,8 +355,14 @@ export default function DashboardHome({ onNavigate }) {
   const bio = data?.biometricHealth || null;
   const canViewFinance = hasFinanceFeature && data?.permissions?.canViewFinance !== false;
   const savedCfg = configuredSummary?.configuration || null;
-  const cfgCharts = savedCfg?.charts || { revenueTrend: true, membershipStatus: true, attendanceTrend: true, branchComparison: true };
-  const cfgSections = savedCfg?.sections || { financialOverview: true, actionRequired: true, biometricHealth: true, recentActivity: true, staffSummary: true };
+  const cfgSections = savedCfg?.sections || {
+    financialOverview: true,
+    actionRequired: true,
+    biometricHealth: true,
+    recentActivity: true,
+    staffSummary: true,
+  };
+
   const extraConfiguredValues = useMemo(() => {
     const dv = savedCfg?.dashboardValues || {};
     const primaryKeys = new Set(['totalMemberCount', 'activeMemberCount', 'presentMemberCount', 'membershipExpiryCount']);
@@ -314,6 +374,17 @@ export default function DashboardHome({ onNavigate }) {
   }, [savedCfg]);
   const hasExtraConfiguredKpis = Object.keys(extraConfiguredValues).length > 0;
 
+  const extraReminderConfig = useMemo(() => {
+    const cfg = { ...(configuredSummary?.configuration?.reminderLists || DEFAULT_REMINDER_LISTS_CLIENT) };
+    if (cfg.membershipExpiry7) cfg.membershipExpiry7 = { ...cfg.membershipExpiry7, enabled: false };
+    return cfg;
+  }, [configuredSummary]);
+  const hasExtraRemindersEnabled = useMemo(
+    () => Object.values(extraReminderConfig).some((v) => v?.enabled),
+    [extraReminderConfig]
+  );
+
+  // Charts derived values
   const revenueChart = charts.revenueChart || [];
   const hasRevenueData = revenueChart.some((r) => (r.revenue || 0) > 0);
   const maxRevenue = Math.max(...revenueChart.map((r) => r.revenue || 0), 1);
@@ -322,128 +393,847 @@ export default function DashboardHome({ onNavigate }) {
   const hasAttendanceData = dailyAttendanceChart.some((d) => (d.count || 0) > 0 || (d.checkInEvents || 0) > 0);
   const maxAttendance = Math.max(...dailyAttendanceChart.map((d) => d.count || 0), 1);
 
+  const peakHoursToday = charts.peakHoursToday || [];
+  const maxPeakHour = Math.max(...peakHoursToday.map((h) => h.count || 0), 1);
+
   const membershipDistribution = charts.membershipDistribution || [];
   const totalMembershipRecords = membershipDistribution.reduce((sum, item) => sum + (item.count || 0), 0);
+
+  const paymentMethodBreakdown = kpis.paymentMethodBreakdown || [];
+  const totalMethodAmount = paymentMethodBreakdown.reduce((sum, m) => sum + (Number(m.total || m.amount) || 0), 0) || 1;
 
   const branchComparison = charts.branchComparison || [];
   const isMultiBranchView = selectedBranch === 'ALL' && branchComparison.length > 1;
 
-  // Action Required summary rows
-  const actionRows = useMemo(() => {
-    const rows = [];
+  // Prioritized Operational Action Centre (never lumps all historical expired records as urgent!)
+  const { urgentItems, secondaryItems } = useMemo(() => {
+    const urgent = [];
+    const secondary = [];
+
     if ((alerts.expiringTodayCount || 0) > 0) {
-      rows.push({
+      urgent.push({
         id: 'exp-today',
         label: 'Memberships expiring today',
         count: alerts.expiringTodayCount,
-        tone: 'warning',
-        route: buildAdminUrl(ADMIN_ROUTES.MEMBERSHIPS, { status: 'EXPIRING_SOON' }),
-      });
-    }
-    if ((alerts.expiring7DaysCount || 0) > 0) {
-      rows.push({
-        id: 'exp-7d',
-        label: 'Memberships expiring within 7 days',
-        count: alerts.expiring7DaysCount,
-        tone: 'warning',
-        route: buildAdminUrl(ADMIN_ROUTES.MEMBERSHIPS, { status: 'EXPIRING_SOON' }),
-      });
-    }
-    if ((alerts.expiredTotalCount || 0) > 0) {
-      rows.push({
-        id: 'expired',
-        label: 'Expired memberships requiring renewal',
-        count: alerts.expiredTotalCount,
+        priority: 'Urgent',
         tone: 'danger',
-        route: buildAdminUrl(ADMIN_ROUTES.MEMBERSHIPS, { status: 'EXPIRED' }),
-      });
-    }
-    if (canViewFinance && (alerts.pendingPaymentsCount || 0) > 0) {
-      rows.push({
-        id: 'pending-pay',
-        label: `Outstanding payment invoices (${formatCurrency(kpis.pendingPaymentsTotal)})`,
-        count: alerts.pendingPaymentsCount,
-        tone: 'warning',
-        route: ADMIN_ROUTES.FINANCE_INVOICES,
+        action: 'Renew',
+        route: buildAdminUrl(ADMIN_ROUTES.MEMBERSHIPS, { status: 'EXPIRING_SOON' }),
       });
     }
     if (hasBiometricFeature && (bio?.offlineDevices || 0) > 0) {
-      rows.push({
+      urgent.push({
         id: 'bio-offline',
         label: 'Offline biometric devices',
         count: bio.offlineDevices,
+        priority: 'Urgent',
         tone: 'danger',
+        action: 'Diagnose',
         route: buildAdminUrl(ADMIN_ROUTES.BIOMETRIC, { tab: 'devices', status: 'OFFLINE' }),
       });
     }
-    if (hasBiometricFeature && (bio?.failedSyncOperations || 0) > 0) {
-      rows.push({
-        id: 'bio-sync-fail',
-        label: 'Biometric synchronization failures',
-        count: bio.failedSyncOperations,
+    if (hasBiometricFeature && bio?.bridgeStatus === 'DISCONNECTED') {
+      urgent.push({
+        id: 'bridge-down',
+        label: 'GymOS Connect disconnected',
+        count: 1,
+        priority: 'Urgent',
         tone: 'danger',
-        route: buildAdminUrl(ADMIN_ROUTES.BIOMETRIC, { tab: 'sync' }),
+        action: 'Troubleshoot',
+        route: buildAdminUrl(ADMIN_ROUTES.BIOMETRIC, { tab: 'diagnostics', sub: 'health' }),
       });
     }
-    return rows;
+    if (canViewFinance && (alerts.pendingPaymentsCount || 0) > 0) {
+      urgent.push({
+        id: 'pending-pay',
+        label: `Unpaid invoices (${formatCurrency(kpis.pendingPaymentsTotal)})`,
+        count: alerts.pendingPaymentsCount,
+        priority: 'High',
+        tone: 'warning',
+        action: 'Collect',
+        route: ADMIN_ROUTES.FINANCE_INVOICES,
+      });
+    }
+    if ((alerts.expiring7DaysCount || 0) > 0) {
+      secondary.push({
+        id: 'exp-7d',
+        label: 'Expiring within 7 days',
+        count: alerts.expiring7DaysCount,
+        priority: 'Upcoming',
+        tone: 'warning',
+        action: 'View',
+        route: buildAdminUrl(ADMIN_ROUTES.MEMBERSHIPS, { status: 'EXPIRING_SOON' }),
+      });
+    }
+    if (hasBiometricFeature && (bio?.failedSyncOperations || 0) > 0) {
+      secondary.push({
+        id: 'bio-sync-fail',
+        label: 'Biometric sync / command failures',
+        count: bio.failedSyncOperations,
+        priority: 'Review',
+        tone: 'warning',
+        action: 'Inspect',
+        route: buildAdminUrl(ADMIN_ROUTES.BIOMETRIC, { tab: 'diagnostics', sub: 'health' }),
+      });
+    }
+    if ((alerts.expiredTotalCount || 0) > 0) {
+      secondary.push({
+        id: 'expired',
+        label: 'Historical expired memberships',
+        count: alerts.expiredTotalCount,
+        priority: 'Win-back',
+        tone: 'neutral',
+        action: 'Browse',
+        route: buildAdminUrl(ADMIN_ROUTES.MEMBERSHIPS, { status: 'EXPIRED' }),
+      });
+    }
+
+    return { urgentItems: urgent, secondaryItems: secondary };
   }, [alerts, canViewFinance, kpis.pendingPaymentsTotal, hasBiometricFeature, bio]);
 
-  // Urgency-sorted renewal reminders (expiring today/soonest first, then recently expired)
-  const renewalReminders = useMemo(() => {
+  // Expiring soon list preview (prioritize expiring soonest over historical expired)
+  const upcomingRenewals = useMemo(() => {
     const expiring = (alerts.expiringIn7Days || []).map((item) => ({ ...item, urgency: 'EXPIRING' }));
+    if (expiring.length >= 4) return expiring.slice(0, 4);
     const expired = (alerts.expiredMemberships || []).map((item) => ({ ...item, urgency: 'EXPIRED' }));
-    return [...expiring, ...expired].slice(0, 10);
+    return [...expiring, ...expired].slice(0, 4);
   }, [alerts.expiringIn7Days, alerts.expiredMemberships]);
 
-  const totalRenewalAlerts = (alerts.expiring7DaysCount || 0) + (alerts.expiredTotalCount || 0);
+  // Authoritative GymOS Connect human-readable label (matches Diagnostics redesign!)
+  const connectHealth = useMemo(() => {
+    if (!bio) return { label: 'Unavailable', tone: 'neutral' };
+    if (bio.bridgeStatus === 'NOT_CONFIGURED') return { label: 'Setup Required', tone: 'neutral' };
+    if (bio.bridgeStatus === 'DISCONNECTED') return { label: 'Connection Lost', tone: 'danger' };
+    if ((bio.failedSyncOperations || 0) > 0) return { label: 'Attention Required', tone: 'warning' };
+    if ((bio.pendingSyncOperations || 0) > 0) return { label: 'Synchronizing', tone: 'warning' };
+    return { label: 'Connected', tone: 'success' };
+  }, [bio]);
 
-  // Additional configured reminder lists (excluding membershipExpiry7 which is already rendered cleanly)
-  const extraReminderConfig = useMemo(() => {
-    const cfg = { ...(configuredSummary?.configuration?.reminderLists || DEFAULT_REMINDER_LISTS_CLIENT) };
-    if (cfg.membershipExpiry7) {
-      cfg.membershipExpiry7 = { ...cfg.membershipExpiry7, enabled: false };
-    }
-    return cfg;
-  }, [configuredSummary]);
+  const isCompact = layoutPrefs.density === 'compact';
+  const sectionPad = isCompact ? 'p-3.5 sm:p-4' : 'p-5';
+  const gridGap = isCompact ? 'gap-3.5' : 'gap-5';
 
-  const hasExtraRemindersEnabled = useMemo(
-    () => Object.values(extraReminderConfig).some((v) => v?.enabled),
-    [extraReminderConfig]
-  );
+  const moveSection = (key, dir) => {
+    setLayoutPrefs((prev) => {
+      const next = [...prev.order];
+      const idx = next.indexOf(key);
+      const target = idx + dir;
+      if (idx < 0 || target < 0 || target >= next.length) return prev;
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return { ...prev, order: next };
+    });
+  };
+
+  const toggleSection = (key) => {
+    setLayoutPrefs((prev) => ({
+      ...prev,
+      hidden: { ...prev.hidden, [key]: !prev.hidden[key] },
+    }));
+  };
+
+  const renderActionRow = (row) => {
+    const badgeCls =
+      row.tone === 'danger'
+        ? 'bg-rose-500/10 text-rose-500 border-rose-500/30'
+        : row.tone === 'warning'
+          ? 'bg-amber-500/10 text-amber-500 border-amber-500/30'
+          : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-primary)]';
+    return (
+      <li key={row.id}>
+        <button
+          type="button"
+          onClick={() => onNavigate?.(row.route)}
+          className="w-full py-2 px-2 -mx-2 flex items-center justify-between gap-2 text-left rounded-md hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+        >
+          <div className="min-w-0 flex items-center gap-2">
+            <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold border mm-tabular shrink-0 ${badgeCls}`}>
+              {row.count}
+            </span>
+            <span className="text-xs text-[var(--text-primary)] truncate">{row.label}</span>
+          </div>
+          <span className="text-[11px] font-medium text-[var(--accent-primary)] shrink-0 inline-flex items-center gap-0.5">
+            {row.action}
+            <ArrowRight className="w-3 h-3" aria-hidden="true" />
+          </span>
+        </button>
+      </li>
+    );
+  };
+
+  const renderRow3 = () => {
+    if (layoutPrefs.hidden.row3) return null;
+    const showFinance = canViewFinance && cfgSections.financialOverview !== false;
+    const showAttention = cfgSections.actionRequired !== false;
+    if (!showFinance && !showAttention) return null;
+
+    return (
+      <section key="row3" aria-label="Financial performance and operational alerts" className={`grid grid-cols-1 lg:grid-cols-12 ${gridGap}`}>
+        {/* Financial Performance (~65%) */}
+        {showFinance && (
+          <div className={`${showAttention ? 'lg:col-span-8' : 'lg:col-span-12'} bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg ${sectionPad} flex flex-col gap-3`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Financial Performance
+                </h3>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Actual paid receipts vs invoiced &middot; Period: {data?.period?.label || 'This Month'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate?.('/admin/finance/summary')}
+                className="text-xs font-medium text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>Financial Reports</span>
+                <ArrowRight className="w-3 h-3" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Compact financial breakdown strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-xs">
+              <div className="px-3 py-2">
+                <span className="text-[11px] text-[var(--text-muted)] block">Collected</span>
+                <span className="font-semibold text-[var(--text-primary)] mm-tabular">
+                  {formatCurrency(kpis.periodCollections)}
+                </span>
+              </div>
+              <div className="px-3 py-2">
+                <span className="text-[11px] text-[var(--text-muted)] block">Invoiced</span>
+                <span className="font-semibold text-[var(--text-primary)] mm-tabular">
+                  {formatCurrency(kpis.periodInvoiced)}
+                </span>
+              </div>
+              <div className="px-3 py-2">
+                <span className="text-[11px] text-[var(--text-muted)] block">Expenses</span>
+                <span className="font-semibold text-[var(--text-primary)] mm-tabular">
+                  {formatCurrency(kpis.periodExpenses)}
+                </span>
+              </div>
+              <div className="px-3 py-2">
+                <span className="text-[11px] text-[var(--text-muted)] block">Refunds</span>
+                <span className={`font-semibold mm-tabular ${(kpis.periodRefunds || 0) > 0 ? 'text-rose-500' : 'text-[var(--text-primary)]'}`}>
+                  {formatCurrency(kpis.periodRefunds)}
+                </span>
+              </div>
+              <div className="px-3 py-2 col-span-2 sm:col-span-1">
+                <span className="text-[11px] text-[var(--text-muted)] block">Net Operating</span>
+                <span className={`font-semibold mm-tabular ${(kpis.periodNetOperatingIncome ?? 0) >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                  {formatCurrency(kpis.periodNetOperatingIncome)}
+                </span>
+              </div>
+            </div>
+
+            {/* Chart + Payment Methods */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end pt-1">
+              <div className="md:col-span-8">
+                <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] mb-1">
+                  <span>6-Month Collections Trend (INR)</span>
+                  <span className="mm-tabular">Peak: {hasRevenueData ? formatCompactCurrency(maxRevenue) : '—'}</span>
+                </div>
+                {revenueChart.length === 0 || !hasRevenueData ? (
+                  <div className="h-32 flex items-center justify-center text-xs text-[var(--text-muted)] border border-dashed border-[var(--border-primary)] rounded-md">
+                    No confirmed collections recorded in the last 6 months.
+                  </div>
+                ) : (
+                  <div className="h-32 flex items-end justify-between gap-2.5 pt-4 border-b border-[var(--border-primary)] pb-1.5">
+                    {revenueChart.map((item, idx) => {
+                      const heightPct = item.revenue > 0 ? Math.max((item.revenue / maxRevenue) * 100, 6) : 2;
+                      return (
+                        <div key={`${item.year}-${item.month}-${idx}`} className="flex-1 flex flex-col items-center gap-1 group relative h-full justify-end">
+                          <div className="absolute -top-2 opacity-0 group-hover:opacity-100 transition-opacity text-[11px] font-semibold py-0.5 px-1.5 rounded bg-[var(--bg-tooltip)] text-white pointer-events-none whitespace-nowrap z-10 mm-tabular">
+                            {item.month} {item.year}: {formatCurrency(item.revenue)}
+                          </div>
+                          <div className="w-full max-w-[40px] h-24 rounded-t bg-[var(--chart-track)] flex items-end overflow-hidden">
+                            <div
+                              className="w-full rounded-t transition-all duration-300"
+                              style={{
+                                height: `${heightPct}%`,
+                                backgroundColor: item.revenue > 0 ? 'var(--accent-solid)' : 'transparent',
+                              }}
+                            />
+                          </div>
+                          <span className="text-[11px] text-[var(--text-muted)]">{item.month}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="md:col-span-4 space-y-2">
+                <div className="text-[11px] font-medium text-[var(--text-muted)]">Payment Methods (Period)</div>
+                {paymentMethodBreakdown.length === 0 || paymentMethodBreakdown.every((m) => !(m.total || m.amount)) ? (
+                  <div className="text-xs text-[var(--text-muted)] py-4">No payments in selected period.</div>
+                ) : (
+                  <div className="space-y-2">
+                    {paymentMethodBreakdown
+                      .filter((m) => (m.total || m.amount || 0) > 0)
+                      .slice(0, 4)
+                      .map((m) => {
+                        const amt = Number(m.total || m.amount || 0);
+                        const pct = Math.round((amt / totalMethodAmount) * 100);
+                        return (
+                          <div key={m.method || m.name || m._id} className="space-y-0.5 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[var(--text-secondary)] truncate">{m.label || m.method || m.name || 'Other'}</span>
+                              <span className="font-medium text-[var(--text-primary)] mm-tabular shrink-0">{formatCompactCurrency(amt)}</span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-[var(--chart-track)] overflow-hidden">
+                              <div className="h-full rounded-full bg-[var(--accent-solid)]" style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Needs Attention (~35%) */}
+        {showAttention && (
+          <div className={`${showFinance ? 'lg:col-span-4' : 'lg:col-span-12'} bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg ${sectionPad} flex flex-col justify-between gap-3`}>
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">Needs Attention</h3>
+                {urgentItems.length > 0 ? (
+                  <span className="text-[11px] font-semibold text-rose-500 mm-tabular">
+                    {urgentItems.length} urgent
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-medium text-emerald-500">Clear</span>
+                )}
+              </div>
+
+              {urgentItems.length === 0 && secondaryItems.length === 0 ? (
+                <div className="py-5 text-center space-y-1">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-500 mx-auto" aria-hidden="true" />
+                  <p className="text-xs font-medium text-[var(--text-primary)]">All operations normal</p>
+                  <p className="text-[11px] text-[var(--text-muted)]">No urgent expiries, unpaid invoices, or device alerts.</p>
+                </div>
+              ) : (
+                <>
+                  {urgentItems.length > 0 && (
+                    <ul className="divide-y divide-[var(--border-secondary)]">{urgentItems.map(renderActionRow)}</ul>
+                  )}
+                  {secondaryItems.length > 0 && (
+                    <div className={urgentItems.length > 0 ? 'pt-2 border-t border-[var(--border-secondary)]' : ''}>
+                      <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
+                        Upcoming &amp; Follow-up
+                      </div>
+                      <ul className="divide-y divide-[var(--border-secondary)]">{secondaryItems.map(renderActionRow)}</ul>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            {upcomingRenewals.length > 0 && (
+              <div className="pt-2 border-t border-[var(--border-secondary)] space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-medium text-[var(--text-muted)]">Next Renewals</span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.('/admin/memberships')}
+                    className="text-[var(--accent-primary)] font-medium hover:underline cursor-pointer"
+                  >
+                    View all
+                  </button>
+                </div>
+                <div className="space-y-1">
+                  {upcomingRenewals.slice(0, 3).map((item) => {
+                    const expDate = item.expiryDate
+                      ? new Date(item.expiryDate).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          timeZone: 'Asia/Kolkata',
+                        })
+                      : '—';
+                    return (
+                      <button
+                        key={item._id}
+                        type="button"
+                        onClick={() =>
+                          onNavigate?.(
+                            item.memberCode ? `/admin/clients?search=${encodeURIComponent(item.memberCode)}` : '/admin/clients'
+                          )
+                        }
+                        className="w-full flex items-center justify-between gap-2 text-xs py-1 px-1.5 -mx-1.5 rounded hover:bg-[var(--bg-hover)] text-left cursor-pointer"
+                      >
+                        <span className="text-[var(--text-primary)] truncate">{item.memberName}</span>
+                        <span className={`text-[11px] mm-tabular shrink-0 ${item.urgency === 'EXPIRED' ? 'text-rose-500' : 'text-amber-500'}`}>
+                          {item.urgency === 'EXPIRED' ? `Exp ${expDate}` : `Due ${expDate}`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+    );
+  };
+
+  const renderRow4 = () => {
+    if (layoutPrefs.hidden.row4) return null;
+    return (
+      <section key="row4" aria-label="Membership intelligence and attendance analytics" className={`grid grid-cols-1 lg:grid-cols-2 ${gridGap}`}>
+        {/* Membership Intelligence */}
+        <div className={`bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg ${sectionPad} flex flex-col justify-between gap-3`}>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">Membership Intelligence</h3>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Account status vs membership status (distinct dimensions)
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('/admin/memberships')}
+              className="text-xs font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+            >
+              Memberships &rarr;
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-2.5 py-2">
+              <span className="text-[11px] text-[var(--text-muted)] block">Total Profiles</span>
+              <span className="font-semibold text-sm text-[var(--text-primary)] mm-tabular">
+                {(kpis.totalClients ?? 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-2.5 py-2">
+              <span className="text-[11px] text-[var(--text-muted)] block">Active Accounts</span>
+              <span className="font-semibold text-sm text-[var(--text-primary)] mm-tabular">
+                {(kpis.activeProfiles ?? 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-2.5 py-2">
+              <span className="text-[11px] text-[var(--text-muted)] block">Active Plans</span>
+              <span className="font-semibold text-sm text-emerald-500 mm-tabular">
+                {(kpis.activeMembers ?? 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-2.5 py-2">
+              <span className="text-[11px] text-[var(--text-muted)] block">Expired Plans</span>
+              <span className="font-semibold text-sm text-amber-500 mm-tabular">
+                {(kpis.expiredMemberships ?? 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-4">
+            {totalMembershipRecords > 0 && <DonutChart items={membershipDistribution} size={116} />}
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 flex-1 w-full text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-muted)]">No Plan Yet</span>
+                <span className="font-semibold text-[var(--text-primary)] mm-tabular">
+                  {kpis.membersWithoutMembership ?? '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-muted)]">Frozen</span>
+                <span className="font-semibold text-[var(--text-primary)] mm-tabular">
+                  {kpis.frozenMemberships ?? 0}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-muted)]">New ({data?.period?.label || 'Period'})</span>
+                <span className="font-semibold text-[var(--text-primary)] mm-tabular">
+                  {kpis.periodNewMembershipsCount ?? kpis.periodRegistrations ?? 0}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-muted)]">Renewals</span>
+                <span className="font-semibold text-[var(--text-primary)] mm-tabular">
+                  {kpis.periodRenewalsCount ?? 0}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-muted)]">Expiring (7d)</span>
+                <span className="font-semibold text-amber-500 mm-tabular">
+                  {alerts.expiring7DaysCount ?? 0}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-muted)]">Total Records</span>
+                <span className="font-semibold text-[var(--text-primary)] mm-tabular">
+                  {totalMembershipRecords.toLocaleString('en-IN')}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Attendance Analytics */}
+        <div className={`bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg ${sectionPad} flex flex-col justify-between gap-3`}>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">Attendance Analytics</h3>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Live today &amp; last {dailyAttendanceChart.length || 7} days unique visitors
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate?.(ADMIN_ROUTES.ATTENDANCE)}
+              className="text-xs font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+            >
+              Attendance &rarr;
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-2.5 py-2">
+              <span className="text-[11px] text-[var(--text-muted)] block">Unique Today</span>
+              <span className="font-semibold text-sm text-[var(--text-primary)] mm-tabular">
+                {kpis.todayUniqueCheckIns ?? 0}
+              </span>
+            </div>
+            <div className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-2.5 py-2">
+              <span className="text-[11px] text-[var(--text-muted)] block">Scan Events</span>
+              <span className="font-semibold text-sm text-[var(--text-primary)] mm-tabular">
+                {kpis.todayTotalScanEvents ?? kpis.todayCheckInEvents ?? 0}
+              </span>
+            </div>
+            <div className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-2.5 py-2">
+              <span className="text-[11px] text-[var(--text-muted)] block">Staff Today</span>
+              <span className="font-semibold text-sm text-[var(--text-primary)] mm-tabular">
+                {kpis.todayEmployeeCheckIns ?? 0}
+              </span>
+            </div>
+            <div className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-2.5 py-2">
+              <span className="text-[11px] text-[var(--text-muted)] block">Occupancy</span>
+              <span className="font-semibold text-sm text-[var(--text-primary)] mm-tabular">
+                {kpis.currentlyInside !== null && kpis.currentlyInside !== undefined ? kpis.currentlyInside : '—'}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <div className={peakHoursToday.length > 0 ? 'sm:col-span-8' : 'sm:col-span-12'}>
+              {dailyAttendanceChart.length === 0 || !hasAttendanceData ? (
+                <div className="h-28 flex items-center justify-center text-xs text-[var(--text-muted)] border border-dashed border-[var(--border-primary)] rounded-md">
+                  No member check-ins recorded in this period.
+                </div>
+              ) : (
+                <div className="h-28 flex items-end justify-between gap-1.5 pt-4 border-b border-[var(--border-primary)] pb-1">
+                  {dailyAttendanceChart.map((day) => {
+                    const heightPct = day.count > 0 ? Math.max((day.count / maxAttendance) * 100, 8) : 2;
+                    return (
+                      <div key={day.date} className="flex-1 flex flex-col items-center gap-1 group relative h-full justify-end">
+                        <div className="absolute -top-2 opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-semibold py-0.5 px-1.5 rounded bg-[var(--bg-tooltip)] text-white pointer-events-none whitespace-nowrap z-10 mm-tabular">
+                          {day.dateLabel}: {day.count} unique
+                        </div>
+                        <div className="w-full max-w-[26px] h-20 rounded-t bg-[var(--chart-track)] flex items-end overflow-hidden">
+                          <div
+                            className="w-full rounded-t"
+                            style={{
+                              height: `${heightPct}%`,
+                              backgroundColor: day.count > 0 ? 'var(--accent-solid)' : 'transparent',
+                            }}
+                          />
+                        </div>
+                        <span className="text-[10px] text-[var(--text-muted)]">{day.day}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {peakHoursToday.length > 0 && (
+              <div className="sm:col-span-4 space-y-1">
+                <div className="text-[10px] font-medium text-[var(--text-muted)]">Peak Hours Today</div>
+                <div className="space-y-1">
+                  {[...peakHoursToday]
+                    .sort((a, b) => b.count - a.count)
+                    .slice(0, 3)
+                    .map((h) => (
+                      <div key={h.hour} className="flex items-center gap-2 text-[11px]">
+                        <span className="w-7 text-[var(--text-muted)] mm-tabular">{formatHourLabel(h.hour)}</span>
+                        <div className="flex-1 h-1.5 rounded-full bg-[var(--chart-track)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-emerald-500"
+                            style={{ width: `${Math.round((h.count / maxPeakHour) * 100)}%` }}
+                          />
+                        </div>
+                        <span className="w-5 text-right font-medium text-[var(--text-primary)] mm-tabular">{h.count}</span>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  };
+
+  const renderRow5 = () => {
+    if (layoutPrefs.hidden.row5) return null;
+    const showActivity = cfgSections.recentActivity !== false;
+    const showOps = cfgSections.biometricHealth !== false || cfgSections.staffSummary !== false;
+    if (!showActivity && !showOps) return null;
+
+    return (
+      <section key="row5" aria-label="Recent activity and gym operations" className={`grid grid-cols-1 lg:grid-cols-12 ${gridGap}`}>
+        {/* Recent Activity */}
+        {showActivity && (
+          <div className={`${showOps ? 'lg:col-span-7' : 'lg:col-span-12'} bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg ${sectionPad}`}>
+            <div className="flex items-center justify-between mb-2.5">
+              <div className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">Recent Activity</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate?.(ADMIN_ROUTES.ATTENDANCE)}
+                className="text-xs font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+              >
+                View All &rarr;
+              </button>
+            </div>
+            {data?.activities?.length > 0 ? (
+              <ul className="divide-y divide-[var(--border-secondary)]">
+                {data.activities.slice(0, 7).map((act) => (
+                  <li key={act.id} className="py-2 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => act.route && onNavigate?.(act.route)}
+                        className="text-xs font-medium text-[var(--text-primary)] hover:text-[var(--accent-primary)] truncate block text-left cursor-pointer"
+                      >
+                        {act.title}
+                      </button>
+                      <div className="text-[11px] text-[var(--text-muted)] truncate">
+                        {act.description} &middot; {act.branchName}
+                      </div>
+                    </div>
+                    <span className="text-[11px] text-[var(--text-muted)] shrink-0 mm-tabular">
+                      {formatRelativeTime(act.timestamp)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="py-6 text-center text-xs text-[var(--text-muted)]">No recent gym activity recorded yet.</div>
+            )}
+          </div>
+        )}
+
+        {/* Gym Operations & Quick Actions */}
+        {showOps && (
+          <div className={`${showActivity ? 'lg:col-span-5' : 'lg:col-span-12'} bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg ${sectionPad} flex flex-col justify-between gap-3`}>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">Gym Operations</h3>
+                {hasBiometricFeature && bio && (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border ${
+                      connectHealth.tone === 'success'
+                        ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30'
+                        : connectHealth.tone === 'warning'
+                          ? 'bg-amber-500/10 text-amber-500 border-amber-500/30'
+                          : connectHealth.tone === 'danger'
+                            ? 'bg-rose-500/10 text-rose-500 border-rose-500/30'
+                            : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-primary)]'
+                    }`}
+                  >
+                    {connectHealth.tone === 'danger' ? <WifiOff className="w-3 h-3" /> : <Wifi className="w-3 h-3" />}
+                    <span>Connect: {connectHealth.label}</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('/admin/trainers')}
+                  className="text-left rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] p-2.5 cursor-pointer"
+                >
+                  <span className="text-[11px] text-[var(--text-muted)] block">Active Trainers</span>
+                  <span className="text-sm font-semibold text-[var(--text-primary)] mm-tabular">{kpis.activeTrainers ?? 0}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.(buildAdminUrl(ADMIN_ROUTES.EMPLOYEES, { status: 'ACTIVE' }))}
+                  className="text-left rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] p-2.5 cursor-pointer"
+                >
+                  <span className="text-[11px] text-[var(--text-muted)] block">Active Staff</span>
+                  <span className="text-sm font-semibold text-[var(--text-primary)] mm-tabular">{kpis.activeEmployees ?? 0}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('/admin/clients')}
+                  className="text-left rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] p-2.5 cursor-pointer"
+                >
+                  <span className="text-[11px] text-[var(--text-muted)] block">Enquiries</span>
+                  <span className="text-sm font-semibold text-[var(--text-primary)] mm-tabular">{kpis.newEnquiries ?? 0}</span>
+                </button>
+                {hasBiometricFeature && bio && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.('/admin/biometric')}
+                      className="text-left rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] p-2.5 cursor-pointer"
+                    >
+                      <span className="text-[11px] text-[var(--text-muted)] block">Devices Online</span>
+                      <span className="text-sm font-semibold text-[var(--text-primary)] mm-tabular">
+                        <span className="text-emerald-500">{bio.onlineDevices}</span> / {bio.totalDevices}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.(buildAdminUrl(ADMIN_ROUTES.BIOMETRIC, { tab: 'diagnostics', sub: 'health' }))}
+                      className="text-left rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] p-2.5 cursor-pointer"
+                    >
+                      <span className="text-[11px] text-[var(--text-muted)] block">Sync Queue</span>
+                      <span className={`text-sm font-semibold mm-tabular ${(bio.failedSyncOperations || 0) > 0 ? 'text-amber-500' : 'text-[var(--text-primary)]'}`}>
+                        {bio.pendingSyncOperations ?? 0} / {bio.failedSyncOperations ?? 0}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.(buildAdminUrl(ADMIN_ROUTES.BIOMETRIC, { tab: 'diagnostics', sub: 'health' }))}
+                      className="text-left rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] p-2.5 cursor-pointer"
+                    >
+                      <span className="text-[11px] text-[var(--text-muted)] block">Last Sync</span>
+                      <span className="text-xs font-medium text-[var(--text-primary)] flex items-center gap-1 mt-0.5">
+                        <Clock className="w-3 h-3 text-[var(--text-muted)]" />
+                        {formatRelativeTime(bio.lastSyncAt)}
+                      </span>
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {/* Multi-branch quick comparison when viewing All Branches */}
+              {isMultiBranchView && (
+                <div className="pt-2 border-t border-[var(--border-secondary)] space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-medium text-[var(--text-muted)] flex items-center gap-1">
+                      <Building2 className="w-3 h-3" /> Branch Performance
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.('/admin/branches')}
+                      className="text-[var(--accent-primary)] hover:underline cursor-pointer"
+                    >
+                      Branches
+                    </button>
+                  </div>
+                  <div className="space-y-1">
+                    {branchComparison.slice(0, 4).map((b) => (
+                      <div key={b.branchId} className="flex items-center justify-between text-xs">
+                        <span className="text-[var(--text-primary)] truncate">{b.city || b.name}</span>
+                        <span className="text-[var(--text-muted)] mm-tabular">
+                          {b.activeCount} active
+                          {canViewFinance && b.monthlyRevenue !== null ? ` · ${formatCompactCurrency(b.monthlyRevenue)}` : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Quick Actions */}
+            <div className="pt-2.5 border-t border-[var(--border-secondary)]">
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1.5">
+                Quick Actions
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {canManageClients && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.('/admin/clients?add=1')}
+                    className="h-7 px-2.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-medium text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <UserPlus className="w-3 h-3" /> Member
+                  </button>
+                )}
+                {canViewFinance && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.('/admin/payments')}
+                      className="h-7 px-2.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-medium text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Wallet className="w-3 h-3" /> Payment
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.('/admin/finance/invoices')}
+                      className="h-7 px-2.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-medium text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Receipt className="w-3 h-3" /> Invoice
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.(ADMIN_ROUTES.EMPLOYEES)}
+                  className="h-7 px-2.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-medium text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Users className="w-3 h-3" /> Staff
+                </button>
+                {hasBiometricFeature && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.(ADMIN_ROUTES.BIOMETRIC)}
+                    className="h-7 px-2.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-medium text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Fingerprint className="w-3 h-3" /> Biometric
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  };
+
+  const sectionRenderers = { row3: renderRow3, row4: renderRow4, row5: renderRow5 };
 
   return (
-    <div className="space-y-6">
-      {/* ── SECTION A: COMPACT DASHBOARD HEADER ── */}
-      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 sm:p-5 shadow-[var(--shadow-card)] flex flex-col gap-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+    <div className={isCompact ? 'space-y-3.5' : 'space-y-5'}>
+      {/* ── ROW 1: COMPACT INTEGRATED HEADER ── */}
+      <header className="pb-3 border-b border-[var(--border-primary)] space-y-2.5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)] leading-tight">
               Business Overview
             </h2>
-            <p className="text-[13px] text-[var(--text-secondary)] mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
               {todayFormatted} &middot; {selectedBranchLabel}
               {lastUpdated && (
-                <span className="text-[var(--text-muted)]">
+                <span>
                   {' '}
-                  &middot; Updated {lastUpdated.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                  &middot; Updated {lastUpdated.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}
                 </span>
               )}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 relative">
             <BackgroundRefreshIndicator active={refreshing && Boolean(data)} label="Updating…" />
             {canManageClients && (
               <button
                 type="button"
                 onClick={() => onNavigate?.('/admin/clients?add=1')}
-                className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white transition-colors cursor-pointer"
+                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-md text-xs font-semibold bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Add Member</span>
               </button>
             )}
-
             {canManageMemberships && (
               <button
                 type="button"
@@ -451,23 +1241,21 @@ export default function DashboardHome({ onNavigate }) {
                   setMemberSearchQuery('');
                   setIsRenewSearchOpen(true);
                 }}
-                className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] border border-[var(--border-primary)] transition-colors cursor-pointer"
+                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-md text-xs font-medium bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] border border-[var(--border-primary)] transition-colors cursor-pointer"
               >
-                <CreditCard className="w-3.5 h-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
-                <span>Renew Membership</span>
+                <CreditCard className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                <span>Renew</span>
               </button>
             )}
-
             <button
               type="button"
-              onClick={() => onNavigate?.(ADMIN_ROUTES.VALUE_CONFIGURATION)}
-              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-medium bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] border border-[var(--border-primary)] cursor-pointer transition-colors"
-              title="Customize dashboard widgets, charts, and reminders"
+              onClick={() => setCustomizeOpen((v) => !v)}
+              className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md text-xs font-medium bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] border border-[var(--border-primary)] cursor-pointer transition-colors"
+              title="Customize dashboard layout"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Customize</span>
             </button>
-
             <button
               type="button"
               onClick={() => {
@@ -475,78 +1263,163 @@ export default function DashboardHome({ onNavigate }) {
               }}
               disabled={loading || refreshing}
               aria-label="Refresh dashboard"
-              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-medium bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] border border-[var(--border-primary)] disabled:opacity-60 cursor-pointer transition-colors"
+              className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md text-xs font-medium bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] border border-[var(--border-primary)] disabled:opacity-60 cursor-pointer transition-colors"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading || refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
-              <span className="hidden sm:inline">Refresh</span>
             </button>
+
+            {/* Quick Customize Popover */}
+            {customizeOpen && (
+              <div className="absolute right-0 top-full mt-1.5 z-40 w-72 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] shadow-xl p-3 space-y-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-[var(--text-primary)]">Customize Layout</span>
+                  <button
+                    type="button"
+                    onClick={() => setCustomizeOpen(false)}
+                    className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div>
+                  <span className="text-[11px] text-[var(--text-muted)] block mb-1">Density</span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {['compact', 'comfortable'].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setLayoutPrefs((p) => ({ ...p, density: d }))}
+                        className={`h-7 rounded border text-xs font-medium capitalize cursor-pointer ${
+                          layoutPrefs.density === d
+                            ? 'bg-[var(--accent-solid)] text-white border-[var(--accent-solid)]'
+                            : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-primary)]'
+                        }`}
+                      >
+                        {d}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="text-[11px] text-[var(--text-muted)] block">Sections &amp; Order</span>
+                  {layoutPrefs.order.map((key, idx) => (
+                    <div key={key} className="flex items-center justify-between gap-2 py-1 px-2 rounded bg-[var(--bg-secondary)] border border-[var(--border-secondary)]">
+                      <span className="truncate text-[var(--text-primary)] text-[11px]">{SECTION_LABELS[key]}</span>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveSection(key, -1)}
+                          className="p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-30 cursor-pointer"
+                          title="Move up"
+                        >
+                          <ArrowUp className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === layoutPrefs.order.length - 1}
+                          onClick={() => moveSection(key, 1)}
+                          className="p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-30 cursor-pointer"
+                          title="Move down"
+                        >
+                          <ArrowDown className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleSection(key)}
+                          className="p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                          title={layoutPrefs.hidden[key] ? 'Show section' : 'Hide section'}
+                        >
+                          {layoutPrefs.hidden[key] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-[var(--border-secondary)]">
+                  <button
+                    type="button"
+                    onClick={() => setLayoutPrefs(DEFAULT_PREFS)}
+                    className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" /> Reset default
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomizeOpen(false);
+                      onNavigate?.(ADMIN_ROUTES.VALUE_CONFIGURATION);
+                    }}
+                    className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+                  >
+                    Widget settings &rarr;
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Date Range Selector */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border-secondary)]">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Date range selector">
+        {/* Date Range Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Date range selector">
             {RANGE_OPTIONS.map((btn) => (
               <button
                 key={btn.id}
                 type="button"
                 onClick={() => setRange(btn.id)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
                   range === btn.id
                     ? 'bg-[var(--accent-solid)] text-white'
-                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-primary)]'
+                    : 'bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-primary)]'
                 }`}
               >
                 {btn.label}
               </button>
             ))}
           </div>
-
-          {range === 'custom' && (
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <label className="flex items-center gap-1.5 text-[var(--text-secondary)]">
-                <span>From</span>
-                <input
-                  type="date"
-                  value={customStart}
-                  onChange={(e) => setCustomStart(e.target.value)}
-                  className="h-8 px-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-primary)]"
-                />
-              </label>
-              <label className="flex items-center gap-1.5 text-[var(--text-secondary)]">
-                <span>To</span>
-                <input
-                  type="date"
-                  value={customEnd}
-                  onChange={(e) => setCustomEnd(e.target.value)}
-                  className="h-8 px-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-primary)]"
-                />
-              </label>
+          {range === 'custom' ? (
+            <div className="flex items-center gap-2 text-xs">
+              <input
+                type="date"
+                value={customStart}
+                onChange={(e) => setCustomStart(e.target.value)}
+                aria-label="Start date"
+                className="h-7 px-2 rounded border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-primary)]"
+              />
+              <span className="text-[var(--text-muted)]">to</span>
+              <input
+                type="date"
+                value={customEnd}
+                onChange={(e) => setCustomEnd(e.target.value)}
+                aria-label="End date"
+                className="h-7 px-2 rounded border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-primary)]"
+              />
             </div>
+          ) : (
+            <span className="text-[11px] text-[var(--text-muted)]">
+              Date filter applies to period analytics; active counts &amp; device health are live.
+            </span>
           )}
         </div>
-      </div>
+      </header>
 
-      {/* Error Notice & Retry */}
+      {/* Error Banner */}
       {error && (
-        <div
-          role="alert"
-          className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center justify-between gap-3 text-red-800"
-        >
-          <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-5 h-5 text-[var(--danger)] shrink-0" aria-hidden="true" />
-            <div>
-              <p className="text-sm font-semibold">Unable to load dashboard data</p>
-              <p className="text-xs text-red-700">{error}</p>
-            </div>
+        <div role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 flex items-center justify-between gap-3 text-xs text-rose-500">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={() => fetchData({ skipCache: true })}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--bg-card)] border border-red-200 hover:bg-red-100 text-xs font-semibold text-red-800 cursor-pointer"
+            className="h-7 px-2.5 rounded border border-rose-500/40 font-medium cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Retry</span>
+            Retry
           </button>
         </div>
       )}
@@ -554,110 +1427,105 @@ export default function DashboardHome({ onNavigate }) {
       {loading && !data ? (
         <DashboardSkeleton />
       ) : (
-        <ContentReveal className="space-y-6">
-          {/* ── SECTION B: PRIMARY BUSINESS KPIS ── */}
-          <section aria-labelledby="primary-kpis-heading">
-            <div className="flex items-center justify-between mb-3">
-              <h3 id="primary-kpis-heading" className="text-base font-semibold text-[var(--text-primary)]">
-                Membership &amp; Attendance Snapshot
-              </h3>
-              <span className="text-xs text-[var(--text-muted)]">Current live state</span>
-            </div>
+        <ContentReveal className={isCompact ? 'space-y-3.5' : 'space-y-5'}>
+          {/* ── ROW 2: UNIFIED 4-KPI PRIMARY STRIP ── */}
+          <section
+            aria-label="Primary business metrics"
+            className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] overflow-hidden"
+          >
+            {/* 1. Active Memberships */}
+            <button
+              type="button"
+              onClick={() => onNavigate?.(buildAdminUrl(ADMIN_ROUTES.CLIENTS, { membershipStatus: 'ACTIVE' }))}
+              className={`text-left ${isCompact ? 'px-4 py-3' : 'px-5 py-4'} hover:bg-[var(--bg-hover)] transition-colors cursor-pointer`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[var(--text-secondary)]">Active Memberships</span>
+                <span className="text-[10px] text-[var(--text-muted)]">Live</span>
+              </div>
+              <div className="text-2xl font-semibold text-emerald-500 mt-1 mm-tabular">
+                {(kpis.activeMembers ?? 0).toLocaleString('en-IN')}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] mt-0.5 mm-tabular">
+                {(kpis.activeProfiles ?? 0).toLocaleString('en-IN')} active profiles &middot; {alerts.expiring7DaysCount ?? 0} expiring in 7d
+              </div>
+            </button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* 1. Total Members */}
-              <button
-                type="button"
-                onClick={() => onNavigate?.('/admin/clients')}
-                className="text-left bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] hover:border-[var(--accent-primary)] rounded-lg p-4 shadow-[var(--shadow-card)] transition-colors cursor-pointer flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span className="text-xs font-medium text-[var(--text-secondary)]">Total Members</span>
-                  <Users className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
-                </div>
-                <div className="mt-2.5">
-                  <div className="text-[28px] sm:text-[30px] font-semibold leading-tight text-[var(--text-primary)] mm-tabular">
-                    {(kpis.totalClients ?? 0).toLocaleString('en-IN')}
-                  </div>
-                  <div className="text-xs text-[var(--text-muted)] mt-1 mm-tabular">
-                    {kpis.activeProfiles ?? 0} active profiles
-                  </div>
-                </div>
-              </button>
+            {/* 2. Collections for Selected Period */}
+            <button
+              type="button"
+              onClick={() => onNavigate?.(canViewFinance ? '/admin/payments' : ADMIN_ROUTES.MEMBERSHIPS)}
+              className={`text-left ${isCompact ? 'px-4 py-3' : 'px-5 py-4'} hover:bg-[var(--bg-hover)] transition-colors cursor-pointer`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[var(--text-secondary)]">
+                  Collections ({data?.period?.label || 'Period'})
+                </span>
+                <TrendingUp className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+              </div>
+              <div className="text-2xl font-semibold text-[var(--text-primary)] mt-1 mm-tabular">
+                {canViewFinance ? formatCurrency(kpis.periodCollections) : '—'}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] mt-0.5 mm-tabular">
+                {canViewFinance && kpis.collectionsChangePct !== null && kpis.collectionsChangePct !== undefined ? (
+                  <span className={kpis.collectionsChangePct >= 0 ? 'text-emerald-500' : 'text-rose-500'}>
+                    {kpis.collectionsChangePct >= 0 ? '+' : ''}
+                    {kpis.collectionsChangePct}% {data?.period?.prevLabel}
+                  </span>
+                ) : (
+                  <span>{canViewFinance ? 'Paid receipts in period' : 'Finance access restricted'}</span>
+                )}
+              </div>
+            </button>
 
-              {/* 2. Active Members */}
-              <button
-                type="button"
-                onClick={() => onNavigate?.(buildAdminUrl(ADMIN_ROUTES.CLIENTS, { membershipStatus: 'ACTIVE' }))}
-                className="text-left bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] hover:border-[var(--accent-primary)] rounded-lg p-4 shadow-[var(--shadow-card)] transition-colors cursor-pointer flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span className="text-xs font-medium text-[var(--text-secondary)]">Active Members</span>
-                  <CheckCircle2 className="w-4 h-4 text-[var(--success)]" aria-hidden="true" />
-                </div>
-                <div className="mt-2.5">
-                  <div className="text-[28px] sm:text-[30px] font-semibold leading-tight text-[var(--success)] mm-tabular">
-                    {(kpis.activeMembers ?? 0).toLocaleString('en-IN')}
-                  </div>
-                  <div className="text-xs text-[var(--text-muted)] mt-1">
-                    Valid active memberships
-                  </div>
-                </div>
-              </button>
+            {/* 3. Today's Check-ins */}
+            <button
+              type="button"
+              onClick={() => onNavigate?.(buildAdminUrl(ADMIN_ROUTES.ATTENDANCE, { datePreset: 'TODAY', eventType: 'CHECK_IN' }))}
+              className={`text-left ${isCompact ? 'px-4 py-3' : 'px-5 py-4'} hover:bg-[var(--bg-hover)] transition-colors cursor-pointer`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[var(--text-secondary)]">Today&apos;s Check-ins</span>
+                <CalendarCheck className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+              </div>
+              <div className="text-2xl font-semibold text-[var(--text-primary)] mt-1 mm-tabular">
+                {(kpis.todayUniqueCheckIns ?? 0).toLocaleString('en-IN')}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] mt-0.5 mm-tabular">
+                {kpis.todayTotalScanEvents ?? kpis.todayCheckInEvents ?? 0} scans &middot;{' '}
+                {kpis.currentlyInside !== null && kpis.currentlyInside !== undefined
+                  ? `${kpis.currentlyInside} inside`
+                  : 'Occupancy unavailable'}
+              </div>
+            </button>
 
-              {/* 3. Today's Check-ins */}
-              <button
-                type="button"
-                onClick={() => onNavigate?.(buildAdminUrl(ADMIN_ROUTES.ATTENDANCE, { datePreset: 'TODAY', eventType: 'CHECK_IN' }))}
-                className="text-left bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] hover:border-[var(--accent-primary)] rounded-lg p-4 shadow-[var(--shadow-card)] transition-colors cursor-pointer flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span className="text-xs font-medium text-[var(--text-secondary)]">Today&apos;s Check-ins</span>
-                  <CalendarCheck className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
-                </div>
-                <div className="mt-2.5">
-                  <div className="text-[28px] sm:text-[30px] font-semibold leading-tight text-[var(--text-primary)] mm-tabular">
-                    {(kpis.todayUniqueCheckIns ?? 0).toLocaleString('en-IN')}
-                  </div>
-                  <div className="text-xs text-[var(--text-muted)] mt-1 mm-tabular">
-                    {kpis.todayCheckInEvents ?? 0} scan events &middot;{' '}
-                    {kpis.currentlyInside !== null && kpis.currentlyInside !== undefined
-                      ? `${kpis.currentlyInside} inside now`
-                      : 'Occupancy unavailable'}
-                  </div>
-                </div>
-              </button>
-
-              {/* 4. Expired Memberships */}
-              <button
-                type="button"
-                onClick={() => onNavigate?.('/admin/memberships?status=EXPIRED')}
-                className="text-left bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] hover:border-[var(--accent-primary)] rounded-lg p-4 shadow-[var(--shadow-card)] transition-colors cursor-pointer flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span className="text-xs font-medium text-[var(--text-secondary)]">Expired Memberships</span>
-                  <AlertTriangle
-                    className={`w-4 h-4 ${(kpis.expiredMemberships ?? 0) > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-muted)]'}`}
-                    aria-hidden="true"
-                  />
-                </div>
-                <div className="mt-2.5">
-                  <div
-                    className={`text-[28px] sm:text-[30px] font-semibold leading-tight mm-tabular ${
-                      (kpis.expiredMemberships ?? 0) > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {(kpis.expiredMemberships ?? 0).toLocaleString('en-IN')}
-                  </div>
-                  <div className="text-xs text-[var(--text-muted)] mt-1 mm-tabular">
-                    {alerts.expiring7DaysCount ?? 0} expiring within 7 days
-                  </div>
-                </div>
-              </button>
-            </div>
+            {/* 4. Outstanding Payments */}
+            <button
+              type="button"
+              onClick={() => onNavigate?.('/admin/finance/invoices')}
+              className={`text-left ${isCompact ? 'px-4 py-3' : 'px-5 py-4'} hover:bg-[var(--bg-hover)] transition-colors cursor-pointer`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[var(--text-secondary)]">Outstanding Payments</span>
+                <AlertTriangle
+                  className={`w-3.5 h-3.5 ${canViewFinance && (kpis.pendingPaymentsTotal || 0) > 0 ? 'text-amber-500' : 'text-[var(--text-muted)]'}`}
+                  aria-hidden="true"
+                />
+              </div>
+              <div className={`text-2xl font-semibold mt-1 mm-tabular ${canViewFinance && (kpis.pendingPaymentsTotal || 0) > 0 ? 'text-amber-500' : 'text-[var(--text-primary)]'}`}>
+                {canViewFinance ? formatCurrency(kpis.pendingPaymentsTotal) : '—'}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)] mt-0.5 mm-tabular">
+                {canViewFinance
+                  ? (kpis.pendingPayments ?? 0) === 0
+                    ? 'No unpaid invoices'
+                    : `${kpis.pendingPayments} unpaid invoice${kpis.pendingPayments === 1 ? '' : 's'}`
+                  : 'Finance access restricted'}
+              </div>
+            </button>
           </section>
 
-          {/* Additional Configured KPIs from Dashboard Customization */}
+          {/* Extra Configured KPIs */}
           {hasExtraConfiguredKpis && (
             <section aria-label="Custom configured metrics">
               <ConfiguredKpiGrid
@@ -670,731 +1538,40 @@ export default function DashboardHome({ onNavigate }) {
             </section>
           )}
 
-          {/* ── SECTION C: FINANCIAL OVERVIEW ── */}
-          {canViewFinance && cfgSections.financialOverview !== false && (
-            <section aria-labelledby="financial-overview-heading">
-              <div className="flex items-center justify-between mb-3">
-                <h3 id="financial-overview-heading" className="text-base font-semibold text-[var(--text-primary)]">
-                  Financial Overview
-                </h3>
-                <span className="text-xs text-[var(--text-muted)]">
-                  Period: {data?.period?.label || 'This Month'}
-                </span>
-              </div>
+          {/* Ordered Rows 3, 4, 5 */}
+          {layoutPrefs.order.map((key) => sectionRenderers[key]?.())}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <button
-                  type="button"
-                  onClick={() => onNavigate?.('/admin/payments')}
-                  className="text-left bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] hover:border-[var(--accent-primary)] rounded-lg p-4 shadow-[var(--shadow-card)] transition-colors cursor-pointer"
-                >
-                  <div className="text-xs font-medium text-[var(--text-secondary)]">Confirmed Collections</div>
-                  <div className="text-[28px] font-semibold leading-tight text-[var(--text-primary)] mt-2 mm-tabular">
-                    {formatCurrency(kpis.periodCollections)}
-                  </div>
-                  <div className="text-xs text-[var(--text-muted)] mt-1 mm-tabular">
-                    {kpis.collectionsChangePct !== null && kpis.collectionsChangePct !== undefined ? (
-                      <span className={kpis.collectionsChangePct >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'}>
-                        {kpis.collectionsChangePct >= 0 ? '+' : ''}
-                        {kpis.collectionsChangePct}% {data?.period?.prevLabel}
-                      </span>
-                    ) : (
-                      <span>Paid receipts in period</span>
-                    )}
-                    {(kpis.periodRefunds || 0) > 0 && ` · Refunds: ${formatCurrency(kpis.periodRefunds)}`}
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onNavigate?.('/admin/finance/expenses')}
-                  className="text-left bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] hover:border-[var(--accent-primary)] rounded-lg p-4 shadow-[var(--shadow-card)] transition-colors cursor-pointer"
-                >
-                  <div className="text-xs font-medium text-[var(--text-secondary)]">Expenses</div>
-                  <div className="text-[28px] font-semibold leading-tight text-[var(--text-primary)] mt-2 mm-tabular">
-                    {formatCurrency(kpis.periodExpenses)}
-                  </div>
-                  <div className="text-xs text-[var(--text-muted)] mt-1">
-                    Active expenses ({data?.period?.label || 'This Month'})
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onNavigate?.('/admin/finance/invoices')}
-                  className="text-left bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] hover:border-[var(--accent-primary)] rounded-lg p-4 shadow-[var(--shadow-card)] transition-colors cursor-pointer"
-                >
-                  <div className="text-xs font-medium text-[var(--text-secondary)]">Outstanding Payments</div>
-                  <div
-                    className={`text-[28px] font-semibold leading-tight mt-2 mm-tabular ${
-                      (kpis.pendingPaymentsTotal || 0) > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {formatCurrency(kpis.pendingPaymentsTotal)}
-                  </div>
-                  <div className="text-xs text-[var(--text-muted)] mt-1 mm-tabular">
-                    {(kpis.pendingPayments ?? 0) === 0
-                      ? 'No unpaid invoices'
-                      : `${kpis.pendingPayments} unpaid invoice${kpis.pendingPayments === 1 ? '' : 's'}`}
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onNavigate?.('/admin/finance/summary')}
-                  className="text-left bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] hover:border-[var(--accent-primary)] rounded-lg p-4 shadow-[var(--shadow-card)] transition-colors cursor-pointer"
-                >
-                  <div className="text-xs font-medium text-[var(--text-secondary)]">Net Operating Income</div>
-                  <div
-                    className={`text-[28px] font-semibold leading-tight mt-2 mm-tabular ${
-                      (kpis.periodNetOperatingIncome ?? 0) >= 0 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
-                    }`}
-                  >
-                    {formatCurrency(kpis.periodNetOperatingIncome)}
-                  </div>
-                  <div className="text-xs text-[var(--text-muted)] mt-1">
-                    Collections &minus; Refunds &minus; Expenses
-                  </div>
-                </button>
-              </div>
-            </section>
+          {/* Extra Configured Reminder Lists */}
+          {hasExtraRemindersEnabled && (
+            <ConfiguredRemindersPanel
+              reminderConfig={extraReminderConfig}
+              reminderOrder={savedCfg?.reminderOrder || []}
+              reminders={configuredSummary?.reminders || {}}
+              onNavigate={onNavigate}
+              hasFeature={hasFeature}
+            />
           )}
 
-          {/* ── SECTION D: ACTION REQUIRED & EXPIRY REMINDERS ── */}
-          {cfgSections.actionRequired !== false && (
-          <section aria-labelledby="action-required-heading" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 id="action-required-heading" className="text-base font-semibold text-[var(--text-primary)]">
-                    Action Required
-                  </h3>
-                  {actionRows.length > 0 && (
-                    <span className="text-xs font-medium text-[var(--warning)] mm-tabular">
-                      {actionRows.length} item{actionRows.length === 1 ? '' : 's'}
-                    </span>
-                  )}
-                </div>
-
-                {actionRows.length === 0 ? (
-                  <div className="py-6 text-center flex flex-col items-center gap-2">
-                    <CheckCircle2 className="w-7 h-7 text-[var(--success)]" aria-hidden="true" />
-                    <p className="text-sm font-medium text-[var(--text-primary)]">All operations normal</p>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      No urgent expiries, overdue invoices, or device alerts.
-                    </p>
-                  </div>
-                ) : (
-                  <ul className="divide-y divide-[var(--border-secondary)]">
-                    {actionRows.map((row) => (
-                      <li key={row.id}>
-                        <button
-                          type="button"
-                          onClick={() => onNavigate?.(row.route)}
-                          className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-hover)] px-2 -mx-2 rounded-md transition-colors cursor-pointer"
-                        >
-                          <span className="text-[13px] text-[var(--text-primary)]">{row.label}</span>
-                          <span
-                            className={`text-xs font-semibold px-2 py-0.5 rounded mm-tabular shrink-0 ${
-                              row.tone === 'danger'
-                                ? 'bg-red-50 text-[var(--danger)] border border-red-200'
-                                : 'bg-amber-50 text-[var(--warning)] border border-amber-200'
-                            }`}
-                          >
-                            {row.count}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <div className="pt-3 mt-3 border-t border-[var(--border-secondary)] flex items-center justify-between text-xs text-[var(--text-muted)]">
-                <span>Today: {alerts.expiringTodayCount ?? 0} &middot; Tomorrow: {alerts.expiringTomorrowCount ?? 0}</span>
-                <button
-                  type="button"
-                  onClick={() => onNavigate?.('/admin/memberships')}
-                  className="font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
-                >
-                  Open Memberships &rarr;
-                </button>
-              </div>
-            </div>
-
-            {/* Renewal Reminders (Urgency-Sorted, Real Names) */}
-            <div className="lg:col-span-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 shadow-[var(--shadow-card)]">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div>
-                  <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                    Membership Renewal Reminders
-                  </h3>
-                  <p className="text-xs text-[var(--text-muted)] mm-tabular">
-                    {totalRenewalAlerts > 0
-                      ? `Showing ${renewalReminders.length} of ${totalRenewalAlerts} expiring or expired memberships`
-                      : 'No memberships expiring in the next 7 days'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate?.('/admin/memberships')}
-                  className="text-xs font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
-                >
-                  View All &rarr;
-                </button>
-              </div>
-
-              {renewalReminders.length === 0 ? (
-                <div className="py-8 text-center text-xs text-[var(--text-muted)]">
-                  All active memberships are in good standing.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {renewalReminders.map((item) => {
-                    const isExpired = item.urgency === 'EXPIRED';
-                    const expDate = item.expiryDate
-                      ? new Date(item.expiryDate).toLocaleDateString('en-IN', {
-                          day: 'numeric',
-                          month: 'short',
-                          timeZone: 'Asia/Kolkata',
-                        })
-                      : '—';
-                    const memberLink = item.memberCode
-                      ? `/admin/clients?search=${encodeURIComponent(item.memberCode)}`
-                      : '/admin/clients';
-                    return (
-                      <div
-                        key={item._id}
-                        className="p-3 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] flex items-center justify-between gap-3"
-                      >
-                        <div className="min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => onNavigate?.(memberLink)}
-                            className="text-[13px] font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)] truncate block text-left cursor-pointer"
-                          >
-                            {item.memberName}
-                          </button>
-                          <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">
-                            {item.planName}
-                            {item.branchName ? ` · ${item.branchName}` : ''}
-                            {item.memberCode ? ` · ${item.memberCode}` : ''}
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <span
-                            className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded mm-tabular ${
-                              isExpired
-                                ? 'bg-red-50 text-[var(--danger)] border border-red-200'
-                                : 'bg-amber-50 text-[var(--warning)] border border-amber-200'
-                            }`}
-                          >
-                            {isExpired ? `Expired ${expDate}` : `Due ${expDate}`}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </section>
-          )}
-
-          {/* ── SECTION E: BUSINESS ANALYTICS (2x2 GRID) ── */}
-          {(cfgCharts.revenueTrend !== false || cfgCharts.membershipStatus !== false || cfgCharts.attendanceTrend !== false || cfgCharts.branchComparison !== false) && (
-          <section aria-labelledby="analytics-heading" className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* 1. Collections Trend */}
-            {cfgCharts.revenueTrend !== false && (
-            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 id="analytics-heading" className="text-base font-semibold text-[var(--text-primary)]">
-                    Collections Trend
-                  </h3>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Confirmed paid receipts over the last 6 months (INR)
-                  </p>
-                </div>
-                <TrendingUp className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
-              </div>
-
-              {!canViewFinance ? (
-                <div className="h-44 flex items-center justify-center text-xs text-[var(--text-muted)] border border-dashed border-[var(--border-primary)] rounded-md">
-                  Financial analytics require finance viewing permissions.
-                </div>
-              ) : revenueChart.length === 0 || !hasRevenueData ? (
-                <div className="h-44 flex items-center justify-center text-xs text-[var(--text-muted)] border border-dashed border-[var(--border-primary)] rounded-md">
-                  No confirmed collections recorded in the last 6 months.
-                </div>
-              ) : (
-                <div className="h-44 flex items-end justify-between gap-3 pt-6 border-b border-[var(--border-primary)] pb-2">
-                  {revenueChart.map((item, idx) => {
-                    const heightPct = item.revenue > 0 ? Math.max((item.revenue / maxRevenue) * 100, 6) : 2;
-                    return (
-                      <div key={`${item.year}-${item.month}-${idx}`} className="flex-1 flex flex-col items-center gap-2 group relative h-full justify-end">
-                        <div
-                          className="absolute -top-2 opacity-0 group-hover:opacity-100 transition-opacity text-[11px] font-semibold py-1 px-2 rounded bg-[var(--bg-tooltip)] text-white pointer-events-none whitespace-nowrap z-10 mm-tabular"
-                        >
-                          {item.month} {item.year}: {formatCurrency(item.revenue)}
-                        </div>
-                        <div className="w-full max-w-[38px] h-32 rounded-t bg-[var(--chart-track)] flex items-end overflow-hidden">
-                          <div
-                            className="w-full rounded-t transition-all duration-300"
-                            style={{
-                              height: `${heightPct}%`,
-                              backgroundColor: item.revenue > 0 ? 'var(--accent-solid)' : 'transparent',
-                            }}
-                          />
-                        </div>
-                        <span className="text-[11px] text-[var(--text-muted)]">{item.month}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-            )}
-
-            {/* 2. Membership Status (Donut Chart) */}
-            {cfgCharts.membershipStatus !== false && (
-            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="text-base font-semibold text-[var(--text-primary)]">Membership Status</h3>
-                  <p className="text-xs text-[var(--text-muted)] mm-tabular">
-                    {totalMembershipRecords.toLocaleString('en-IN')} total membership records
-                  </p>
-                </div>
-                <CreditCard className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
-              </div>
-
-              {totalMembershipRecords === 0 ? (
-                <div className="h-44 flex items-center justify-center text-xs text-[var(--text-muted)] border border-dashed border-[var(--border-primary)] rounded-md">
-                  No membership records found for this scope.
-                </div>
-              ) : (
-                <div className="flex flex-col sm:flex-row items-center gap-6 my-auto">
-                  <DonutChart items={membershipDistribution} />
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 flex-1 w-full">
-                    {membershipDistribution.map((item) => (
-                      <div key={item.status} className="flex items-center justify-between gap-2 text-xs">
-                        <span className="flex items-center gap-2 text-[var(--text-secondary)]">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: STATUS_COLORS[item.status] || '#64748B' }}
-                          />
-                          <span>{item.label}</span>
-                        </span>
-                        <span className="font-semibold text-[var(--text-primary)] mm-tabular">
-                          {item.count.toLocaleString('en-IN')}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-            )}
-
-            {/* 3. Daily Attendance Trend */}
-            {cfgCharts.attendanceTrend !== false && (
-            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="text-base font-semibold text-[var(--text-primary)]">Daily Attendance Trend</h3>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Unique member check-ins per day (last {dailyAttendanceChart.length || 7} days)
-                  </p>
-                </div>
-                <CalendarCheck className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
-              </div>
-
-              {dailyAttendanceChart.length === 0 || !hasAttendanceData ? (
-                <div className="h-40 flex items-center justify-center text-xs text-[var(--text-muted)] border border-dashed border-[var(--border-primary)] rounded-md">
-                  No member check-ins recorded in this period.
-                </div>
-              ) : (
-                <div className="h-40 flex items-end justify-between gap-2 pt-6 border-b border-[var(--border-primary)] pb-2">
-                  {dailyAttendanceChart.map((day) => {
-                    const heightPct = day.count > 0 ? Math.max((day.count / maxAttendance) * 100, 8) : 2;
-                    return (
-                      <div key={day.date} className="flex-1 flex flex-col items-center gap-2 group relative h-full justify-end">
-                        <div
-                          className="absolute -top-2 opacity-0 group-hover:opacity-100 transition-opacity text-[11px] font-semibold py-1 px-2 rounded bg-[var(--bg-tooltip)] text-white pointer-events-none whitespace-nowrap z-10 mm-tabular"
-                        >
-                          {day.dateLabel}: {day.count} unique ({day.checkInEvents} in / {day.checkOutEvents} out)
-                        </div>
-                        <div className="w-full max-w-[30px] h-28 rounded-t bg-[var(--chart-track)] flex items-end overflow-hidden">
-                          <div
-                            className="w-full rounded-t transition-all duration-300"
-                            style={{
-                              height: `${heightPct}%`,
-                              backgroundColor: day.count > 0 ? 'var(--accent-solid)' : 'transparent',
-                            }}
-                          />
-                        </div>
-                        <span className="text-[11px] text-[var(--text-muted)]">{day.day}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-            )}
-
-            {/* 4. Branch Comparison (or Single Branch Overview) */}
-            {cfgCharts.branchComparison !== false && (
-            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                    {isMultiBranchView ? 'Branch Comparison' : 'Branch Overview'}
-                  </h3>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    {isMultiBranchView
-                      ? `Active members, check-ins, and collections (${data?.period?.label || 'This Month'})`
-                      : `Operational summary for ${selectedBranchLabel}`}
-                  </p>
-                </div>
-                <Building2 className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
-              </div>
-
-              {branchComparison.length === 0 ? (
-                <div className="h-40 flex items-center justify-center text-xs text-[var(--text-muted)] border border-dashed border-[var(--border-primary)] rounded-md">
-                  No active branches configured.
-                </div>
-              ) : isMultiBranchView ? (
-                <div className="space-y-3 my-auto">
-                  {branchComparison.map((b) => {
-                    const totalActiveAll = branchComparison.reduce((s, curr) => s + (curr.activeCount || 0), 0) || 1;
-                    const pct = Math.round(((b.activeCount || 0) / totalActiveAll) * 100);
-                    return (
-                      <div key={b.branchId} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-[var(--text-primary)]">{b.city || b.name}</span>
-                          <span className="text-[var(--text-secondary)] mm-tabular">
-                            {b.activeCount} active &middot; {b.attendanceCount} check-ins
-                            {canViewFinance && b.monthlyRevenue !== null ? ` · ${formatCurrency(b.monthlyRevenue)}` : ''}
-                          </span>
-                        </div>
-                        <div className="w-full h-2 bg-[var(--chart-track)] rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-[var(--accent-solid)] rounded-full transition-all duration-300"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="grid grid-cols-3 gap-3 my-auto py-4">
-                  <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
-                    <div className="text-xs text-[var(--text-muted)]">Registered</div>
-                    <div className="text-lg font-semibold text-[var(--text-primary)] mt-1 mm-tabular">
-                      {kpis.totalClients ?? 0}
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
-                    <div className="text-xs text-[var(--text-muted)]">Active</div>
-                    <div className="text-lg font-semibold text-[var(--success)] mt-1 mm-tabular">
-                      {kpis.activeMembers ?? 0}
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
-                    <div className="text-xs text-[var(--text-muted)]">Trainers</div>
-                    <div className="text-lg font-semibold text-[var(--text-primary)] mt-1 mm-tabular">
-                      {kpis.activeTrainers ?? 0}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={() => onNavigate?.('/admin/branches')}
-                className="w-full mt-4 flex items-center justify-center gap-1.5 py-2 rounded-md text-xs font-medium bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] border border-[var(--border-primary)] transition-colors cursor-pointer"
-              >
-                <span>View Branch Details</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </div>
-            )}
-          </section>
-          )}
-
-          {/* ── SECTION F: BIOMETRIC & GYMOS CONNECT HEALTH ── */}
-          {hasBiometricFeature && bio && cfgSections.biometricHealth !== false && (
-            <section
-              aria-labelledby="biometric-health-heading"
-              className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 shadow-[var(--shadow-card)]"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <div className="flex items-center gap-2.5">
-                  <Fingerprint className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
-                  <h3 id="biometric-health-heading" className="text-base font-semibold text-[var(--text-primary)]">
-                    Biometric &amp; GymOS Connect Health
-                  </h3>
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium border ${
-                      bio.bridgeStatus === 'CONNECTED'
-                        ? 'bg-emerald-50 text-[var(--success)] border-emerald-200'
-                        : bio.bridgeStatus === 'DISCONNECTED'
-                          ? 'bg-red-50 text-[var(--danger)] border-red-200'
-                          : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border-primary)]'
-                    }`}
-                  >
-                    {bio.bridgeStatus === 'CONNECTED' ? (
-                      <Wifi className="w-3 h-3" aria-hidden="true" />
-                    ) : (
-                      <WifiOff className="w-3 h-3" aria-hidden="true" />
-                    )}
-                    <span>
-                      {bio.bridgeStatus === 'CONNECTED'
-                        ? 'Bridge Connected'
-                        : bio.bridgeStatus === 'DISCONNECTED'
-                          ? 'Bridge Offline'
-                          : 'Bridge Not Configured'}
-                    </span>
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate?.('/admin/biometric')}
-                    className="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] border border-[var(--border-primary)] cursor-pointer"
-                  >
-                    Manage Biometric Devices
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate?.('/admin/biometric?tab=bridge')}
-                    className="px-3 py-1.5 rounded-md text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] cursor-pointer"
-                  >
-                    View Connection Status
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate?.('/admin/biometric?tab=sync')}
-                    className="px-3 py-1.5 rounded-md text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)] cursor-pointer"
-                  >
-                    View Synchronization Details
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
-                  <div className="text-xs text-[var(--text-muted)]">Registered Devices</div>
-                  <div className="text-lg font-semibold text-[var(--text-primary)] mt-1 mm-tabular">
-                    {bio.totalDevices}
-                  </div>
-                </div>
-                <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
-                  <div className="text-xs text-[var(--text-muted)]">Online</div>
-                  <div className="text-lg font-semibold text-[var(--success)] mt-1 mm-tabular">
-                    {bio.onlineDevices}
-                  </div>
-                </div>
-                <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
-                  <div className="text-xs text-[var(--text-muted)]">Offline</div>
-                  <div
-                    className={`text-lg font-semibold mt-1 mm-tabular ${
-                      bio.offlineDevices > 0 ? 'text-[var(--danger)]' : 'text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {bio.offlineDevices}
-                  </div>
-                </div>
-                <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
-                  <div className="text-xs text-[var(--text-muted)]">Last Heartbeat</div>
-                  <div className="text-sm font-semibold text-[var(--text-primary)] mt-1.5 flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
-                    <span>{formatRelativeTime(bio.lastBridgeHeartbeatAt)}</span>
-                  </div>
-                </div>
-                <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
-                  <div className="text-xs text-[var(--text-muted)]">Last Sync</div>
-                  <div className="text-sm font-semibold text-[var(--text-primary)] mt-1.5">
-                    {formatRelativeTime(bio.lastSyncAt)}
-                  </div>
-                </div>
-                <div className="p-3 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
-                  <div className="text-xs text-[var(--text-muted)]">Sync Queue</div>
-                  <div className="text-sm font-semibold text-[var(--text-primary)] mt-1.5 mm-tabular">
-                    {bio.pendingSyncOperations} pending
-                    {bio.failedSyncOperations > 0 && (
-                      <span className="text-[var(--danger)]"> &middot; {bio.failedSyncOperations} failed</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </section>
-          )}
-
-          {/* ── SECTION G: RECENT ACTIVITY & EXTRA REMINDERS ── */}
-          {(cfgSections.recentActivity !== false || hasExtraRemindersEnabled) && (
-          <section aria-labelledby="recent-activity-heading" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {cfgSections.recentActivity !== false && (
-            <div
-              className={`${
-                hasExtraRemindersEnabled ? 'lg:col-span-1' : 'lg:col-span-3'
-              } bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 shadow-[var(--shadow-card)]`}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
-                  <h3 id="recent-activity-heading" className="text-base font-semibold text-[var(--text-primary)]">
-                    Recent Activity
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate?.('/admin/attendance')}
-                  className="text-xs font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
-                >
-                  View All &rarr;
-                </button>
-              </div>
-
-              {data?.activities?.length > 0 ? (
-                <ul className="divide-y divide-[var(--border-secondary)]">
-                  {data.activities.map((act) => (
-                    <li key={act.id} className="py-2.5 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => act.route && onNavigate?.(act.route)}
-                          className="text-[13px] font-medium text-[var(--text-primary)] hover:text-[var(--accent-primary)] truncate block text-left cursor-pointer"
-                        >
-                          {act.title}
-                        </button>
-                        <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">
-                          {act.description} &middot; {act.branchName}
-                        </div>
-                      </div>
-                      <span className="text-xs text-[var(--text-muted)] shrink-0 mm-tabular">
-                        {formatRelativeTime(act.timestamp)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="py-6 text-center text-xs text-[var(--text-muted)]">
-                  No recent gym activity recorded yet.
-                </div>
-              )}
-            </div>
-            )}
-
-            {hasExtraRemindersEnabled && (
-              <div className={cfgSections.recentActivity !== false ? 'lg:col-span-2' : 'lg:col-span-3'}>
-                <ConfiguredRemindersPanel
-                  reminderConfig={extraReminderConfig}
-                  reminderOrder={savedCfg?.reminderOrder || []}
-                  reminders={configuredSummary?.reminders || {}}
-                  onNavigate={onNavigate}
-                  hasFeature={hasFeature}
-                />
-              </div>
-            )}
-          </section>
-          )}
-
-          {/* ── SECTION H: STAFF & OPERATIONAL SUMMARY ── */}
-          {cfgSections.staffSummary !== false && (
-          <section
-            aria-label="Staff and operational summary"
-            className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-[var(--shadow-card)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] grid grid-cols-2 lg:grid-cols-4 overflow-hidden"
-          >
-            <button
-              type="button"
-              onClick={() => onNavigate?.('/admin/trainers')}
-              className="p-4 text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-            >
-              <div className="text-xs font-medium text-[var(--text-secondary)]">Active Trainers</div>
-              <div className="text-xl font-semibold text-[var(--text-primary)] mt-1 mm-tabular">
-                {kpis.activeTrainers ?? 0}
-              </div>
-              <div className="text-xs text-[var(--text-muted)] mt-0.5 mm-tabular">
-                {kpis.totalTrainers ?? 0} total trainers
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate?.(buildAdminUrl(ADMIN_ROUTES.EMPLOYEES, { status: 'ACTIVE' }))}
-              className="p-4 text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-            >
-              <div className="text-xs font-medium text-[var(--text-secondary)]">Active Employees</div>
-              <div className="text-xl font-semibold text-[var(--text-primary)] mt-1 mm-tabular">
-                {kpis.activeEmployees ?? 0}
-              </div>
-              <div className="text-xs text-[var(--text-muted)] mt-0.5">Staff directory</div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate?.('/admin/clients')}
-              className="p-4 text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-            >
-              <div className="text-xs font-medium text-[var(--text-secondary)]">Today&apos;s Registrations</div>
-              <div className="text-xl font-semibold text-[var(--text-primary)] mt-1 mm-tabular">
-                {kpis.todayRegistrations ?? 0}
-              </div>
-              <div className="text-xs text-[var(--text-muted)] mt-0.5 mm-tabular">
-                {kpis.periodRegistrations ?? 0} in selected period
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate?.('/admin/clients')}
-              className="p-4 text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-            >
-              <div className="text-xs font-medium text-[var(--text-secondary)]">Open Enquiries</div>
-              <div className="text-xl font-semibold text-[var(--text-primary)] mt-1 mm-tabular">
-                {kpis.newEnquiries ?? 0}
-              </div>
-              <div className="text-xs text-[var(--text-muted)] mt-0.5">Pending follow-up</div>
-            </button>
-          </section>
-          )}
-
-          {/* Conditional WhatsApp Summary (only when feature enabled & active) */}
+          {/* Conditional WhatsApp Summary */}
           {hasWhatsappFeature && whatsappSummary && (whatsappSummary.messagesToday > 0 || whatsappSummary.delivered > 0) && (
-            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[var(--shadow-card)]">
-              <div className="flex items-center gap-3">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
                 <MessageCircle className="w-4 h-4 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
                 <div>
-                  <p className="text-sm font-semibold text-[var(--text-primary)]">WhatsApp Messaging</p>
-                  <p className="text-xs text-[var(--text-muted)]">Today&apos;s communication summary</p>
+                  <p className="text-xs font-semibold text-[var(--text-primary)]">WhatsApp Today</p>
+                  <p className="text-[11px] text-[var(--text-muted)]">Messaging delivery summary</p>
                 </div>
               </div>
               <div className="grid grid-cols-4 gap-4 text-center text-xs mm-tabular">
-                <div>
-                  <b className="block text-[var(--text-primary)]">{whatsappSummary.messagesToday || 0}</b>
-                  <span className="text-[var(--text-muted)]">Sent</span>
-                </div>
-                <div>
-                  <b className="block text-[var(--success)]">{whatsappSummary.delivered || 0}</b>
-                  <span className="text-[var(--text-muted)]">Delivered</span>
-                </div>
-                <div>
-                  <b className="block text-[var(--text-primary)]">{whatsappSummary.read || 0}</b>
-                  <span className="text-[var(--text-muted)]">Read</span>
-                </div>
-                <div>
-                  <b className="block text-[var(--danger)]">{whatsappSummary.failed || 0}</b>
-                  <span className="text-[var(--text-muted)]">Failed</span>
-                </div>
+                <div><b className="block text-[var(--text-primary)]">{whatsappSummary.messagesToday || 0}</b><span className="text-[var(--text-muted)]">Sent</span></div>
+                <div><b className="block text-emerald-500">{whatsappSummary.delivered || 0}</b><span className="text-[var(--text-muted)]">Delivered</span></div>
+                <div><b className="block text-[var(--text-primary)]">{whatsappSummary.read || 0}</b><span className="text-[var(--text-muted)]">Read</span></div>
+                <div><b className="block text-rose-500">{whatsappSummary.failed || 0}</b><span className="text-[var(--text-muted)]">Failed</span></div>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate?.('/admin/settings/whatsapp/logs')}
-                className="text-xs font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
+                className="text-xs font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
               >
                 View Logs
               </button>
@@ -1403,73 +1580,61 @@ export default function DashboardHome({ onNavigate }) {
         </ContentReveal>
       )}
 
-      {/* ── MEMBER SEARCH MODAL FOR RENEW MEMBERSHIP ── */}
+      {/* ── RENEW MEMBERSHIP SEARCH MODAL (Theme-aware) ── */}
       {isRenewSearchOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="renew-search-title"
           onClick={() => setIsRenewSearchOpen(false)}
         >
           <div
-            className="bg-[var(--bg-card)] text-[#141418] border border-[#E2E4E9] rounded-lg shadow-md w-full max-w-xl max-h-[86vh] flex flex-col overflow-hidden"
+            className="bg-[var(--bg-card)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded-lg shadow-xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-[#E2E4E9] bg-[#FAFAFB]">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)]">
               <div>
-                <h3 id="renew-search-title" className="text-sm sm:text-base font-semibold text-[#141418]">
-                  Renew Membership
-                </h3>
-                <p className="text-xs text-[#52525E]">
-                  Search by member name, member ID, or mobile number to select a member.
-                </p>
+                <h3 id="renew-search-title" className="text-sm font-semibold text-[var(--text-primary)]">Renew Membership</h3>
+                <p className="text-xs text-[var(--text-muted)]">Search by name, member ID, or mobile number.</p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsRenewSearchOpen(false)}
                 aria-label="Close member search"
-                className="p-1.5 rounded-md text-[#52525E] hover:text-[#141418] hover:bg-[#EAECEF] cursor-pointer"
+                className="p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-4 border-b border-[#E2E4E9] bg-[var(--bg-card)]">
+            <div className="p-3.5 border-b border-[var(--border-secondary)]">
               <div className="relative">
-                <Search className="w-4 h-4 text-[#52525E] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   ref={searchInputRef}
                   type="text"
                   value={memberSearchQuery}
                   onChange={(e) => setMemberSearchQuery(e.target.value)}
-                  placeholder="Search member name, ID, or mobile number..."
-                  className="w-full h-10 pl-9 pr-3 rounded-md border border-[#D1D5DB] bg-[var(--bg-card)] text-sm text-[#141418] focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 focus:border-[#D62E1F]"
+                  placeholder="Search member name, ID, or mobile..."
+                  className="w-full h-9 pl-9 pr-3 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
                 />
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-3 sm:p-4 bg-[#F8F9FA] space-y-2">
+            <div className="flex-1 overflow-y-auto p-3 space-y-2 bg-[var(--bg-secondary)]">
               {memberSearchError ? (
-                <div className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">
-                  {memberSearchError}
-                </div>
+                <div className="p-3 rounded-md bg-rose-500/10 border border-rose-500/30 text-xs text-rose-500">{memberSearchError}</div>
               ) : memberSearchLoading ? (
-                <div className="py-8 text-center text-xs text-[#52525E]">Searching members...</div>
+                <div className="py-8 text-center text-xs text-[var(--text-muted)]">Searching members...</div>
               ) : memberSearchResults.length === 0 ? (
-                <div className="py-8 text-center text-xs text-[#52525E]">
-                  No matching members found in the selected branch.
-                </div>
+                <div className="py-8 text-center text-xs text-[var(--text-muted)]">No matching members found in the selected branch.</div>
               ) : (
                 memberSearchResults.map((c) => {
                   const mem = c.membership;
                   const memStatus = mem?.status || 'NO ACTIVE MEMBERSHIP';
                   const expStr = mem?.expiryDate
-                    ? new Date(mem.expiryDate).toLocaleDateString('en-IN', {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                      })
+                    ? new Date(mem.expiryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
                     : '—';
                   return (
                     <button
@@ -1482,20 +1647,19 @@ export default function DashboardHome({ onNavigate }) {
                           userId: c.userId || c.id || null,
                         });
                       }}
-                      className="w-full text-left p-3 rounded-md bg-[var(--bg-card)] border border-[#E2E4E9] hover:border-[#D62E1F] transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                      className="w-full text-left p-3 rounded-md bg-[var(--bg-card)] border border-[var(--border-primary)] hover:border-[var(--accent-primary)] transition-colors flex items-center justify-between gap-3 cursor-pointer"
                     >
                       <div className="min-w-0 space-y-0.5">
-                        <div className="text-sm font-semibold text-[#141418] truncate">{c.name}</div>
-                        <div className="text-xs text-[#52525E] truncate">
+                        <div className="text-xs font-semibold text-[var(--text-primary)] truncate">{c.name}</div>
+                        <div className="text-[11px] text-[var(--text-muted)] truncate">
                           {c.clientId ? `ID: ${c.clientId} · ` : ''}
                           {c.phone || 'No mobile'} · {c.branch?.name || c.branch?.city || 'Branch'}
                         </div>
-                        <div className="text-xs text-[#52525E]">
-                          Plan: <span className="font-medium text-[#141418]">{mem?.planName || 'None'}</span> · Expiry:{' '}
-                          <span className="font-medium text-[#141418]">{expStr}</span>
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          Plan: <span className="font-medium text-[var(--text-secondary)]">{mem?.planName || 'None'}</span> · Expiry: {expStr}
                         </div>
                       </div>
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded border border-[#E2E4E9] bg-[#FAFAFB] text-[#141418] shrink-0">
+                      <span className="text-[10px] font-medium px-2 py-0.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)] shrink-0">
                         {memStatus}
                       </span>
                     </button>
@@ -1507,7 +1671,7 @@ export default function DashboardHome({ onNavigate }) {
         </div>
       )}
 
-      {/* ── AUTHORITATIVE MEMBERSHIP RENEWAL WORKFLOW ── */}
+      {/* ── AUTHORITATIVE RENEWAL WORKFLOW ── */}
       <MembershipRenewalModal
         isOpen={Boolean(renewalTarget)}
         onClose={() => setRenewalTarget(null)}
