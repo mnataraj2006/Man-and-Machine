@@ -28,6 +28,22 @@ import {
 import ThermalReceiptPreview from './ThermalReceiptPreview.jsx';
 import BrandLogo from '../Brand/BrandLogo.jsx';
 
+export const resolveInvoiceMemberName = (inv) => {
+  if (!inv) return 'Unavailable member';
+  const name =
+    inv.customerSnapshot?.name ||
+    inv.clientProfileId?.name ||
+    inv.clientId?.name ||
+    '';
+  return String(name).trim() || 'Unavailable member';
+};
+
+export const resolveInvoiceMemberId = (inv) =>
+  inv?.customerSnapshot?.memberId ||
+  inv?.clientProfileId?.clientId ||
+  inv?.clientId?.clientId ||
+  '';
+
 export const formatINR = (amount) => {
   const num = Number(amount) || 0;
   return `₹${num.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -499,7 +515,7 @@ export function InvoiceDetailModal({ invoiceId, onClose, onRecordPayment, onView
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-[#111114] border border-[#2A2A32] text-xs">
                 <div>
                   <span className="block text-[11px] font-mono text-[#9CA0A8]">MEMBER</span>
-                  <span className="font-bold text-[#F5F5F7]">{inv.clientId?.name || 'Member'}</span>
+                  <span className="font-bold text-[var(--text-primary)]">{resolveInvoiceMemberName(inv)}</span>
                   <span className="block text-[11px] text-[#9CA0A8]">{inv.clientId?.phone || ''}</span>
                 </div>
                 <div>

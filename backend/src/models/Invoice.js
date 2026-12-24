@@ -38,6 +38,11 @@ const invoiceSchema = new mongoose.Schema(
       trim: true,
     },
     clientProfileId: { type: mongoose.Schema.Types.ObjectId, ref: 'ClientProfile', default: null, index: true },
+    customerSnapshot: {
+      name: { type: String, trim: true, default: '' },
+      memberId: { type: String, trim: true, default: '' },
+      phone: { type: String, trim: true, default: '' },
+    },
     clientId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

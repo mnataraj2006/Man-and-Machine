@@ -6,6 +6,7 @@ import { useAdmin } from '../../../components/Admin/AdminLayout.jsx';
 import {
   formatINR,
   formatISTDateTime,
+  resolveInvoiceMemberName,
   InvoiceStatusBadge,
   ExportButtons,
   EmptyFinanceState,
@@ -65,7 +66,7 @@ export default function TodayInvoices() {
   const exportRows = invoices.map((inv) => ({
     InvoiceNo: inv.invoiceNumber,
     DateTimeIST: formatISTDateTime(inv.invoiceDate),
-    Member: inv.clientId?.name || 'Member',
+    Member: resolveInvoiceMemberName(inv),
     Branch: inv.branchId?.city || '',
     Description: inv.description,
     GrossAmount: inv.totalAmount,
@@ -204,7 +205,7 @@ export default function TodayInvoices() {
                   <tr key={inv._id}>
                     <td className="px-4 py-3 font-mono font-bold text-[#F5F5F7]">{inv.invoiceNumber}</td>
                     <td className="px-3 py-3 text-[#9CA0A8]">{formatISTDateTime(inv.invoiceDate)}</td>
-                    <td className="px-3 py-3 font-semibold text-[#F5F5F7]">{inv.clientId?.name || 'Member'}</td>
+                    <td className="px-3 py-3 font-medium text-[var(--text-primary)]">{resolveInvoiceMemberName(inv)}</td>
                     <td className="px-3 py-3 text-[#9CA0A8]">{inv.branchId?.city}</td>
                     <td className="px-3 py-3 text-[#9CA0A8] max-w-[180px] truncate">{inv.description}</td>
                     <td className="px-3 py-3 text-right font-mono tabular-nums">{formatINR(inv.totalAmount)}</td>
