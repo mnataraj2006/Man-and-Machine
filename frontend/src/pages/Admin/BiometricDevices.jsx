@@ -3831,8 +3831,10 @@ export default function BiometricDevices({ onNavigate = null }) {
                               <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
                                 <span>Mapping: <strong className="text-[var(--text-primary)]">{m.status}</strong></span>
                                 <span>·</span>
-                                <span>Enrollment: <strong className="text-[var(--text-primary)]">{
-                                  m.enrollmentStatus === 'DEVICE_USER_SYNCING' ? 'Awaiting device response'
+                                <span>Enrollment: <strong className={m.mappingType === 'LEGACY_MISMATCH' || !m.enrollmentId ? 'text-amber-400' : 'text-[var(--text-primary)]'}>{
+                                  m.mappingType === 'LEGACY_MISMATCH' ? 'Requires admin review (legacy ID mismatch)'
+                                    : !m.enrollmentId ? 'Awaiting provisioning'
+                                    : m.enrollmentStatus === 'DEVICE_USER_SYNCING' ? 'Awaiting device response'
                                     : m.enrollmentStatus === 'DEVICE_USER_READY' ? 'Ready for enrollment'
                                     : m.enrollmentStatus === 'AWAITING_PHYSICAL_ENROLLMENT' ? 'Pending physical scan'
                                     : m.enrollmentStatus
