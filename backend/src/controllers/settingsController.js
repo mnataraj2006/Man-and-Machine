@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
 
 const ALLOWED_THEMES = ['dark', 'light', 'system'];
 const ALLOWED_PRESETS = ['classic', 'executive-blue', 'forest-green', 'midnight', 'graphite', 'copper', 'royal-violet'];
@@ -123,7 +124,10 @@ const getUserSettings = async (req, res, next) => {
       const tenant = await Tenant.findById(req.user.tenantId).select('defaultAppearance').lean();
       gymDefault = tenant?.defaultAppearance || null;
     }
-    const preferences = buildNormalizedPreferences(req.user?.preferences || {}, gymDefault);
+    const freshUser = req.user?._id
+      ? await User.findById(req.user._id).select('preferences').lean()
+      : null;
+    const preferences = buildNormalizedPreferences(freshUser?.preferences || req.user?.preferences || {}, gymDefault);
     res.status(200).json({
       success: true,
       preferences,
@@ -257,7 +261,7 @@ const updateUserSettings = async (req, res, next) => {
     const updatedUser = await User.findByIdAndUpdate(
       req.user._id,
       { $set: updates },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     ).select('preferences');
 
     if (!updatedUser) {
@@ -266,6 +270,8 @@ const updateUserSettings = async (req, res, next) => {
         message: 'User account not found.',
       });
     }
+
+    invalidateAuthUserCache(req.user._id);
 
     res.status(200).json({
       success: true,
