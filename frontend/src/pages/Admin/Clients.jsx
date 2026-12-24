@@ -3114,572 +3114,680 @@ export default function Clients({ onNavigate = null }) {
         </div>
       )}
 
-      {/* ── ADD CLIENT MODAL ── */}
+      {/* ── REGISTER NEW MEMBER MODAL ── */}
       {isAddModalOpen && createPortal(
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Add New Client"
-          className="mm-dashboard-theme fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
-          onClick={() => setIsAddModalOpen(false)}
-        >
-          <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-lg w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
-              <div>
-                <span className="font-label text-[#F03B2E] block">NEW REGISTRATION</span>
-                <h3 className="mm-page-title text-lg sm:text-xl">
-                  {newlyCreatedClient ? 'CLIENT REGISTERED' : 'ADD NEW CLIENT'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsAddModalOpen(false)}
-                aria-label="Close modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
+        (() => {
+          const todayStr = new Date().toISOString().slice(0, 10);
+          const inputCls =
+            'w-full min-h-[40px] bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent-soft)] transition-colors';
+          const labelCls = 'block text-xs font-medium text-[var(--text-secondary)] mb-1';
+          const fmtINR = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
+
+          const feeNum = Math.max(0, Number(addForm.amount || 0));
+          const isFreePlan = Boolean(addForm.assignMembershipNow && addForm.planId && feeNum === 0);
+          const paidNum = !addForm.assignMembershipNow || !addForm.planId || isFreePlan
+            ? 0
+            : addForm.paymentStatus === 'PAID'
+              ? feeNum
+              : addForm.paymentStatus === 'PARTIAL'
+                ? Math.min(feeNum, Math.max(0, Number(addForm.paidAmount || 0)))
+                : 0;
+          const balanceNum = Math.max(0, feeNum - paidNum);
+
+          const calcExpiry = (() => {
+            if (!addForm.startDate || !addForm.durationDays) return '—';
+            const dt = new Date(`${addForm.startDate}T00:00:00`);
+            if (Number.isNaN(dt.getTime())) return '—';
+            dt.setDate(dt.getDate() + Math.max(1, Number(addForm.durationDays || 1)));
+            return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+          })();
+
+          const branchTrainers = activeTrainers.filter(
+            (t) => !addForm.branchId || String(t.branch?._id || t.branch || '') === String(addForm.branchId)
+          );
+
+          const primaryButtonLabel = (() => {
+            if (submittingAdd) return 'Registering...';
+            if (!addForm.assignMembershipNow || !addForm.planId) return 'Register member';
+            if (isFreePlan) return 'Register & activate membership';
+            if (addForm.paymentStatus === 'PENDING') return 'Register with outstanding balance';
+            if (addForm.paymentStatus === 'PARTIAL') return `Record ${fmtINR(paidNum)} & register`;
+            if (addForm.paymentMethod === 'CASH') return `Confirm ${fmtINR(paidNum)} cash & register`;
+            return `Record ${fmtINR(paidNum)} ${addForm.paymentMethod} & register`;
+          })();
+
+          return (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Register New Member"
+              className="mm-dashboard-theme fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-[1px]"
+              onClick={() => setIsAddModalOpen(false)}
+            >
+              <div
+                className="bg-[var(--bg-card)] border-t sm:border border-[var(--border-primary)] rounded-t-2xl sm:rounded-xl w-full sm:max-w-5xl max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+                onClick={(e) => e.stopPropagation()}
               >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {newlyCreatedClient ? (
-              <div className="p-5 space-y-4 overflow-y-auto">
-                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase tracking-wider">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>Registration Complete</span>
-                    </div>
-                    {newlyCreatedClient.clientId && (
-                      <span className="px-2.5 py-0.5 rounded bg-[#111114] border border-emerald-500/30 font-mono text-xs font-bold text-emerald-300">
-                        Member ID: {newlyCreatedClient.clientId}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm font-bold text-[#F5F5F7]">{newlyCreatedClient.name}</p>
-                  {newlyCreatedClient.clientId && (
-                    <p className="text-[11px] text-emerald-300/80">
-                      This Member ID is also used on connected biometric devices.
+                {/* Sticky Header */}
+                <div className="px-6 py-4 border-b border-[var(--border-secondary)] flex items-center justify-between gap-4 shrink-0 bg-[var(--bg-card)]">
+                  <div>
+                    <h3 className="text-lg font-semibold text-[var(--text-primary)] tracking-tight">
+                      {newlyCreatedClient ? 'Member Registered' : 'Register New Member'}
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                      {newlyCreatedClient
+                        ? 'Member profile saved. Identifiers are assigned automatically and remain reserved.'
+                        : 'Create a member profile, assign an optional membership, record payment, and capture biometric consent.'}
                     </p>
-                  )}
-                  <p className="text-xs text-[#9CA0A8]">
-                    Branch: {newlyCreatedClient.branch?.city || 'Selected Branch'} •{' '}
-                    Access: {newlyCreatedClient.accountAccessStatus === 'NOT_CREATED' ? 'Walk-in (No Login)' : 'Invitation Pending'}
-                  </p>
-                  {newlyCreatedClient.accountAccessStatus === 'INVITATION_PENDING' && (
-                    <div className="pt-2 border-t border-emerald-500/20 text-xs space-y-1">
-                      <p className={newlyCreatedClient.emailDelivered ? 'text-emerald-300' : 'text-amber-300'}>
-                        {newlyCreatedClient.emailDelivered
-                          ? 'Activation invitation emailed to client.'
-                          : newlyCreatedClient.emailNotice || 'Email delivery not configured — share this activation link manually:'}
-                      </p>
-                      {newlyCreatedClient.manualActivationUrl && (
-                        <p className="font-mono break-all text-[11px] bg-[#111114] p-2 rounded border border-[#2A2A32] text-[#F5F5F7]">
-                          {newlyCreatedClient.manualActivationUrl}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {newlyCreatedClient.membership ? (
-                  <div className="p-4 rounded-xl bg-[#111114] border border-[#2A2A32] space-y-2 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono uppercase text-[#9CA0A8]">Membership Plan</span>
-                      <span className="font-bold text-[#F5F5F7]">{newlyCreatedClient.membership.planName}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono uppercase text-[#9CA0A8]">Validity</span>
-                      <span className="font-mono text-[#9CA0A8]">
-                        {new Date(newlyCreatedClient.membership.startDate).toLocaleDateString()} →{' '}
-                        {new Date(newlyCreatedClient.membership.expiryDate).toLocaleDateString()}
-                      </span>
-                    </div>
-                    {newlyCreatedClient.invoice && (
-                      <>
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono uppercase text-[#9CA0A8]">Invoice / Status</span>
-                          <span className="font-mono text-[#F5F5F7]">
-                            {newlyCreatedClient.invoice.invoiceNumber} ({newlyCreatedClient.invoice.status})
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono uppercase text-[#9CA0A8]">Paid / Balance</span>
-                          <span className="font-mono">
-                            <span className="text-emerald-400">₹{newlyCreatedClient.invoice.paidAmount || 0}</span>
-                            {' / '}
-                            <span className={(newlyCreatedClient.invoice.balanceAmount || 0) > 0 ? 'text-amber-400' : 'text-[#9CA0A8]'}>
-                              ₹{newlyCreatedClient.invoice.balanceAmount || 0}
-                            </span>
-                          </span>
-                        </div>
-                      </>
-                    )}
-                    {newlyCreatedClient.payment?.receiptNumber && (
-                      <div className="flex items-center justify-between pt-1 border-t border-[#1E1E24]">
-                        <span className="font-mono uppercase text-[#9CA0A8]">Receipt No.</span>
-                        <span className="font-mono font-bold text-emerald-400">{newlyCreatedClient.payment.receiptNumber}</span>
-                      </div>
-                    )}
                   </div>
-                ) : (
-                  <p className="text-xs text-[#9CA0A8]">
-                    Would you like to assign a membership plan and record payment now, or finish without a membership?
-                  </p>
-                )}
-
-                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-2">
-                  {newlyCreatedClient.payment && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const target = newlyCreatedClient;
-                        setIsAddModalOpen(false);
-                        handleOpenClientDetails(target.id);
-                      }}
-                      className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] cursor-pointer w-full sm:w-auto"
-                    >
-                      View Client & Receipt
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={() => setIsAddModalOpen(false)}
-                    className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2A2A32] text-[#9CA0A8] cursor-pointer w-full sm:w-auto"
+                    aria-label="Close modal"
+                    className="w-9 h-9 flex items-center justify-center rounded-lg bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] cursor-pointer shrink-0 transition-colors"
                   >
-                    {newlyCreatedClient.membership ? 'Done' : 'Done (No Membership Yet)'}
+                    <X className="w-4 h-4" />
                   </button>
-                  {!newlyCreatedClient.membership && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const target = newlyCreatedClient;
-                        setIsAddModalOpen(false);
-                        handleOpenAssignMembershipModal(target);
-                      }}
-                      className="min-h-[44px] px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#F03B2E] hover:bg-[#FF493B] text-white cursor-pointer w-full sm:w-auto"
-                    >
-                      Assign Membership
-                    </button>
-                  )}
                 </div>
-              </div>
-            ) : (
-              <form onSubmit={handleCreateClientSubmit} className="flex flex-col flex-1 min-h-0">
-                <div className="p-5 overflow-y-auto overscroll-contain space-y-3.5 flex-1">
-                  {addError && (
-                    <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F7] space-y-2">
-                      <p>{addError}</p>
-                      {addDuplicateClient && (
-                        <div className="p-2.5 rounded-lg bg-[#111114] border border-[#2A2A32] flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="font-bold text-[#F5F5F7] truncate">{addDuplicateClient.name}</p>
-                            <p className="text-[11px] font-mono text-[#9CA0A8] truncate">
-                              {addDuplicateClient.phone || 'No phone'} • {addDuplicateClient.email || 'No email'}
+
+                {newlyCreatedClient ? (
+                  <div className="p-6 space-y-4 overflow-y-auto">
+                    <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-[var(--success)] font-semibold text-sm">
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>Registration complete</span>
+                        </div>
+                        {newlyCreatedClient.clientId && (
+                          <span className="px-2.5 py-1 rounded-md bg-[var(--bg-card)] border border-emerald-500/30 font-mono text-xs font-semibold text-[var(--success)]">
+                            Member ID: {newlyCreatedClient.clientId}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-base font-semibold text-[var(--text-primary)]">{newlyCreatedClient.name}</p>
+                      {newlyCreatedClient.clientId && (
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          This Member ID is also used on connected biometric devices.
+                        </p>
+                      )}
+                      <p className="text-xs text-[var(--text-muted)]">
+                        Branch: {newlyCreatedClient.branch?.city || 'Selected Branch'} · Access:{' '}
+                        {newlyCreatedClient.accountAccessStatus === 'NOT_CREATED' ? 'Walk-in (no login)' : 'Invitation pending'}
+                      </p>
+                      {newlyCreatedClient.accountAccessStatus === 'INVITATION_PENDING' && (
+                        <div className="pt-2 border-t border-emerald-500/20 text-xs space-y-1">
+                          <p className={newlyCreatedClient.emailDelivered ? 'text-[var(--success)]' : 'text-[var(--warning)]'}>
+                            {newlyCreatedClient.emailDelivered
+                              ? 'Activation invitation emailed to member.'
+                              : newlyCreatedClient.emailNotice || 'Email delivery not configured — share this activation link manually:'}
+                          </p>
+                          {newlyCreatedClient.manualActivationUrl && (
+                            <p className="font-mono break-all text-[11px] bg-[var(--bg-secondary)] p-2 rounded border border-[var(--border-primary)] text-[var(--text-primary)]">
+                              {newlyCreatedClient.manualActivationUrl}
                             </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const existingId = addDuplicateClient.id;
-                              setIsAddModalOpen(false);
-                              handleOpenClientDetails(existingId);
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[11px] font-bold uppercase text-[#F5F5F7] cursor-pointer shrink-0"
-                          >
-                            View Existing
-                          </button>
+                          )}
                         </div>
                       )}
                     </div>
-                  )}
 
-                  <div>
-                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Full Name *</label>
-                    <input
-                      type="text"
-                      required
-                      value={addForm.name}
-                      onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                      placeholder="e.g. S. Karthik"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Phone (Optional)</label>
-                      <input
-                        type="tel"
-                        inputMode="tel"
-                        value={addForm.phone}
-                        onChange={(e) => setAddForm({ ...addForm, phone: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                        placeholder="9876543210"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
-                        Email {addForm.createLoginAccess ? '*' : '(Optional)'}
-                      </label>
-                      <input
-                        type="email"
-                        required={addForm.createLoginAccess}
-                        value={addForm.email}
-                        onChange={(e) => setAddForm({ ...addForm, email: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                        placeholder="karthik@domain.com"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Branch *</label>
-                      <select
-                        required
-                        value={addForm.branchId}
-                        onChange={(e) => setAddForm({ ...addForm, branchId: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                      >
-                        {branches.map((b) => (
-                          <option key={b._id} value={b._id}>
-                            {b.city}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Registration Date</label>
-                      <input
-                        type="date"
-                        value={addForm.registrationDate}
-                        onChange={(e) => setAddForm({ ...addForm, registrationDate: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Gender (Optional)</label>
-                      <select
-                        value={addForm.gender}
-                        onChange={(e) => setAddForm({ ...addForm, gender: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                      >
-                        <option value="">Prefer not to say</option>
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                        <option value="Other">Other</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Age (Optional)</label>
-                      <input
-                        type="number"
-                        min="1"
-                        max="120"
-                        value={addForm.age}
-                        onChange={(e) => setAddForm({ ...addForm, age: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
-                        placeholder="e.g. 26"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Date of Birth (Optional)</label>
-                      <input
-                        type="date"
-                        value={addForm.dateOfBirth}
-                        onChange={(e) => setAddForm({ ...addForm, dateOfBirth: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Address (Optional)</label>
-                    <input
-                      type="text"
-                      value={addForm.address}
-                      onChange={(e) => setAddForm({ ...addForm, address: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                      placeholder="Street, area, city"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Emergency Contact (Optional)</label>
-                      <input
-                        type="text"
-                        value={addForm.emergencyContact}
-                        onChange={(e) => setAddForm({ ...addForm, emergencyContact: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                        placeholder="Name / Phone"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Fitness Goal</label>
-                      <select
-                        value={addForm.fitnessGoal}
-                        onChange={(e) => setAddForm({ ...addForm, fitnessGoal: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                      >
-                        <option value="General Fitness">General Fitness</option>
-                        <option value="Muscle Building">Muscle Building</option>
-                        <option value="Weight Loss">Weight Loss</option>
-                        <option value="Strength Training">Strength Training</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
-                        Assign Coach (Optional)
-                      </label>
-                      <select
-                        value={addForm.trainerId}
-                        onChange={(e) => setAddForm({ ...addForm, trainerId: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                      >
-                        <option value="">None (No Trainer Assigned)</option>
-                        {activeTrainers.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name} ({t.branch?.city})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <label className={`flex items-center gap-2 min-h-[44px] px-3 rounded-xl bg-[#111114] border border-[#2A2A32] text-xs self-end ${canCreateClientLogin ? 'text-[#F5F5F7] cursor-pointer' : 'text-[#9CA0A8] opacity-60 cursor-not-allowed'}`}>
-                      <input
-                        type="checkbox"
-                        disabled={!canCreateClientLogin}
-                        checked={canCreateClientLogin && addForm.createLoginAccess}
-                        onChange={(e) => setAddForm({ ...addForm, createLoginAccess: e.target.checked })}
-                      />
-                      <span>
-                        {canCreateClientLogin
-                          ? 'Create login access (requires email)'
-                          : 'Client login not included in current plan'}
-                      </span>
-                    </label>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Notes (Optional)</label>
-                    <textarea
-                      rows={2}
-                      value={addForm.notes}
-                      onChange={(e) => setAddForm({ ...addForm, notes: e.target.value })}
-                      className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                      placeholder="Walk-in remarks, medical notes, preferences..."
-                    />
-                  </div>
-
-                  {/* Integrated Membership & Payment Workflow */}
-                  <div className="p-3.5 rounded-xl bg-[#111114] border border-[#2A2A32] space-y-3">
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#F5F5F7]">
-                        Assign Membership & Record Payment Now
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={addForm.assignMembershipNow}
-                        onChange={(e) => setAddForm({ ...addForm, assignMembershipNow: e.target.checked })}
-                      />
-                    </label>
-
-                    {addForm.assignMembershipNow && (
-                      <div className="space-y-3 pt-2 border-t border-[#1E1E24]">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Membership Plan *</label>
-                            <select
-                              required={addForm.assignMembershipNow}
-                              value={addForm.planId}
-                              onChange={(e) => {
-                                const selected = plans.find((p) => p._id === e.target.value);
-                                const price = selected ? getPlanPricingForBranch(selected, addForm.branchId).finalPrice : '';
-                                const days = selected ? selected.durationDays || (selected.durationMonths || 1) * 30 : 30;
-                                setAddForm({
-                                  ...addForm,
-                                  planId: e.target.value,
-                                  durationDays: days,
-                                  amount: price,
-                                  paidAmount: addForm.paymentStatus === 'PAID' ? price : addForm.paidAmount,
-                                });
-                              }}
-                              className="w-full min-h-[44px] bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                            >
-                              <option value="">Select Plan</option>
-                              {getActivePlansForBranch(addForm.branchId).map((p) => (
-                                <option key={p._id} value={p._id}>
-                                  {p.name} (₹{getPlanPricingForBranch(p, addForm.branchId).finalPrice})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Start Date</label>
-                            <input
-                              type="date"
-                              value={addForm.startDate}
-                              onChange={(e) => setAddForm({ ...addForm, startDate: e.target.value })}
-                              className="w-full min-h-[44px] bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
-                            />
-                          </div>
+                    {newlyCreatedClient.membership ? (
+                      <div className="p-4 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-primary)] space-y-2 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[var(--text-muted)]">Membership plan</span>
+                          <span className="font-semibold text-[var(--text-primary)]">{newlyCreatedClient.membership.planName}</span>
                         </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Duration (Days)</label>
-                            <input
-                              type="number"
-                              min="1"
-                              value={addForm.durationDays}
-                              onChange={(e) => setAddForm({ ...addForm, durationDays: e.target.value })}
-                              className="w-full min-h-[44px] bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Membership Fee (₹)</label>
-                            <input
-                              type="number"
-                              min="0"
-                              value={addForm.amount}
-                              onChange={(e) => {
-                                const fee = e.target.value;
-                                setAddForm({
-                                  ...addForm,
-                                  amount: fee,
-                                  paidAmount: addForm.paymentStatus === 'PAID' ? fee : addForm.paidAmount,
-                                });
-                              }}
-                              className="w-full min-h-[44px] bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
-                            />
-                          </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[var(--text-muted)]">Validity</span>
+                          <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                            {new Date(newlyCreatedClient.membership.startDate).toLocaleDateString('en-IN')} →{' '}
+                            {new Date(newlyCreatedClient.membership.expiryDate).toLocaleDateString('en-IN')}
+                          </span>
                         </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Payment Method</label>
-                            <select
-                              value={addForm.paymentMethod}
-                              onChange={(e) => setAddForm({ ...addForm, paymentMethod: e.target.value })}
-                              className="w-full min-h-[44px] bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                            >
-                              <option value="CASH">Cash</option>
-                              <option value="UPI">UPI</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Payment Status</label>
-                            <select
-                              value={addForm.paymentStatus}
-                              onChange={(e) => {
-                                const st = e.target.value;
-                                setAddForm({
-                                  ...addForm,
-                                  paymentStatus: st,
-                                  paidAmount: st === 'PAID' ? addForm.amount : st === 'PENDING' ? 0 : addForm.paidAmount,
-                                });
-                              }}
-                              className="w-full min-h-[44px] bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                            >
-                              <option value="PAID">Paid (Full)</option>
-                              <option value="PARTIAL">Partial Payment</option>
-                              <option value="PENDING">Pending (Pay Later)</option>
-                            </select>
-                          </div>
-                        </div>
-
-                        {addForm.paymentStatus === 'PARTIAL' && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-                            <div>
-                              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Amount Received (₹)</label>
-                              <input
-                                type="number"
-                                min="0"
-                                max={Number(addForm.amount || 0)}
-                                value={addForm.paidAmount}
-                                onChange={(e) => setAddForm({ ...addForm, paidAmount: e.target.value })}
-                                className="w-full min-h-[44px] bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
-                              />
-                            </div>
-                            <div className="min-h-[44px] px-3 py-2 rounded-xl bg-[#16161A] border border-[#2A2A32] flex items-center justify-between text-xs">
-                              <span className="text-[#9CA0A8] font-mono">Remaining Balance:</span>
-                              <span className="font-mono font-bold text-amber-400">
-                                ₹{Math.max(0, Number(addForm.amount || 0) - Number(addForm.paidAmount || 0))}
+                        {newlyCreatedClient.invoice && (
+                          <>
+                            <div className="flex items-center justify-between">
+                              <span className="text-[var(--text-muted)]">Invoice / status</span>
+                              <span className="font-mono text-[var(--text-primary)]">
+                                {newlyCreatedClient.invoice.invoiceNumber} ({newlyCreatedClient.invoice.status})
                               </span>
                             </div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-[var(--text-muted)]">Paid / balance</span>
+                              <span className="font-mono tabular-nums">
+                                <span className="text-[var(--success)]">{fmtINR(newlyCreatedClient.invoice.paidAmount)}</span>
+                                {' / '}
+                                <span className={(newlyCreatedClient.invoice.balanceAmount || 0) > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-muted)]'}>
+                                  {fmtINR(newlyCreatedClient.invoice.balanceAmount)}
+                                </span>
+                              </span>
+                            </div>
+                          </>
+                        )}
+                        {newlyCreatedClient.payment?.receiptNumber && (
+                          <div className="flex items-center justify-between pt-2 border-t border-[var(--border-secondary)]">
+                            <span className="text-[var(--text-muted)]">Receipt number</span>
+                            <span className="font-mono font-semibold text-[var(--success)]">{newlyCreatedClient.payment.receiptNumber}</span>
                           </div>
                         )}
                       </div>
-                    )}
-                  </div>
-
-                  {/* Biometric Access Consent */}
-                  <div className="bg-[#111114] border border-[#1E1E24] rounded-xl p-4 space-y-2">
-                    <label className="flex items-start justify-between gap-3 cursor-pointer">
-                      <div>
-                        <span className="text-xs font-bold text-[#F5F5F7] block">
-                          Client Biometric Consent Granted
-                        </span>
-                        <span className="text-[11px] text-[#9CA0A8] block mt-0.5">
-                          Confirm the client explicitly consents to biometric face check-in. Biometric setup will start automatically once membership is active.
-                        </span>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(addForm.biometricConsentAgreed)}
-                        onChange={(e) =>
-                          setAddForm((prev) => ({
-                            ...prev,
-                            biometricConsentAgreed: e.target.checked,
-                          }))
-                        }
-                        className="mt-1 shrink-0"
-                      />
-                    </label>
-                    {!addForm.biometricConsentAgreed && (
-                      <p className="text-[11px] text-amber-400">
-                        Without explicit consent, biometric setup will remain in Consent Required until granted.
+                    ) : (
+                      <p className="text-xs text-[var(--text-muted)]">
+                        No membership was assigned yet. You can assign a plan now or return later.
                       </p>
                     )}
-                  </div>
-                </div>
 
-                <div className="px-5 py-4 border-t border-[#1E1E24] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0 bg-[#16161A]">
-                  <button
-                    type="button"
-                    onClick={() => setIsAddModalOpen(false)}
-                    className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2A2A32] text-[#9CA0A8] cursor-pointer w-full sm:w-auto"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submittingAdd}
-                    className="min-h-[44px] px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#F03B2E] hover:bg-[#FF493B] text-white cursor-pointer w-full sm:w-auto"
-                  >
-                    {submittingAdd
-                      ? 'Registering...'
-                      : addForm.assignMembershipNow &&
-                        addForm.planId &&
-                        addForm.paymentMethod === 'CASH' &&
-                        addForm.paymentStatus !== 'PENDING'
-                      ? 'Confirm Cash Received & Register'
-                      : 'Register Client'}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>,
+                    <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-2 border-t border-[var(--border-secondary)]">
+                      {newlyCreatedClient.payment && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const target = newlyCreatedClient;
+                            setIsAddModalOpen(false);
+                            handleOpenClientDetails(target.id);
+                          }}
+                          className="min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer"
+                        >
+                          View member &amp; receipt
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setIsAddModalOpen(false)}
+                        className="min-h-[40px] px-4 py-2 rounded-lg text-xs font-medium bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-secondary)] cursor-pointer"
+                      >
+                        {newlyCreatedClient.membership ? 'Done' : 'Done (no membership yet)'}
+                      </button>
+                      {!newlyCreatedClient.membership && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const target = newlyCreatedClient;
+                            setIsAddModalOpen(false);
+                            handleOpenAssignMembershipModal(target);
+                          }}
+                          className="min-h-[40px] px-5 py-2 rounded-lg text-xs font-semibold bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white cursor-pointer"
+                        >
+                          Assign membership
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <form onSubmit={handleCreateClientSubmit} className="flex flex-col flex-1 min-h-0">
+                    <div className="p-6 overflow-y-auto overscroll-contain flex-1">
+                      {addError && (
+                        <div className="mb-5 p-3.5 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-[var(--text-primary)] space-y-2">
+                          <p className="text-[var(--danger)] font-medium">{addError}</p>
+                          {addDuplicateClient && (
+                            <div className="p-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="font-semibold text-[var(--text-primary)] truncate">{addDuplicateClient.name}</p>
+                                <p className="text-[11px] font-mono text-[var(--text-muted)] truncate">
+                                  {addDuplicateClient.phone || 'No phone'} · {addDuplicateClient.email || 'No email'}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const existingId = addDuplicateClient.id;
+                                  setIsAddModalOpen(false);
+                                  handleOpenClientDetails(existingId);
+                                }}
+                                className="px-3 py-1.5 rounded-md bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer shrink-0"
+                              >
+                                View existing
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        {/* ── LEFT COLUMN: MEMBER INFORMATION ── */}
+                        <div className="lg:col-span-7 space-y-4">
+                          <div className="border-b border-[var(--border-secondary)] pb-2">
+                            <h4 className="text-sm font-semibold text-[var(--text-primary)]">Member information</h4>
+                            <p className="text-[11px] text-[var(--text-muted)]">Member ID and biometric PIN are reserved automatically upon registration.</p>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div className="sm:col-span-2">
+                              <label className={labelCls}>Full name <span className="text-[var(--danger)]">*</span></label>
+                              <input
+                                type="text"
+                                required
+                                value={addForm.name}
+                                onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
+                                className={inputCls}
+                                placeholder="e.g. S. Karthik"
+                              />
+                            </div>
+                            <div>
+                              <label className={labelCls}>Phone number (optional)</label>
+                              <input
+                                type="tel"
+                                inputMode="tel"
+                                value={addForm.phone}
+                                onChange={(e) => setAddForm({ ...addForm, phone: e.target.value })}
+                                className={inputCls}
+                                placeholder="e.g. 9876543210"
+                              />
+                            </div>
+                            <div>
+                              <label className={labelCls}>
+                                Email address {addForm.createLoginAccess ? <span className="text-[var(--danger)]">*</span> : '(optional)'}
+                              </label>
+                              <input
+                                type="email"
+                                required={addForm.createLoginAccess}
+                                value={addForm.email}
+                                onChange={(e) => setAddForm({ ...addForm, email: e.target.value })}
+                                className={inputCls}
+                                placeholder="name@example.com"
+                              />
+                            </div>
+                            <div>
+                              <label className={labelCls}>Branch <span className="text-[var(--danger)]">*</span></label>
+                              <select
+                                required
+                                value={addForm.branchId}
+                                onChange={(e) => {
+                                  const nextBranch = e.target.value;
+                                  setAddForm((prev) => ({
+                                    ...prev,
+                                    branchId: nextBranch,
+                                    trainerId: '',
+                                    planId: '',
+                                    amount: '',
+                                    paidAmount: '',
+                                  }));
+                                }}
+                                className={inputCls}
+                              >
+                                {branches.map((b) => (
+                                  <option key={b._id} value={b._id}>
+                                    {b.name || b.city}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className={labelCls}>Registration date</label>
+                              <input
+                                type="date"
+                                value={addForm.registrationDate}
+                                onChange={(e) => setAddForm({ ...addForm, registrationDate: e.target.value })}
+                                className={inputCls}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                            <div>
+                              <label className={labelCls}>Gender</label>
+                              <select
+                                value={addForm.gender}
+                                onChange={(e) => setAddForm({ ...addForm, gender: e.target.value })}
+                                className={inputCls}
+                              >
+                                <option value="">Prefer not to say</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Other">Other</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className={labelCls}>Date of birth</label>
+                              <input
+                                type="date"
+                                max={todayStr}
+                                value={addForm.dateOfBirth}
+                                onChange={(e) => {
+                                  const dobVal = e.target.value;
+                                  let nextAge = addForm.age;
+                                  if (dobVal) {
+                                    const dob = new Date(`${dobVal}T00:00:00`);
+                                    if (!Number.isNaN(dob.getTime())) {
+                                      const now = new Date();
+                                      let yrs = now.getFullYear() - dob.getFullYear();
+                                      const m = now.getMonth() - dob.getMonth();
+                                      if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) yrs -= 1;
+                                      if (yrs >= 1 && yrs <= 120) nextAge = String(yrs);
+                                    }
+                                  }
+                                  setAddForm({ ...addForm, dateOfBirth: dobVal, age: nextAge });
+                                }}
+                                className={inputCls}
+                              />
+                            </div>
+                            <div>
+                              <label className={labelCls}>Age</label>
+                              <input
+                                type="number"
+                                min="1"
+                                max="120"
+                                value={addForm.age}
+                                onChange={(e) => setAddForm({ ...addForm, age: e.target.value })}
+                                className={`${inputCls} tabular-nums`}
+                                placeholder="Auto or manual"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div className="sm:col-span-2">
+                              <label className={labelCls}>Address (optional)</label>
+                              <input
+                                type="text"
+                                value={addForm.address}
+                                onChange={(e) => setAddForm({ ...addForm, address: e.target.value })}
+                                className={inputCls}
+                                placeholder="Street, area, city"
+                              />
+                            </div>
+                            <div>
+                              <label className={labelCls}>Emergency contact (optional)</label>
+                              <input
+                                type="text"
+                                value={addForm.emergencyContact}
+                                onChange={(e) => setAddForm({ ...addForm, emergencyContact: e.target.value })}
+                                className={inputCls}
+                                placeholder="Name / phone number"
+                              />
+                            </div>
+                            <div>
+                              <label className={labelCls}>Fitness goal</label>
+                              <select
+                                value={addForm.fitnessGoal}
+                                onChange={(e) => setAddForm({ ...addForm, fitnessGoal: e.target.value })}
+                                className={inputCls}
+                              >
+                                <option value="General Fitness">General Fitness</option>
+                                <option value="Muscle Building">Muscle Building</option>
+                                <option value="Weight Loss">Weight Loss</option>
+                                <option value="Strength Training">Strength Training</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className={labelCls}>Assigned coach (optional)</label>
+                              <select
+                                value={addForm.trainerId}
+                                onChange={(e) => setAddForm({ ...addForm, trainerId: e.target.value })}
+                                className={inputCls}
+                              >
+                                <option value="">No coach assigned</option>
+                                {branchTrainers.map((t) => (
+                                  <option key={t.id} value={t.id}>
+                                    {t.name}{t.branch?.city ? ` (${t.branch.city})` : ''}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <label className={`flex items-center gap-2.5 min-h-[40px] px-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs self-end ${canCreateClientLogin ? 'text-[var(--text-primary)] cursor-pointer' : 'text-[var(--text-muted)] opacity-60 cursor-not-allowed'}`}>
+                              <input
+                                type="checkbox"
+                                disabled={!canCreateClientLogin}
+                                checked={canCreateClientLogin && addForm.createLoginAccess}
+                                onChange={(e) => setAddForm({ ...addForm, createLoginAccess: e.target.checked })}
+                                className="accent-[var(--accent-solid)]"
+                              />
+                              <span>
+                                {canCreateClientLogin
+                                  ? 'Create login access'
+                                  : 'Login not included in plan'}
+                              </span>
+                            </label>
+                            <div className="sm:col-span-2">
+                              <label className={labelCls}>Notes (optional)</label>
+                              <textarea
+                                rows={2}
+                                value={addForm.notes}
+                                onChange={(e) => setAddForm({ ...addForm, notes: e.target.value })}
+                                className={`${inputCls} min-h-[60px]`}
+                                placeholder="Walk-in remarks, medical notes, preferences..."
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* ── RIGHT COLUMN: MEMBERSHIP, PAYMENT & BIOMETRIC ACCESS ── */}
+                        <div className="lg:col-span-5 space-y-4">
+                          <div className="border-b border-[var(--border-secondary)] pb-2 flex items-center justify-between gap-2">
+                            <h4 className="text-sm font-semibold text-[var(--text-primary)]">Membership &amp; payment</h4>
+                            <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={addForm.assignMembershipNow}
+                                onChange={(e) => setAddForm({ ...addForm, assignMembershipNow: e.target.checked })}
+                                className="accent-[var(--accent-solid)] w-4 h-4"
+                              />
+                              <span>Assign membership now</span>
+                            </label>
+                          </div>
+
+                          {addForm.assignMembershipNow ? (
+                            <div className="space-y-3.5">
+                              <div>
+                                <label className={labelCls}>Membership plan <span className="text-[var(--danger)]">*</span></label>
+                                <select
+                                  required={addForm.assignMembershipNow}
+                                  value={addForm.planId}
+                                  onChange={(e) => {
+                                    const selected = plans.find((p) => p._id === e.target.value);
+                                    const price = selected ? getPlanPricingForBranch(selected, addForm.branchId).finalPrice : '';
+                                    const days = selected ? selected.durationDays || (selected.durationMonths || 1) * 30 : 30;
+                                    setAddForm({
+                                      ...addForm,
+                                      planId: e.target.value,
+                                      durationDays: days,
+                                      amount: price,
+                                      paidAmount: Number(price) === 0 ? 0 : addForm.paymentStatus === 'PAID' ? price : addForm.paidAmount,
+                                    });
+                                  }}
+                                  className={inputCls}
+                                >
+                                  <option value="">Select a plan</option>
+                                  {getActivePlansForBranch(addForm.branchId).map((p) => {
+                                    const pPrice = getPlanPricingForBranch(p, addForm.branchId).finalPrice;
+                                    return (
+                                      <option key={p._id} value={p._id}>
+                                        {p.name} — {pPrice === 0 ? 'Free (₹0)' : fmtINR(pPrice)} ({p.durationDays || 30} days)
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                  <label className={labelCls}>Start date</label>
+                                  <input
+                                    type="date"
+                                    value={addForm.startDate}
+                                    onChange={(e) => setAddForm({ ...addForm, startDate: e.target.value })}
+                                    className={inputCls}
+                                  />
+                                </div>
+                                <div>
+                                  <label className={labelCls}>Duration (days)</label>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    value={addForm.durationDays}
+                                    onChange={(e) => setAddForm({ ...addForm, durationDays: e.target.value })}
+                                    className={`${inputCls} tabular-nums`}
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs">
+                                <span className="text-[var(--text-muted)]">Calculated expiry date</span>
+                                <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">{calcExpiry}</span>
+                              </div>
+
+                              {isFreePlan ? (
+                                <div className="px-3.5 py-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-[var(--success)]">
+                                  <strong>Free / ₹0 configured plan.</strong> Membership activates immediately without recording a cash payment.
+                                </div>
+                              ) : (
+                                <>
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div>
+                                      <label className={labelCls}>Fee (₹)</label>
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        value={addForm.amount}
+                                        onChange={(e) => {
+                                          const fee = e.target.value;
+                                          setAddForm({
+                                            ...addForm,
+                                            amount: fee,
+                                            paidAmount: addForm.paymentStatus === 'PAID' ? fee : addForm.paidAmount,
+                                          });
+                                        }}
+                                        className={`${inputCls} tabular-nums`}
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className={labelCls}>Method</label>
+                                      <select
+                                        value={addForm.paymentMethod}
+                                        onChange={(e) => setAddForm({ ...addForm, paymentMethod: e.target.value })}
+                                        className={inputCls}
+                                      >
+                                        <option value="CASH">Cash</option>
+                                        <option value="UPI">UPI</option>
+                                      </select>
+                                    </div>
+                                    <div>
+                                      <label className={labelCls}>Status</label>
+                                      <select
+                                        value={addForm.paymentStatus}
+                                        onChange={(e) => {
+                                          const st = e.target.value;
+                                          setAddForm({
+                                            ...addForm,
+                                            paymentStatus: st,
+                                            paidAmount: st === 'PAID' ? addForm.amount : st === 'PENDING' ? 0 : addForm.paidAmount,
+                                          });
+                                        }}
+                                        className={inputCls}
+                                      >
+                                        <option value="PAID">Paid (Full)</option>
+                                        <option value="PARTIAL">Partial</option>
+                                        <option value="PENDING">Pending</option>
+                                      </select>
+                                    </div>
+                                  </div>
+
+                                  {addForm.paymentStatus === 'PARTIAL' && (
+                                    <div>
+                                      <label className={labelCls}>Amount received now (₹)</label>
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        max={feeNum}
+                                        value={addForm.paidAmount}
+                                        onChange={(e) => setAddForm({ ...addForm, paidAmount: e.target.value })}
+                                        className={`${inputCls} tabular-nums`}
+                                      />
+                                    </div>
+                                  )}
+
+                                  {addForm.planId && (
+                                    <div className="p-3.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] space-y-1.5 text-xs">
+                                      <div className="flex items-center justify-between">
+                                        <span className="text-[var(--text-muted)]">Membership fee</span>
+                                        <span className="font-mono tabular-nums text-[var(--text-primary)]">{fmtINR(feeNum)}</span>
+                                      </div>
+                                      <div className="flex items-center justify-between">
+                                        <span className="text-[var(--text-muted)]">Amount received</span>
+                                        <span className="font-mono tabular-nums font-semibold text-[var(--success)]">{fmtINR(paidNum)}</span>
+                                      </div>
+                                      <div className="flex items-center justify-between pt-1.5 border-t border-[var(--border-secondary)]">
+                                        <span className="font-medium text-[var(--text-secondary)]">Outstanding balance</span>
+                                        <span className={`font-mono tabular-nums font-bold ${balanceNum > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-primary)]'}`}>
+                                          {fmtINR(balanceNum)}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="p-3.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs text-[var(--text-muted)]">
+                              Standalone profile registration. No membership, invoice, or payment record will be created.
+                            </div>
+                          )}
+
+                          {/* Biometric Access & Consent */}
+                          <div className="pt-2 space-y-2">
+                            <h4 className="text-sm font-semibold text-[var(--text-primary)] border-b border-[var(--border-secondary)] pb-2">
+                              Biometric access and consent
+                            </h4>
+                            <label className="flex items-start gap-3 p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(addForm.biometricConsentAgreed)}
+                                onChange={(e) =>
+                                  setAddForm((prev) => ({
+                                    ...prev,
+                                    biometricConsentAgreed: e.target.checked,
+                                  }))
+                                }
+                                className="mt-0.5 accent-[var(--accent-solid)] w-4 h-4 shrink-0"
+                              />
+                              <span className="space-y-0.5">
+                                <span className="text-xs font-medium text-[var(--text-primary)] block">
+                                  Explicit biometric consent granted
+                                </span>
+                                <span className="text-[11px] text-[var(--text-muted)] block leading-snug">
+                                  Optional. Device provisioning runs in the background after registration; physical fingerprint or face enrollment is completed separately at the terminal.
+                                </span>
+                              </span>
+                            </label>
+                            {!addForm.biometricConsentAgreed && (
+                              <p className="text-[11px] text-[var(--warning)]">
+                                Without explicit consent, biometric setup remains in Consent Required until granted.
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Sticky Footer */}
+                    <div className="px-6 py-3.5 border-t border-[var(--border-secondary)] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2 shrink-0 bg-[var(--bg-card)]">
+                      <span className="text-[11px] text-[var(--text-muted)]">
+                        {addForm.assignMembershipNow && addForm.planId && !isFreePlan && addForm.paymentStatus !== 'PENDING'
+                          ? `Confirm that ${fmtINR(paidNum)} has been received via ${addForm.paymentMethod}.`
+                          : 'Required fields are marked with *.'}
+                      </span>
+                      <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsAddModalOpen(false)}
+                          className="min-h-[40px] px-4 py-2 rounded-lg text-xs font-medium bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-secondary)] cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={submittingAdd}
+                          className="min-h-[40px] px-5 py-2 rounded-lg text-xs font-semibold bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] disabled:opacity-60 text-white cursor-pointer transition-colors"
+                        >
+                          {primaryButtonLabel}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>
+          );
+        })(),
         document.body
       )}
 
