@@ -82,7 +82,21 @@ const areNamesLikelySamePerson = (nameA, nameB) => {
   return overlap >= Math.min(tokensA.length, tokensB.size) && overlap >= 1;
 };
 
+const MEMBER_CATEGORY_GROUP = ['MEMBERS', 'ACTIVE_MEMBERS', 'ALL_MEMBERS'];
+
+const getLogicalCategory = (category = 'MEMBERS') => {
+  const upper = String(category || 'MEMBERS').toUpperCase();
+  if (MEMBER_CATEGORY_GROUP.includes(upper)) return 'MEMBERS';
+  return upper;
+};
+
+const getLogicalCategoryFilter = (category = 'MEMBERS') => {
+  const logical = getLogicalCategory(category);
+  return logical === 'MEMBERS' ? { $in: MEMBER_CATEGORY_GROUP } : logical;
+};
+
 const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, sourceId = '', rowIndex = 0 }) => {
+  const effectiveCategory = getLogicalCategory(category);
   const memberKey = String(
     normalized.legacyMemberId || normalized.biometricPin || normalized.memberRef || normalized.phone || normalized.email || normalized.fullName || ''
   )
@@ -92,7 +106,7 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, s
   let baseKey = '';
   let useOccurrence = false;
 
-  if (category === 'PAYMENTS') {
+  if (effectiveCategory === 'PAYMENTS') {
     if (normalized.transactionRef) {
       baseKey = `PAY:REF:${String(normalized.transactionRef).trim().toUpperCase()}`;
     } else {
@@ -100,24 +114,24 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, s
       baseKey = `PAY:CANON:${memberKey}:${dt}:${Number(normalized.amount || 0).toFixed(2)}:${normalized.paymentMethod || 'CASH'}`;
       useOccurrence = true;
     }
-  } else if (category === 'ATTENDANCE') {
+  } else if (effectiveCategory === 'ATTENDANCE') {
     const dt = normalized.eventTime ? new Date(normalized.eventTime).toISOString() : '';
     baseKey = `ATT:CANON:${memberKey}:${dt}:${normalized.eventType || 'UNKNOWN'}:${normalized.deviceSerial || ''}`;
     useOccurrence = true;
-  } else if (category === 'MEMBERSHIPS') {
+  } else if (effectiveCategory === 'MEMBERSHIPS') {
     const sDt = normalized.startDate ? new Date(normalized.startDate).toISOString().slice(0, 10) : '';
     const eDt = normalized.expiryDate ? new Date(normalized.expiryDate).toISOString().slice(0, 10) : '';
     baseKey = `MS:CANON:${memberKey}:${String(normalized.planName || '').trim().toUpperCase()}:${sDt}:${eDt}`;
-  } else if (category === 'MEMBERS') {
+  } else if (effectiveCategory === 'MEMBERS') {
     baseKey = `MEM:CANON:${memberKey}`;
-  } else if (category === 'BIOMETRIC_MAPPINGS') {
+  } else if (effectiveCategory === 'BIOMETRIC_MAPPINGS') {
     baseKey = `BIO:CANON:${normalized.biometricPin || ''}:${normalized.deviceSerial || ''}`;
-  } else if (category === 'TRAINERS') {
+  } else if (effectiveCategory === 'TRAINERS') {
     baseKey = `TRN:CANON:${normalized.email || normalized.phone || normalized.fullName || ''}`;
-  } else if (category === 'EMPLOYEES') {
+  } else if (effectiveCategory === 'EMPLOYEES') {
     baseKey = `EMP:CANON:${normalized.legacyEmployeeId || normalized.phone || normalized.email || normalized.fullName || ''}`;
   } else {
-    baseKey = `${category}:${memberKey}`;
+    baseKey = `${effectiveCategory}:${memberKey}`;
     useOccurrence = true;
   }
 
@@ -375,12 +389,26 @@ const validateNormalizedRow = ({ category, normalized, scenario = 'SOFTWARE_ONLY
 const stageAndReconcileSourceRows = async ({
   session,
   sourceId,
+  sourceFileName = '',
+  rowNumbers = [],
+  headerRowOffset = 1,
   category,
   rows,
   mapping,
 }) => {
   const tenantId = session.tenantId;
   const dateFormat = session.config?.dateFormat || 'AUTO';
+  const effectiveCategory = getLogicalCategory(category);
+  const resolvedSourceFileName =
+    sourceFileName ||
+    (Array.isArray(session.sources)
+      ? (session.sources.find((s) => s.sourceId === sourceId)?.fileName || '')
+      : '');
+  const resolvedHeaderOffset =
+    headerRowOffset ||
+    (Array.isArray(session.sources)
+      ? (session.sources.find((s) => s.sourceId === sourceId)?.detectedHeaderRow || 1)
+      : 1);
 
   const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
   const BiometricDevice = require('../models/BiometricDevice');
@@ -497,29 +525,76 @@ const stageAndReconcileSourceRows = async ({
     if (!e.isDeleted && e.biometricUserId) empByPin.set(String(e.biometricUserId).trim(), e);
   }
 
-  // Track source-internal duplicates & occurrence counts
+  // Track source-internal & cross-file duplicates within the same migration session
   const seenSourcePins = new Map();
   const seenSourceLegacyIds = new Map();
   const seenSourcePhones = new Map();
-  const seenIdentityKeys = new Set();
+  const seenIdentityKeys = new Map();
   const occurrenceMap = new Map();
 
+  // Preload already-staged records from OTHER files in this same session for cross-file duplicate detection
+  const existingSessionRows = await MigrationStagingRecord.find({
+    tenantId,
+    sessionId: session._id,
+    sourceId: { $ne: sourceId },
+    category: getLogicalCategoryFilter(category),
+  })
+    .select('_id sourceId sourceFileName sourceRowNumber rowIndex sourceIdentityKey normalizedData.biometricPin normalizedData.legacyMemberId normalizedData.legacyEmployeeId normalizedData.phone normalizedData.fullName')
+    .lean();
+
+  for (const er of existingSessionRows) {
+    const nd = er.normalizedData || {};
+    const meta = {
+      recordId: er._id || null,
+      sourceId: er.sourceId || '',
+      fileName: er.sourceFileName || er.sourceId || 'previous file',
+      rowNumber: er.sourceRowNumber || (Number(er.rowIndex || 0) + 1),
+      fullName: String(nd.fullName || '').trim(),
+      legId: String(nd.legacyMemberId || nd.legacyEmployeeId || '').trim(),
+      pin: String(nd.biometricPin || '').trim(),
+      isOtherFile: true,
+    };
+    if (er.sourceIdentityKey && !seenIdentityKeys.has(er.sourceIdentityKey)) {
+      seenIdentityKeys.set(er.sourceIdentityKey, meta);
+    }
+    if (meta.pin && !seenSourcePins.has(meta.pin)) {
+      seenSourcePins.set(meta.pin, meta);
+    }
+    if (meta.legId) {
+      const legKey = effectiveCategory === 'EMPLOYEES' ? meta.legId.toUpperCase() : meta.legId;
+      if (!seenSourceLegacyIds.has(legKey)) {
+        seenSourceLegacyIds.set(legKey, meta);
+      }
+    }
+    if (nd.phone) {
+      const normP = normalizePhone(nd.phone);
+      if (normP) {
+        if (!seenSourcePhones.has(normP)) seenSourcePhones.set(normP, []);
+        seenSourcePhones.get(normP).push(meta);
+      }
+    }
+  }
+
   const preNormalized = rows.map((rawRow, rowIdx) => {
-    const normalized = applyMappingToRow({ rawRow, mapping, category, dateFormat, sessionConfig: session.config });
-    const validationErrors = validateNormalizedRow({ category, normalized, scenario: session.scenario });
+    const normalized = applyMappingToRow({ rawRow, mapping, category: effectiveCategory, dateFormat, sessionConfig: session.config });
+    const validationErrors = validateNormalizedRow({ category: effectiveCategory, normalized, scenario: session.scenario });
+    const sourceRowNumber =
+      Array.isArray(rowNumbers) && Number(rowNumbers[rowIdx]) > 0
+        ? Number(rowNumbers[rowIdx])
+        : resolvedHeaderOffset + rowIdx + 1;
     const { sourceIdentityKey, fingerprint } = computeCanonicalSourceIdentity({
-      category,
+      category: effectiveCategory,
       normalized,
       occurrenceMap,
       sourceId,
       rowIndex: rowIdx,
     });
-    return { rawRow, normalized, validationErrors, sourceIdentityKey, fingerprint };
+    return { rawRow, normalized, validationErrors, sourceIdentityKey, fingerprint, sourceRowNumber };
   });
 
   // Cross-session duplicate detection: only treat prior processed records as Existing Match
   // if the target profile STILL exists and is NOT deleted!
-  const existingMembershipClientIds = category === 'MEMBERS'
+  const existingMembershipClientIds = effectiveCategory === 'MEMBERS'
     ? new Set(
         (await Membership.distinct('clientProfileId', { tenantId, status: { $ne: 'CANCELLED' } }))
           .filter(Boolean)
@@ -570,26 +645,55 @@ const stageAndReconcileSourceRows = async ({
   }
 
   const stagingDocs = [];
-  const BATCH_SIZE = 200;
+  const BATCH_SIZE = Number(process.env.MIGRATION_BATCH_SIZE) || 200;
+  let crossFileDuplicateCount = 0;
 
   for (let i = 0; i < preNormalized.length; i += 1) {
-    const { rawRow, normalized, validationErrors, sourceIdentityKey, fingerprint } = preNormalized[i];
+    const { rawRow, normalized, validationErrors, sourceIdentityKey, fingerprint, sourceRowNumber } = preNormalized[i];
 
     let validationStatus = validationErrors.length > 0 ? 'INVALID' : 'VALID';
-    const isDuplicateInFile = seenIdentityKeys.has(sourceIdentityKey);
-    const livePriorTarget = !isDuplicateInFile ? priorLiveTargetByKey.get(sourceIdentityKey) : null;
-    const softDeletedPrior = !isDuplicateInFile && !livePriorTarget ? priorSoftDeletedByKey.get(sourceIdentityKey) : null;
-    const wasPermanentlyDeleted = !isDuplicateInFile && !livePriorTarget && !softDeletedPrior && priorPermanentlyDeletedKeys.has(sourceIdentityKey);
+    let duplicateOfRecordId = null;
+    let duplicateOfSourceId = '';
+    let duplicateOfFileName = '';
+    let duplicateOfRowNumber = null;
+
+    const priorSeenMeta = seenIdentityKeys.get(sourceIdentityKey) || null;
+    const isDuplicateInSession = Boolean(priorSeenMeta);
+    const livePriorTarget = !isDuplicateInSession ? priorLiveTargetByKey.get(sourceIdentityKey) : null;
+    const softDeletedPrior = !isDuplicateInSession && !livePriorTarget ? priorSoftDeletedByKey.get(sourceIdentityKey) : null;
+    const wasPermanentlyDeleted = !isDuplicateInSession && !livePriorTarget && !softDeletedPrior && priorPermanentlyDeletedKeys.has(sourceIdentityKey);
     const isPriorImported = Boolean(livePriorTarget);
 
-    if (isDuplicateInFile) {
+    if (isDuplicateInSession) {
       validationStatus = 'DUPLICATE';
-      validationErrors.push('Duplicate row within uploaded file.');
-    } else if (isPriorImported && ['PAYMENTS', 'ATTENDANCE', 'MEMBERSHIPS'].includes(category)) {
+      duplicateOfRecordId = priorSeenMeta.recordId || null;
+      duplicateOfSourceId = priorSeenMeta.sourceId || '';
+      duplicateOfFileName = priorSeenMeta.fileName || '';
+      duplicateOfRowNumber = priorSeenMeta.rowNumber || null;
+      if (priorSeenMeta.isOtherFile) {
+        crossFileDuplicateCount += 1;
+        validationErrors.push(
+          `Duplicate record across files (already seen in "${priorSeenMeta.fileName}" at row ${priorSeenMeta.rowNumber}).`
+        );
+      } else {
+        validationErrors.push(`Duplicate row within uploaded file (first seen at row ${priorSeenMeta.rowNumber}).`);
+      }
+    } else if (isPriorImported && ['PAYMENTS', 'ATTENDANCE', 'MEMBERSHIPS'].includes(effectiveCategory)) {
       validationStatus = 'DUPLICATE';
       validationErrors.push('Already imported in a previous migration session.');
     }
-    seenIdentityKeys.add(sourceIdentityKey);
+    if (!seenIdentityKeys.has(sourceIdentityKey)) {
+      seenIdentityKeys.set(sourceIdentityKey, {
+        recordId: null,
+        sourceId,
+        fileName: resolvedSourceFileName || sourceId,
+        rowNumber: sourceRowNumber,
+        fullName: String(normalized.fullName || '').trim(),
+        legId: String(normalized.legacyMemberId || normalized.legacyEmployeeId || '').trim(),
+        pin: String(normalized.biometricPin || '').trim(),
+        isOtherFile: false,
+      });
+    }
 
     let matchStatus = 'NEW_MEMBER';
     const matchEvidence = [];
@@ -601,8 +705,8 @@ const stageAndReconcileSourceRows = async ({
     if (isPriorImported) {
       matchStatus = 'VERIFIED_MATCH';
       resolutionAction = 'SKIP';
-      if (category === 'MEMBERS' && livePriorTarget?._id) matchedClientProfileId = livePriorTarget._id;
-      if (category === 'EMPLOYEES' && livePriorTarget?._id) matchedEmployeeId = livePriorTarget._id;
+      if (effectiveCategory === 'MEMBERS' && livePriorTarget?._id) matchedClientProfileId = livePriorTarget._id;
+      if (effectiveCategory === 'EMPLOYEES' && livePriorTarget?._id) matchedEmployeeId = livePriorTarget._id;
       matchEvidence.push('Existing Match — Current profile found in GymOS.');
     } else if (softDeletedPrior) {
       matchStatus = 'ARCHIVED_MATCH';
@@ -613,28 +717,100 @@ const stageAndReconcileSourceRows = async ({
       matchEvidence.push('New Member — Previously imported profile was permanently deleted.');
     }
 
-    if (category === 'MEMBERS' || category === 'BIOMETRIC_MAPPINGS') {
+    if (effectiveCategory === 'MEMBERS' || effectiveCategory === 'BIOMETRIC_MAPPINGS') {
       const pin = normalized.biometricPin || '';
       const legId = normalized.legacyMemberId || '';
       const phone = normalized.phone || '';
       const email = normalized.email || '';
 
-      // Source duplicate PIN / Legacy ID checks
+      // Source & cross-file duplicate PIN / Legacy ID checks
       if (pin) {
         if (seenSourcePins.has(pin)) {
+          const pinMeta = seenSourcePins.get(pin);
           validationStatus = 'DUPLICATE';
-          validationErrors.push(`Duplicate biometric PIN "${pin}" in source (first seen at row ${seenSourcePins.get(pin) + 1}).`);
+          if (!duplicateOfSourceId) {
+            duplicateOfRecordId = pinMeta.recordId || null;
+            duplicateOfSourceId = pinMeta.sourceId || '';
+            duplicateOfFileName = pinMeta.fileName || '';
+            duplicateOfRowNumber = pinMeta.rowNumber || null;
+          }
+          if (pinMeta.isOtherFile) {
+            if (!isDuplicateInSession) crossFileDuplicateCount += 1;
+            validationErrors.push(
+              `Duplicate biometric PIN "${pin}" across files (first seen in "${pinMeta.fileName}" at row ${pinMeta.rowNumber}).`
+            );
+          } else {
+            validationErrors.push(`Duplicate biometric PIN "${pin}" in source (first seen at row ${pinMeta.rowNumber}).`);
+          }
         } else {
-          seenSourcePins.set(pin, i);
+          seenSourcePins.set(pin, {
+            recordId: null,
+            sourceId,
+            fileName: resolvedSourceFileName || sourceId,
+            rowNumber: sourceRowNumber,
+            fullName: String(normalized.fullName || '').trim(),
+            legId,
+            pin,
+            isOtherFile: false,
+          });
         }
       }
       if (legId) {
         if (seenSourceLegacyIds.has(legId)) {
+          const legMeta = seenSourceLegacyIds.get(legId);
           validationStatus = 'DUPLICATE';
-          validationErrors.push(`Duplicate Legacy Member ID "${legId}" in source.`);
+          if (!duplicateOfSourceId) {
+            duplicateOfRecordId = legMeta.recordId || null;
+            duplicateOfSourceId = legMeta.sourceId || '';
+            duplicateOfFileName = legMeta.fileName || '';
+            duplicateOfRowNumber = legMeta.rowNumber || null;
+          }
+          if (legMeta.isOtherFile) {
+            if (!isDuplicateInSession && !seenSourcePins.get(pin)?.isOtherFile) crossFileDuplicateCount += 1;
+            validationErrors.push(
+              `Duplicate Legacy Member ID "${legId}" across files (first seen in "${legMeta.fileName}" at row ${legMeta.rowNumber}).`
+            );
+          } else {
+            validationErrors.push(`Duplicate Legacy Member ID "${legId}" in source (first seen at row ${legMeta.rowNumber}).`);
+          }
         } else {
-          seenSourceLegacyIds.set(legId, i);
+          seenSourceLegacyIds.set(legId, {
+            recordId: null,
+            sourceId,
+            fileName: resolvedSourceFileName || sourceId,
+            rowNumber: sourceRowNumber,
+            fullName: String(normalized.fullName || '').trim(),
+            legId,
+            pin,
+            isOtherFile: false,
+          });
         }
+      }
+
+      // Cross-file / in-session shared phone check: NEVER merge two different people solely on phone!
+      const sessionPhoneMatches = phone ? (seenSourcePhones.get(phone) || []) : [];
+      const conflictingPhonePeer =
+        !isDuplicateInSession &&
+        validationStatus === 'VALID' &&
+        sessionPhoneMatches.find((peer) => {
+          const diffId =
+            (legId && peer.legId && legId !== peer.legId) ||
+            (pin && peer.pin && pin !== peer.pin);
+          const sameName = areNamesLikelySamePerson(normalized.fullName, peer.fullName);
+          return diffId || !sameName;
+        });
+      if (phone) {
+        if (!seenSourcePhones.has(phone)) seenSourcePhones.set(phone, []);
+        seenSourcePhones.get(phone).push({
+          recordId: null,
+          sourceId,
+          fileName: resolvedSourceFileName || sourceId,
+          rowNumber: sourceRowNumber,
+          fullName: String(normalized.fullName || '').trim(),
+          legId,
+          pin,
+          isOtherFile: false,
+        });
       }
 
       // Collision with staff PIN or pending biometric device deletion
@@ -778,6 +954,12 @@ const stageAndReconcileSourceRows = async ({
         } else if (category === 'BIOMETRIC_MAPPINGS' && !normalized.memberRef && !phone && !email) {
           matchStatus = 'UNMATCHED_BIOMETRIC';
           matchEvidence.push('Biometric device user without software member match.');
+        } else if (conflictingPhonePeer) {
+          matchStatus = 'SHARED_CONTACT_MATCH';
+          resolutionAction = 'PENDING';
+          matchEvidence.push(
+            `Shared Phone Number — Phone ${phone} also appears in "${conflictingPhonePeer.fileName}" (row ${conflictingPhonePeer.rowNumber}, "${conflictingPhonePeer.fullName || 'Unknown'}"). Never auto-merged; confirm whether these are different people.`
+          );
         } else if (!isPriorImported && !softDeletedPrior) {
           matchStatus = 'NEW_MEMBER';
           resolutionAction = 'CREATE_NEW';
@@ -800,7 +982,7 @@ const stageAndReconcileSourceRows = async ({
           resolutionAction = session.config?.conflictPolicy === 'SKIP' ? 'SKIP' : 'LINK_EXISTING';
         }
       }
-    } else if (category === 'EMPLOYEES') {
+    } else if (effectiveCategory === 'EMPLOYEES') {
       const pin = normalized.biometricPin || '';
       const legId = String(normalized.legacyEmployeeId || '').trim().toUpperCase();
       const phone = normalized.phone || '';
@@ -959,6 +1141,8 @@ const stageAndReconcileSourceRows = async ({
       tenantId,
       sessionId: session._id,
       sourceId,
+      sourceFileName: resolvedSourceFileName,
+      sourceRowNumber,
       category,
       rowIndex: i,
       fingerprint,
@@ -967,6 +1151,10 @@ const stageAndReconcileSourceRows = async ({
       normalizedData: normalized,
       validationStatus,
       validationErrors,
+      duplicateOfRecordId,
+      duplicateOfSourceId,
+      duplicateOfFileName,
+      duplicateOfRowNumber,
       matchStatus,
       matchEvidence,
       matchedClientProfileId,
@@ -999,9 +1187,11 @@ const stageAndReconcileSourceRows = async ({
 
   return {
     stagedCount: stagingDocs.length,
+    sourceFileName: resolvedSourceFileName,
     validCount: stagingDocs.filter((d) => d.validationStatus === 'VALID').length,
     invalidCount: stagingDocs.filter((d) => d.validationStatus === 'INVALID').length,
     duplicateCount: stagingDocs.filter((d) => d.validationStatus === 'DUPLICATE').length,
+    crossFileDuplicateCount,
     conflictCount: stagingDocs.filter((d) =>
       [
         'EXISTING_CONFLICT',
@@ -1012,6 +1202,7 @@ const stageAndReconcileSourceRows = async ({
         'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
         'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
         'STALE_DEVICE_ASSOCIATION',
+        'SHARED_CONTACT_MATCH',
         'SUGGESTED_MATCH',
         'MANUAL_REVIEW',
       ].includes(d.matchStatus)
@@ -2306,7 +2497,113 @@ const diagnoseAndRepairStaleMemberReferences = async ({ tenantId, dryRun = true 
   return summary;
 };
 
+const recalculateSessionTotals = async (sessionOrId, tenantId) => {
+  const session =
+    typeof sessionOrId === 'object' && sessionOrId !== null && typeof sessionOrId.save === 'function'
+      ? sessionOrId
+      : await MigrationSession.findOne({ _id: sessionOrId, tenantId });
+  if (!session) return null;
+
+  const perSourceRows = await MigrationStagingRecord.aggregate([
+    { $match: { sessionId: session._id, tenantId: session.tenantId } },
+    {
+      $group: {
+        _id: '$sourceId',
+        total: { $sum: 1 },
+        valid: { $sum: { $cond: [{ $eq: ['$validationStatus', 'VALID'] }, 1, 0] } },
+        invalid: { $sum: { $cond: [{ $eq: ['$validationStatus', 'INVALID'] }, 1, 0] } },
+        duplicate: { $sum: { $cond: [{ $eq: ['$validationStatus', 'DUPLICATE'] }, 1, 0] } },
+        conflict: {
+          $sum: {
+            $cond: [
+              {
+                $in: [
+                  '$matchStatus',
+                  [
+                    'EXISTING_CONFLICT',
+                    'PIN_CONFLICT',
+                    'DEVICE_CONFLICT',
+                    'DEVICE_PIN_INCOMPATIBLE',
+                    'DEVICE_PIN_ALREADY_EXISTS',
+                    'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+                    'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+                    'STALE_DEVICE_ASSOCIATION',
+                    'SHARED_CONTACT_MATCH',
+                    'SUGGESTED_MATCH',
+                    'MANUAL_REVIEW',
+                  ],
+                ],
+              },
+              1,
+              0,
+            ],
+          },
+        },
+        processed: {
+          $sum: {
+            $cond: [{ $in: ['$executionStatus', ['PROCESSED', 'FAILED', 'SKIPPED']] }, 1, 0],
+          },
+        },
+        succeeded: { $sum: { $cond: [{ $eq: ['$executionStatus', 'PROCESSED'] }, 1, 0] } },
+        failed: { $sum: { $cond: [{ $eq: ['$executionStatus', 'FAILED'] }, 1, 0] } },
+        skipped: { $sum: { $cond: [{ $eq: ['$executionStatus', 'SKIPPED'] }, 1, 0] } },
+      },
+    },
+  ]);
+
+  const statsBySource = new Map(perSourceRows.map((r) => [String(r._id || ''), r]));
+  let totalRecords = 0;
+  let validRecords = 0;
+  let invalidRecords = 0;
+  let duplicateRecords = 0;
+  let processedRecords = 0;
+  let successfulRecords = 0;
+  let failedRecords = 0;
+  let skippedRecords = 0;
+  let duplicateFileCount = 0;
+
+  for (const r of perSourceRows) {
+    totalRecords += r.total || 0;
+    validRecords += r.valid || 0;
+    invalidRecords += r.invalid || 0;
+    duplicateRecords += r.duplicate || 0;
+    processedRecords += r.processed || 0;
+    successfulRecords += r.succeeded || 0;
+    failedRecords += r.failed || 0;
+    skippedRecords += r.skipped || 0;
+  }
+
+  for (const src of session.sources || []) {
+    const s = statsBySource.get(String(src.sourceId || ''));
+    if (s) {
+      src.rowCount = s.total;
+      src.validCount = s.valid;
+      src.invalidCount = s.invalid;
+      src.duplicateCount = s.duplicate;
+      src.conflictCount = s.conflict;
+    }
+    if (src.validationStatus === 'DUPLICATE') duplicateFileCount += 1;
+  }
+
+  session.totals = {
+    fileCount: (session.sources || []).length,
+    duplicateFileCount,
+    totalRecords,
+    validRecords,
+    invalidRecords,
+    duplicateRecords,
+    processedRecords,
+    successfulRecords,
+    failedRecords,
+    skippedRecords,
+  };
+  await session.save();
+  return session.totals;
+};
+
 module.exports = {
+  MEMBER_CATEGORY_GROUP,
+  getLogicalCategory,
   BLOCKING_MATCH_STATUSES,
   NON_AUTO_MERGE_STATUSES,
   areNamesLikelySamePerson,
@@ -2314,6 +2611,7 @@ module.exports = {
   validateNormalizedRow,
   validateCandidateIdentifier,
   stageAndReconcileSourceRows,
+  recalculateSessionTotals,
   getStagingConflictDetail,
   resolveStagingConflict,
   undoStagingResolution,

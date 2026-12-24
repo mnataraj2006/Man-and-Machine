@@ -11,8 +11,10 @@ const { FIELD_DEFINITIONS, scoreHeaderCells } = require('./migrationColumnMapper
  * - Formula injection & DDE payload detection (never evaluates formulas)
  */
 
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
-const MAX_ROWS_PER_FILE = 120000;
+const MAX_FILE_BYTES = Number(process.env.MIGRATION_MAX_FILE_BYTES) || 25 * 1024 * 1024;
+const MAX_FILES_PER_UPLOAD = Number(process.env.MIGRATION_MAX_FILES_PER_UPLOAD) || 10;
+const MAX_FILES_PER_SESSION = Number(process.env.MIGRATION_MAX_FILES_PER_SESSION) || 50;
+const MAX_ROWS_PER_FILE = Number(process.env.MIGRATION_MAX_ROWS_PER_FILE) || 120000;
 const MAX_WORKSHEETS = 20;
 const MAX_COLUMNS = 100;
 const MAX_CELLS_PER_SHEET = 500000;
@@ -298,6 +300,7 @@ const detectHeaderAndBuildRows = ({ matrix = [], requestedHeaderRow = null, cate
   }
 
   const rows = [];
+  const rowNumbers = [];
   const skippedSummaryRows = [];
 
   for (let i = chosen.matrixIndex + 1; i < matrix.length; i += 1) {
@@ -321,12 +324,14 @@ const detectHeaderAndBuildRows = ({ matrix = [], requestedHeaderRow = null, cate
     }
     if (hasAnyValue) {
       rows.push(rowObj);
+      rowNumbers.push(rowNumber);
     }
   }
 
   return {
     headers: cleanHeaders,
     rows,
+    rowNumbers,
     detectedHeaderRow: chosen.rowNumber,
     headerConfidence,
     candidateHeaderRows: candidates.slice(0, 5).map((c) => ({
@@ -480,6 +485,7 @@ const parseMigrationFile = async ({ buffer, originalName, sheetName = '', header
   return {
     ...parsed,
     fileName: originalName,
+    fileSizeBytes: buffer.length,
     checksumSha256,
   };
 };
@@ -779,6 +785,8 @@ const inspectFinancialWorkbook = async ({ buffer, originalName, headerRow = null
 
 module.exports = {
   MAX_FILE_BYTES,
+  MAX_FILES_PER_UPLOAD,
+  MAX_FILES_PER_SESSION,
   MAX_ROWS_PER_FILE,
   parseMigrationFile,
   inspectFinancialWorkbook,

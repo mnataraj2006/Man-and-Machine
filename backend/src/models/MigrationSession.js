@@ -28,21 +28,50 @@ const MIGRATION_SCENARIOS = [
   'ADDITIONAL_MEMBERS',
 ];
 
+const MIGRATION_CATEGORIES = [
+  'MEMBERS',
+  'ACTIVE_MEMBERS',
+  'ALL_MEMBERS',
+  'MEMBERSHIPS',
+  'EMPLOYEES',
+  'MEMBERSHIP_PLANS',
+  'PAYMENTS',
+  'INVOICES',
+  'REFUNDS',
+  'FINANCIAL_COMBINED',
+  'ATTENDANCE',
+  'TRAINERS',
+  'BIOMETRIC_MAPPINGS',
+];
+
 const migrationSourceSchema = new mongoose.Schema(
   {
     sourceId: { type: String, required: true, trim: true },
     category: {
       type: String,
-      enum: ['MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'INVOICES', 'REFUNDS', 'FINANCIAL_COMBINED', 'ATTENDANCE', 'TRAINERS', 'EMPLOYEES', 'BIOMETRIC_MAPPINGS'],
+      enum: MIGRATION_CATEGORIES,
       required: true,
     },
-    sourceType: { type: String, enum: ['CSV', 'XLSX', 'BIOMETRIC_DEVICE'], required: true },
+    sourceType: { type: String, enum: ['CSV', 'XLS', 'XLSX', 'BIOMETRIC_DEVICE'], required: true },
     fileName: { type: String, trim: true, default: '' },
+    fileSizeBytes: { type: Number, default: 0, min: 0 },
     sheetName: { type: String, trim: true, default: '' },
     checksumSha256: { type: String, trim: true, default: '' },
     deviceId: { type: mongoose.Schema.Types.ObjectId, ref: 'BiometricDevice', default: null },
     serialNumber: { type: String, trim: true, default: '' },
     rowCount: { type: Number, default: 0, min: 0 },
+    validCount: { type: Number, default: 0, min: 0 },
+    invalidCount: { type: Number, default: 0, min: 0 },
+    duplicateCount: { type: Number, default: 0, min: 0 },
+    conflictCount: { type: Number, default: 0, min: 0 },
+    validationStatus: {
+      type: String,
+      enum: ['VALID', 'WARNING', 'DUPLICATE', 'INVALID'],
+      default: 'VALID',
+    },
+    validationMessage: { type: String, trim: true, default: '' },
+    duplicateOfSourceId: { type: String, trim: true, default: '' },
+    duplicateOfSessionId: { type: mongoose.Schema.Types.ObjectId, ref: 'MigrationSession', default: null },
     detectedHeaderRow: { type: Number, default: 1, min: 1 },
     headerConfidence: { type: String, enum: ['HIGH', 'MEDIUM', 'LOW'], default: 'HIGH' },
     candidateHeaderRows: { type: [mongoose.Schema.Types.Mixed], default: [] },
@@ -99,6 +128,11 @@ const migrationSessionSchema = new mongoose.Schema(
       type: String,
       enum: MIGRATION_SCENARIOS,
       default: 'SOFTWARE_ONLY',
+    },
+    sourcePlatform: {
+      type: String,
+      trim: true,
+      default: 'GENERIC_SPREADSHEET',
     },
     status: {
       type: String,
@@ -192,6 +226,18 @@ const migrationSessionSchema = new mongoose.Schema(
       estimatedSecondsRemaining: { type: Number, default: null },
       recentErrors: { type: [String], default: [] },
     },
+    totals: {
+      fileCount: { type: Number, default: 0, min: 0 },
+      duplicateFileCount: { type: Number, default: 0, min: 0 },
+      totalRecords: { type: Number, default: 0, min: 0 },
+      validRecords: { type: Number, default: 0, min: 0 },
+      invalidRecords: { type: Number, default: 0, min: 0 },
+      duplicateRecords: { type: Number, default: 0, min: 0 },
+      processedRecords: { type: Number, default: 0, min: 0 },
+      successfulRecords: { type: Number, default: 0, min: 0 },
+      failedRecords: { type: Number, default: 0, min: 0 },
+      skippedRecords: { type: Number, default: 0, min: 0 },
+    },
     approval: {
       approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
       approvedAt: { type: Date, default: null },
@@ -241,3 +287,4 @@ const MigrationSession = mongoose.model('MigrationSession', migrationSessionSche
 module.exports = MigrationSession;
 module.exports.MIGRATION_STATUSES = MIGRATION_STATUSES;
 module.exports.MIGRATION_SCENARIOS = MIGRATION_SCENARIOS;
+module.exports.MIGRATION_CATEGORIES = MIGRATION_CATEGORIES;

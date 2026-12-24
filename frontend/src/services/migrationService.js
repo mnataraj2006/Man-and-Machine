@@ -115,17 +115,43 @@ export const migrationService = {
     return handleRes(res);
   },
 
-  uploadSourceFile: async (sessionId, { file, category = 'MEMBERS', sheetName = '', headerRow = null, importAllSheets = false }) => {
+  uploadSourceFile: async (sessionId, { file, category = 'MEMBERS', sheetName = '', headerRow = null, importAllSheets = false, allowDuplicateFile = false }) => {
     const form = new FormData();
     form.append('file', file);
     form.append('category', category);
     if (sheetName) form.append('sheetName', sheetName);
     if (headerRow) form.append('headerRow', String(headerRow));
     if (importAllSheets) form.append('importAllSheets', 'true');
+    if (allowDuplicateFile) form.append('allowDuplicateFile', 'true');
     const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/upload`, {
       method: 'POST',
       headers: authOnlyHeaders(),
       body: form,
+    });
+    return handleRes(res);
+  },
+
+  uploadSourceFiles: async (sessionId, { files = [], category = 'MEMBERS', sheetName = '', headerRow = null, allowDuplicateFile = false }) => {
+    const form = new FormData();
+    for (const file of files) {
+      form.append('files', file);
+    }
+    form.append('category', category);
+    if (sheetName) form.append('sheetName', sheetName);
+    if (headerRow) form.append('headerRow', String(headerRow));
+    if (allowDuplicateFile) form.append('allowDuplicateFile', 'true');
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/uploads`, {
+      method: 'POST',
+      headers: authOnlyHeaders(),
+      body: form,
+    });
+    return handleRes(res);
+  },
+
+  removeSourceFile: async (sessionId, sourceId) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/sources/${encodeURIComponent(sourceId)}`, {
+      method: 'DELETE',
+      headers: jsonHeaders(),
     });
     return handleRes(res);
   },

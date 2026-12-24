@@ -461,13 +461,20 @@ const isSafeTokenMatch = (norm, alias) => {
   return shorter.every((tok) => tok.length >= 3 && longer.includes(tok));
 };
 
+const resolveCanonicalCategory = (category = 'MEMBERS') => {
+  const clean = String(category || 'MEMBERS').toUpperCase();
+  if (clean === 'ACTIVE_MEMBERS' || clean === 'ALL_MEMBERS') return 'MEMBERS';
+  return clean;
+};
+
 const scoreHeaderCells = (cells = [], category = 'ALL') => {
   const nonEmpty = cells.map((c) => String(c || '').trim()).filter(Boolean);
   if (nonEmpty.length === 0) return { score: -100, exactMatches: 0, nonEmptyCount: 0 };
 
+  const canonicalCategory = resolveCanonicalCategory(category);
   const targetDefs =
-    category && category !== 'ALL' && FIELD_DEFINITIONS[category]
-      ? FIELD_DEFINITIONS[category]
+    canonicalCategory && canonicalCategory !== 'ALL' && FIELD_DEFINITIONS[canonicalCategory]
+      ? FIELD_DEFINITIONS[canonicalCategory]
       : UNIVERSAL_MEMBER_FIELDS;
 
   let score = 0;
@@ -499,7 +506,8 @@ const scoreHeaderCells = (cells = [], category = 'ALL') => {
 };
 
 const suggestColumnMappings = ({ category = 'MEMBERS', headers = [], sampleRows = [], scenario = 'SOFTWARE_ONLY' }) => {
-  const defs = FIELD_DEFINITIONS[category] || UNIVERSAL_MEMBER_FIELDS;
+  const canonicalCategory = resolveCanonicalCategory(category);
+  const defs = FIELD_DEFINITIONS[canonicalCategory] || UNIVERSAL_MEMBER_FIELDS;
   const suggestions = {};
   const details = [];
   const usedTargets = new Set();

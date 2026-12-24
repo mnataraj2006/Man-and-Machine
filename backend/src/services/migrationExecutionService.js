@@ -700,14 +700,19 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
         return freshSession;
       }
 
+      const categoryFilter =
+        category === 'MEMBERS'
+          ? { $in: ['MEMBERS', 'ACTIVE_MEMBERS', 'ALL_MEMBERS'] }
+          : category;
+
       const batch = await MigrationStagingRecord.find({
         sessionId: session._id,
         tenantId,
-        category,
+        category: categoryFilter,
         validationStatus: 'VALID',
         executionStatus: 'PENDING',
       })
-        .sort({ rowIndex: 1 })
+        .sort({ sourceId: 1, rowIndex: 1 })
         .limit(batchSize)
         .lean();
 
@@ -2487,6 +2492,10 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             'progress.failed': batchFailed,
             'progress.skipped': batchSkipped,
             'progress.lastCheckpointBatch': 1,
+            'totals.processedRecords': batchSucceeded + batchFailed + batchSkipped,
+            'totals.successfulRecords': batchSucceeded,
+            'totals.failedRecords': batchFailed,
+            'totals.skippedRecords': batchSkipped,
           },
           $set: {
             'progress.stage': `IMPORTING_${category}`,

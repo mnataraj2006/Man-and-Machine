@@ -21,8 +21,12 @@ const ACCEPTED_EXTENSIONS = ['.xlsx', '.xls', '.csv'];
 
 export default function MigrationFileDropzone({
   file = null,
+  files = null,
+  multiple = false,
   onFileSelect,
+  onFilesSelect = null,
   onRemoveFile,
+  onRemoveFileAt = null,
   onDownloadTemplate = null,
   templateLabel = 'Download Template',
   accept = '.xlsx,.xls,.csv',
@@ -38,25 +42,55 @@ export default function MigrationFileDropzone({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [localError, setLocalError] = useState('');
 
-  const validateAndEmit = (pickedFile) => {
-    if (!pickedFile) return;
-    const lower = String(pickedFile.name || '').toLowerCase();
-    const isValid = ACCEPTED_EXTENSIONS.some((ext) => lower.endsWith(ext));
-    if (!isValid) {
-      setLocalError('Unsupported file format. Please select a .xlsx, .xls, or .csv file.');
-      return;
+  const fileList = multiple ? (Array.isArray(files) ? files : []) : (file ? [file] : []);
+
+  const validateAndEmitMany = (pickedList) => {
+    const incoming = Array.from(pickedList || []).filter(Boolean);
+    if (incoming.length === 0) return;
+
+    const valid = [];
+    const rejected = [];
+    for (const f of incoming) {
+      const lower = String(f.name || '').toLowerCase();
+      if (ACCEPTED_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
+        valid.push(f);
+      } else {
+        rejected.push(f.name);
+      }
     }
-    setLocalError('');
-    onFileSelect(pickedFile);
+
+    if (rejected.length > 0) {
+      setLocalError(
+        `Unsupported file format (${rejected.join(', ')}). Please select .xlsx, .xls, or .csv files.`
+      );
+    } else {
+      setLocalError('');
+    }
+
+    if (valid.length === 0) return;
+    if (multiple && onFilesSelect) {
+      onFilesSelect(valid);
+    } else if (onFileSelect) {
+      onFileSelect(valid[0]);
+    }
   };
 
   const handleDrop = (e) => {
     e.preventDefault();
     e.stopPropagation();
     setDragging(false);
-    const dropped = e.dataTransfer?.files?.[0];
-    if (dropped) validateAndEmit(dropped);
+    const dropped = e.dataTransfer?.files;
+    if (dropped?.length) validateAndEmitMany(dropped);
   };
+
+  const duplicateNames = multiple
+    ? fileList.reduce((acc, f, idx) => {
+        if (fileList.findIndex((other) => other.name === f.name && other.size === f.size) !== idx) {
+          acc.add(f.name);
+        }
+        return acc;
+      }, new Set())
+    : new Set();
 
   const displayError = error || localError;
 
@@ -83,15 +117,15 @@ export default function MigrationFileDropzone({
         ref={inputRef}
         type="file"
         accept={accept}
+        multiple={multiple}
         className="hidden"
         onChange={(e) => {
-          const picked = e.target.files?.[0];
-          if (picked) validateAndEmit(picked);
+          if (e.target.files?.length) validateAndEmitMany(e.target.files);
           e.target.value = '';
         }}
       />
 
-      {!file ? (
+      {fileList.length === 0 ? (
         <div
           role="button"
           tabIndex={0}
@@ -118,57 +152,90 @@ export default function MigrationFileDropzone({
             <Upload className="w-5 h-5 text-[var(--accent-primary)]" />
           </div>
           <div className="text-[14px] font-semibold text-slate-900">
-            Drop your file here, or <span className="text-[var(--accent-primary)] underline">browse</span>
+            Drop {multiple ? 'one or more files' : 'your file'} here, or <span className="text-[var(--accent-primary)] underline">browse</span>
           </div>
           <div className="text-[12px] text-slate-500 mt-1">
-            Supported formats: .xlsx, .xls, .csv (up to 15 MB)
+            Supported formats: .xlsx, .csv (legacy .xls rejected with guidance; up to 25 MB each{multiple ? ', multiple files allowed' : ''})
           </div>
         </div>
       ) : (
         <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0">
-                <FileSpreadsheet className="w-5 h-5 text-[var(--accent-primary)]" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[14px] font-semibold text-slate-900 truncate">{file.name}</div>
-                <div className="text-[12px] text-slate-500">{formatFileSize(file.size)}</div>
-              </div>
-            </div>
+          <div className="space-y-2">
+            {fileList.map((item, idx) => (
+              <div
+                key={`${item.name}-${item.size}-${idx}`}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0">
+                    <FileSpreadsheet className="w-4 h-4 text-[var(--accent-primary)]" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-semibold text-slate-900 truncate">{item.name}</div>
+                    <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                      <span>{formatFileSize(item.size)}</span>
+                      {duplicateNames.has(item.name) && (
+                        <span className="text-amber-700 font-medium">Duplicate selected</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
+                  {!multiple && (
+                    <button
+                      type="button"
+                      disabled={uploading}
+                      onClick={() => inputRef.current?.click()}
+                      className="min-h-[32px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[12px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      Replace
+                    </button>
+                  )}
+                  {(multiple ? onRemoveFileAt : onRemoveFile) && (
+                    <button
+                      type="button"
+                      disabled={uploading}
+                      onClick={() => {
+                        setLocalError('');
+                        if (multiple && onRemoveFileAt) onRemoveFileAt(idx);
+                        else if (onRemoveFile) onRemoveFile();
+                      }}
+                      aria-label={`Remove ${item.name}`}
+                      className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[12px] font-medium text-slate-600 hover:text-red-600 hover:border-red-200 disabled:opacity-50 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {multiple && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="text-[12px] text-slate-600">
+                {fileList.length} file{fileList.length === 1 ? '' : 's'} queued ·{' '}
+                {formatFileSize(fileList.reduce((acc, f) => acc + Number(f.size || 0), 0))} total
+              </div>
               <button
                 type="button"
                 disabled={uploading}
                 onClick={() => inputRef.current?.click()}
-                className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-slate-300 bg-white text-[12px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                className="min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-slate-300 bg-white text-[12px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                Replace
+                <Upload className="w-3.5 h-3.5" />
+                Add more files
               </button>
-              {onRemoveFile && (
-                <button
-                  type="button"
-                  disabled={uploading}
-                  onClick={() => {
-                    setLocalError('');
-                    onRemoveFile();
-                  }}
-                  aria-label="Remove selected file"
-                  className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[12px] font-medium text-slate-600 hover:text-red-600 hover:border-red-200 disabled:opacity-50 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  Remove
-                </button>
-              )}
             </div>
-          </div>
+          )}
 
           {uploading && (
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[12px] text-slate-600">
-                <span>Uploading and parsing file...</span>
+                <span>Uploading and parsing {fileList.length > 1 ? `${fileList.length} files` : 'file'}...</span>
                 <span>{Math.min(100, Math.max(5, Math.round(uploadProgress || 60)))}%</span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
