@@ -137,26 +137,70 @@ const getStatusPill = (effectiveStatus, diagnosticState = null) => {
   }
 };
 
-const VALID_TABS = new Set(['devices', 'device-users', 'enrollments', 'access-control', 'attendance', 'failed-deletions', 'diagnostics']);
+const PRIMARY_TABS = new Set(['devices', 'users-enrollment', 'diagnostics']);
+const VALID_USERS_SUBS = new Set(['enrollments', 'device-users', 'requests', 'manual', 'migration']);
+const VALID_DIAG_SUBS = new Set(['health', 'failed-deletions', 'access-control']);
 const VALID_ENROLLMENT_SUBS = new Set(['requests', 'manual', 'migration']);
 
 export default function BiometricDevices({ onNavigate = null }) {
   const { branches, selectedBranch } = useAdmin();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab') || 'devices';
-  const normalizedTab =
-    rawTab === 'controllers'
-      ? 'access-control'
-      : rawTab === 'bridge' || rawTab === 'bridges' || rawTab === 'sync'
-        ? 'diagnostics'
-        : rawTab === 'manual' || rawTab === 'migration'
-          ? 'enrollments'
-          : VALID_TABS.has(rawTab)
-            ? rawTab
-            : 'devices';
-  const rawSub = searchParams.get('sub') || (rawTab === 'manual' ? 'manual' : rawTab === 'migration' ? 'migration' : 'requests');
-  const activeTab = normalizedTab;
-  const enrollmentSubTab = VALID_ENROLLMENT_SUBS.has(rawSub) ? rawSub : 'requests';
+  const rawSub = searchParams.get('sub') || '';
+
+  // Map all legacy 7-tab URLs cleanly onto the 3 simplified primary tabs
+  const primaryTab =
+    rawTab === 'devices'
+      ? 'devices'
+      : rawTab === 'users-enrollment' ||
+          rawTab === 'device-users' ||
+          rawTab === 'enrollments' ||
+          rawTab === 'manual' ||
+          rawTab === 'migration'
+        ? 'users-enrollment'
+        : rawTab === 'diagnostics' ||
+            rawTab === 'failed-deletions' ||
+            rawTab === 'bridge' ||
+            rawTab === 'bridges' ||
+            rawTab === 'sync' ||
+            rawTab === 'access-control' ||
+            rawTab === 'controllers'
+          ? 'diagnostics'
+          : 'devices';
+
+  // Resolve internal sub-view inside the 3 primary tabs
+  const usersSection =
+    rawTab === 'device-users' || rawSub === 'device-users'
+      ? 'device-users'
+      : 'enrollments';
+  const diagSection =
+    rawTab === 'failed-deletions' || rawSub === 'failed-deletions'
+      ? 'failed-deletions'
+      : rawTab === 'access-control' || rawTab === 'controllers' || rawSub === 'access-control'
+        ? 'access-control'
+        : 'health';
+
+  // Keep effectiveTab compatible with existing data-loading hooks & render blocks
+  const activeTab =
+    primaryTab === 'users-enrollment'
+      ? usersSection
+      : primaryTab === 'diagnostics'
+        ? diagSection === 'health'
+          ? 'diagnostics'
+          : diagSection
+        : rawTab === 'attendance'
+          ? 'attendance'
+          : 'devices';
+
+  const resolvedEnrollmentSub =
+    rawTab === 'manual'
+      ? 'manual'
+      : rawTab === 'migration'
+        ? 'migration'
+        : VALID_ENROLLMENT_SUBS.has(rawSub)
+          ? rawSub
+          : 'requests';
+  const enrollmentSubTab = resolvedEnrollmentSub;
   const rawDeviceStatus = String(searchParams.get('status') || 'ALL').toUpperCase();
   const deviceStatusFilter = ['ONLINE', 'OFFLINE', 'SYNCING', 'ERROR'].includes(rawDeviceStatus) ? rawDeviceStatus : 'ALL';
 
@@ -168,12 +212,27 @@ export default function BiometricDevices({ onNavigate = null }) {
 
   const setActiveTab = useCallback(
     (nextTab, nextSub = null) => {
-      const targetTab = VALID_TABS.has(nextTab) ? nextTab : 'devices';
       const nextParams = new URLSearchParams(searchParams);
-      nextParams.set('tab', targetTab);
-      if (targetTab === 'enrollments') {
+      if (PRIMARY_TABS.has(nextTab)) {
+        nextParams.set('tab', nextTab);
+        if (nextTab === 'users-enrollment') {
+          nextParams.set('sub', nextSub && VALID_USERS_SUBS.has(nextSub) ? nextSub : 'requests');
+        } else if (nextTab === 'diagnostics') {
+          nextParams.set('sub', nextSub && VALID_DIAG_SUBS.has(nextSub) ? nextSub : 'health');
+        } else {
+          nextParams.delete('sub');
+        }
+      } else if (nextTab === 'device-users') {
+        nextParams.set('tab', 'users-enrollment');
+        nextParams.set('sub', 'device-users');
+      } else if (nextTab === 'enrollments') {
+        nextParams.set('tab', 'users-enrollment');
         nextParams.set('sub', VALID_ENROLLMENT_SUBS.has(nextSub) ? nextSub : enrollmentSubTab);
+      } else if (nextTab === 'failed-deletions' || nextTab === 'access-control') {
+        nextParams.set('tab', 'diagnostics');
+        nextParams.set('sub', nextTab);
       } else {
+        nextParams.set('tab', 'devices');
         nextParams.delete('sub');
       }
       setSearchParams(nextParams);
@@ -184,7 +243,7 @@ export default function BiometricDevices({ onNavigate = null }) {
   const setEnrollmentSubTab = useCallback(
     (sub) => {
       const nextParams = new URLSearchParams(searchParams);
-      nextParams.set('tab', 'enrollments');
+      nextParams.set('tab', 'users-enrollment');
       nextParams.set('sub', VALID_ENROLLMENT_SUBS.has(sub) ? sub : 'requests');
       setSearchParams(nextParams);
     },
@@ -1337,6 +1396,16 @@ export default function BiometricDevices({ onNavigate = null }) {
           {onNavigate && (
             <button
               type="button"
+              onClick={() => onNavigate(`/admin/attendance${branchFilter && branchFilter !== 'ALL' ? `?branchId=${encodeURIComponent(branchFilter)}` : ''}`)}
+              className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer"
+            >
+              <span>View Attendance</span>
+            </button>
+          )}
+
+          {onNavigate && (
+            <button
+              type="button"
               onClick={() => onNavigate('/admin/migration?scenario=DEVICE_ONLY')}
               className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer"
             >
@@ -1402,25 +1471,21 @@ export default function BiometricDevices({ onNavigate = null }) {
         ))}
       </div>
 
-      {/* 4. Consolidated 5-Tab Navigation */}
-      <div className="border-b border-[#24242C] overflow-x-auto">
+      {/* 4. Simplified 3-Tab Navigation */}
+      <div className="border-b border-[var(--border-primary)] overflow-x-auto">
         <nav aria-label="Biometric sections" className="flex items-center gap-1 min-w-max">
           {[
             { key: 'devices', label: `Devices (${devices.length})` },
-            { key: 'device-users', label: 'Device Users' },
-            { key: 'enrollments', label: 'Enrollments' },
-            { key: 'access-control', label: 'Access Control' },
-            { key: 'attendance', label: 'Attendance' },
-            { key: 'failed-deletions', label: 'Failed Deletions' },
-            { key: 'diagnostics', label: 'Diagnostics' },
+            { key: 'users-enrollment', label: 'Users & Enrollment' },
+            { key: 'diagnostics', label: failedDeletions?.length > 0 ? `Diagnostics (${failedDeletions.length})` : 'Diagnostics' },
           ].map((t) => (
             <button
               key={t.key}
               type="button"
               onClick={() => setActiveTab(t.key)}
-              aria-current={activeTab === t.key ? 'page' : undefined}
+              aria-current={primaryTab === t.key ? 'page' : undefined}
               className={`min-h-[42px] px-4 py-2 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                activeTab === t.key
+                primaryTab === t.key
                   ? 'border-[#D62E1F] text-[var(--text-primary)]'
                   : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
@@ -1430,6 +1495,69 @@ export default function BiometricDevices({ onNavigate = null }) {
           ))}
         </nav>
       </div>
+
+      {/* Sub-navigation inside Users & Enrollment */}
+      {primaryTab === 'users-enrollment' && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('users-enrollment', 'requests')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                usersSection === 'enrollments'
+                  ? 'bg-[var(--accent-solid)] text-white'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              Enrollments &amp; Mappings
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('users-enrollment', 'device-users')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                usersSection === 'device-users'
+                  ? 'bg-[var(--accent-solid)] text-white'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              Physical Device Users
+            </button>
+          </div>
+          <p className="text-xs text-[var(--text-muted)]">
+            Access groups &amp; time zones sync automatically in the background based on membership status.
+          </p>
+        </div>
+      )}
+
+      {/* Sub-navigation inside Diagnostics */}
+      {primaryTab === 'diagnostics' && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('diagnostics', 'health')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                diagSection === 'health'
+                  ? 'bg-[var(--accent-solid)] text-white'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              Health &amp; Bridge
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('diagnostics', 'failed-deletions')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                diagSection === 'failed-deletions'
+                  ? 'bg-[var(--accent-solid)] text-white'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              Failed Deletions{failedDeletions?.length > 0 ? ` (${failedDeletions.length})` : ''}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── DEVICE USERS TAB (Live Inventory, Reconciliation & Direct Deletion) ── */}
       {activeTab === 'device-users' && (
