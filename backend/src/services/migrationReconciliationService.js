@@ -286,9 +286,11 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, s
   }
 
   const identityHash = crypto.createHash('sha256').update(canonical).digest('hex');
+  // Strictly source-row identity so mapping edits, overlapping files, and retries never collide on fingerprint.
+  // Logical cross-file deduplication uses sourceIdentityKey separately.
   const rowFingerprint = crypto
     .createHash('sha256')
-    .update(`${sourceId}:${rowIndex}:${canonical}`)
+    .update(`ROW:${sourceId}:${rowIndex}`)
     .digest('hex');
   return { sourceIdentityKey: identityHash, fingerprint: rowFingerprint };
 };
@@ -1534,7 +1536,7 @@ const stageAndReconcileSourceRows = async ({
     });
   }
 
-  // Idempotent bulk upsert by (tenantId, sessionId, fingerprint)
+  // Idempotent bulk upsert by (tenantId, sessionId, fingerprint) with safe E11000 handling on concurrent retries
   if (stagingDocs.length > 0) {
     const CHUNK = 1000;
     for (let start = 0; start < stagingDocs.length; start += CHUNK) {
@@ -1546,7 +1548,16 @@ const stageAndReconcileSourceRows = async ({
           upsert: true,
         },
       }));
-      await MigrationStagingRecord.bulkWrite(ops, { ordered: false });
+      try {
+        await MigrationStagingRecord.bulkWrite(ops, { ordered: false });
+      } catch (bulkErr) {
+        const writeErrors = bulkErr?.writeErrors || [];
+        const nonDupErrors = writeErrors.filter((we) => we?.code !== 11000);
+        if (nonDupErrors.length > 0 || (writeErrors.length === 0 && bulkErr?.code !== 11000)) {
+          throw bulkErr;
+        }
+        // Concurrent E11000 on identical source-row fingerprint is safely idempotent; proceed.
+      }
     }
   }
 
@@ -2647,6 +2658,8 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
     blockedRecords: 0,
     recordsToMigrate: 0,
     recordsToSkip: 0,
+    autoExcluded: 0,
+    manuallySkipped: 0,
     migratedCount: 0,
     failedCount: 0,
     byCategory: {},
@@ -2683,6 +2696,11 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
 
     if (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER') {
       summary.recordsToSkip += 1;
+      if (r.resolvedAt) {
+        summary.manuallySkipped += 1;
+      } else {
+        summary.autoExcluded += 1;
+      }
     }
 
     const wasConflict = Boolean(
@@ -2692,7 +2710,8 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
 
     if (r.validationStatus === 'INVALID') {
       summary.invalidRecords += 1;
-      if (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER') {
+      // Only count as resolved if an admin deliberately reviewed it (resolvedAt set) — NEVER auto-count INVALID as resolved!
+      if (r.resolvedAt && (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER')) {
         summary.resolvedConflicts += 1;
       } else {
         summary.blockedRecords += 1;
@@ -2702,7 +2721,7 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
     }
     if (r.validationStatus === 'DUPLICATE') {
       summary.duplicateRows += 1;
-      if (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER') {
+      if (r.resolvedAt && (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER')) {
         summary.resolvedConflicts += 1;
       } else if (r.resolutionAction === 'PENDING') {
         summary.needsReview += 1;

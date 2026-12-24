@@ -367,15 +367,18 @@ const FIELD_DEFINITIONS = {
     { key: 'phone', label: 'Member Phone', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['phone', 'mobile', 'mobile_no', 'contact_no', 'contact'] },
     { key: 'email', label: 'Member Email', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['email', 'email_id', 'email_address'] },
     { key: 'amount', label: 'Payment Amount', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['paid_amount', 'amount', 'amount_received', 'payment_amount', 'net_amount', 'received', 'collected_amount'] },
-    { key: 'paymentDate', label: 'Payment Date & Time', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['payment_date', 'transaction_date', 'date', 'paid_on', 'tx_date', 'receipt_date', 'paid_at'] },
+    { key: 'paymentDate', label: 'Payment Date & Time', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['payment_date', 'transaction_date', 'paid_on', 'tx_date', 'txn_date', 'receipt_date', 'paid_at', 'payment_time', 'transaction_time'] },
+    { key: 'startDate', label: 'Membership Start Date', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['start_date', 'membership_start_date', 'from_date', 'valid_from'] },
+    { key: 'expiryDate', label: 'Membership Expiry Date', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['end_date', 'expiry_date', 'membership_expiry_date', 'valid_to', 'valid_until'] },
     { key: 'paymentMethod', label: 'Payment Method', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['payment_method', 'payment_type', 'mode', 'payment_mode', 'method', 'via'] },
+    { key: 'staffName', label: 'Staff / Collected By', group: FIELD_GROUPS.ORGANIZATION, required: false, aliases: ['staff', 'staff_name', 'collected_by', 'employee', 'salesperson', 'user'] },
     { key: 'status', label: 'Payment Status', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['status', 'payment_status', 'txn_status'] },
     { key: 'sourceInvoiceNumber', label: 'Invoice Reference / No', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['invoice_no', 'invoice_number', 'invoice_ref', 'invoice_id', 'bill_no'] },
     { key: 'membershipRef', label: 'Membership / Plan Reference', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['membership_ref', 'membership_id', 'plan_name', 'plan', 'service'] },
     { key: 'branchName', label: 'Branch', group: FIELD_GROUPS.ORGANIZATION, required: false, aliases: ['branch', 'branch_name', 'center', 'outlet', 'location'] },
     { key: 'currency', label: 'Currency', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['currency', 'curr', 'currency_code'] },
     { key: 'refundedAmount', label: 'Refunded Amount', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['refund_amount', 'refunded_amount', 'refund'] },
-    { key: 'description', label: 'Transaction Notes / Particulars', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['description', 'notes', 'remarks', 'particulars', 'transaction_notes'] },
+    { key: 'description', label: 'Transaction Notes / Particulars', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['description', 'notes', 'remark', 'remarks', 'particulars', 'transaction_notes'] },
   ],
   INVOICES: [
     { key: 'sourceInvoiceId', label: 'Original Invoice ID', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['invoice_id', 'original_invoice_id', 'source_invoice_id', 'bill_id'] },
@@ -565,18 +568,41 @@ const suggestColumnMappings = ({ category = 'MEMBERS', headers = [], sampleRows 
   const details = [];
   const usedTargets = new Set();
 
+  const looksLikeTimestamp = (vals = []) =>
+    vals.length > 0 &&
+    vals.every((v) =>
+      /\d{1,2}[-\s/][A-Za-z]{3,9}[-\s/]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}/.test(String(v || ''))
+    );
+
   for (const rawHeader of headers) {
     const norm = normalizeHeader(rawHeader);
+    const colSamples = sampleRows
+      .slice(0, 5)
+      .map((r) => (r && r[rawHeader] !== undefined ? String(r[rawHeader]).trim() : ''))
+      .filter(Boolean);
     let bestField = null;
     let confidence = 'LOW';
 
-    for (const def of defs) {
-      if (usedTargets.has(def.key)) continue;
-      const normKey = normalizeHeader(def.key);
-      if (norm === normKey || def.aliases.includes(norm)) {
-        bestField = def.key;
-        confidence = norm === normKey || def.aliases[0] === norm ? 'HIGH' : 'MEDIUM';
-        break;
+    // Smart TXN inspection: if header is "txn"/"tx" and sample values are timestamps, map to paymentDate; otherwise transactionRef
+    if (canonicalCategory === 'PAYMENTS' && ['txn', 'tx', 'transaction', 'txn_time', 'txn_datetime'].includes(norm)) {
+      if (looksLikeTimestamp(colSamples) && !usedTargets.has('paymentDate')) {
+        bestField = 'paymentDate';
+        confidence = 'MEDIUM';
+      } else if (!usedTargets.has('transactionRef')) {
+        bestField = 'transactionRef';
+        confidence = 'MEDIUM';
+      }
+    }
+
+    if (!bestField) {
+      for (const def of defs) {
+        if (usedTargets.has(def.key)) continue;
+        const normKey = normalizeHeader(def.key);
+        if (norm === normKey || def.aliases.includes(norm)) {
+          bestField = def.key;
+          confidence = norm === normKey || def.aliases[0] === norm ? 'HIGH' : 'MEDIUM';
+          break;
+        }
       }
     }
 

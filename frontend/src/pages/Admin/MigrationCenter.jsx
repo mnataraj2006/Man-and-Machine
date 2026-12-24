@@ -34,6 +34,7 @@ import MigrationStepper from '../../components/Admin/Migration/MigrationStepper.
 import MigrationFileDropzone from '../../components/Admin/Migration/MigrationFileDropzone.jsx';
 import UnifiedMigrationHistory, { getReconciledCounts } from '../../components/Admin/Migration/UnifiedMigrationHistory.jsx';
 import UnifiedMigrationLanding from '../../components/Admin/Migration/UnifiedMigrationLanding.jsx';
+import FileMappingWorkspace from '../../components/Admin/Migration/FileMappingWorkspace.jsx';
 import MigrationLandingView from '../../components/Admin/Migration/MigrationLandingView.jsx';
 import ConflictResolutionDrawer from '../../components/Admin/Migration/ConflictResolutionDrawer.jsx';
 import MigrationSummaryStrip from '../../components/Admin/Migration/MigrationSummaryStrip.jsx';
@@ -137,6 +138,8 @@ export default function MigrationCenter() {
   const [memberSearch, setMemberSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [classificationFilter, setClassificationFilter] = useState('ALL');
+  const [previewCategoryFilter, setPreviewCategoryFilter] = useState('ALL');
+  const [previewSourceFilter, setPreviewSourceFilter] = useState('ALL');
   const [stagingPage, setStagingPage] = useState(1);
   const [stagingPageSize, setStagingPageSize] = useState(25);
   const [stagingSortBy, setStagingSortBy] = useState('rowIndex');
@@ -253,6 +256,8 @@ const sessionReqSeqRef = useRef(0);
     const reqPage = overrides.page ?? (isSwitchingSession ? 1 : stagingPage);
     const reqPageSize = overrides.limit ?? stagingPageSize;
     const reqClass = overrides.classification ?? (isSwitchingSession ? 'ALL' : classificationFilter);
+    const reqCat = overrides.category ?? (isSwitchingSession ? 'ALL' : previewCategoryFilter);
+    const reqSrc = overrides.sourceId ?? (isSwitchingSession ? 'ALL' : previewSourceFilter);
     const reqSearch = overrides.search ?? (isSwitchingSession ? '' : appliedSearch);
     const reqSortBy = overrides.sortBy ?? stagingSortBy;
     const reqSortOrder = overrides.sortOrder ?? stagingSortOrder;
@@ -266,6 +271,8 @@ const sessionReqSeqRef = useRef(0);
           sortBy: reqSortBy,
           sortOrder: reqSortOrder,
           ...(reqClass && reqClass !== 'ALL' ? { classification: reqClass } : {}),
+          ...(reqCat && reqCat !== 'ALL' ? { category: reqCat } : {}),
+          ...(reqSrc && reqSrc !== 'ALL' ? { sourceId: reqSrc } : {}),
           ...(reqSearch ? { search: reqSearch } : {}),
         }),
         migrationService.getSessionPlans(sid).catch(() => ({ extractedPlans: [], existingPlans: [], planMappings: {} })),
@@ -301,7 +308,7 @@ const sessionReqSeqRef = useRef(0);
         setStagingLoading(false);
       }
     }
-  }, [activeSession?._id, searchParams, setSearchParams, stagingPage, stagingPageSize, classificationFilter, appliedSearch, stagingSortBy, stagingSortOrder]);
+  }, [activeSession?._id, searchParams, setSearchParams, stagingPage, stagingPageSize, classificationFilter, previewCategoryFilter, previewSourceFilter, appliedSearch, stagingSortBy, stagingSortOrder]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -314,7 +321,7 @@ const sessionReqSeqRef = useRef(0);
   useEffect(() => {
     if (!activeSession?._id || step !== 2) return;
     refreshActiveSession(activeSession._id).catch(() => {});
-  }, [activeSession?._id, step, stagingPage, stagingPageSize, classificationFilter, appliedSearch, stagingSortBy, stagingSortOrder, refreshActiveSession]);
+  }, [activeSession?._id, step, stagingPage, stagingPageSize, classificationFilter, previewCategoryFilter, previewSourceFilter, appliedSearch, stagingSortBy, stagingSortOrder, refreshActiveSession]);
 
   const handleExportIssuesCsv = async () => {
     if (!activeSession?._id) return;
@@ -1619,46 +1626,33 @@ const sessionReqSeqRef = useRef(0);
               )}
 
               {activeSession.sources?.length > 0 && (
-                <div className="px-3.5 py-2.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-[var(--text-primary)]">
-                      {activeSession.sources.length} file{activeSession.sources.length === 1 ? '' : 's'}
-                    </span>
-                    <span className="text-[var(--text-muted)]">·</span>
-                    <span className="text-[var(--text-secondary)]">
-                      {activeSession.totals?.totalRecords ?? counts.total} combined record(s)
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {activeSession.sources.map((src) => (
-                        <span
-                          key={src.sourceId}
-                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-primary)] text-[11px] text-[var(--text-primary)]"
-                        >
-                          <span className="max-w-[160px] truncate">{src.fileName || src.sourceId}</span>
-                          <span className="text-[var(--text-muted)]">({src.rowCount || 0})</span>
-                          {activeSession.status !== 'RUNNING' && (
-                            <button
-                              type="button"
-                              aria-label={`Remove ${src.fileName}`}
-                              onClick={() => handleRemoveUploadedSource(src.sourceId, src.fileName)}
-                              className="text-[var(--text-muted)] hover:text-red-600 cursor-pointer"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          )}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setStep(1)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
-                  >
-                    <Plus className="w-3 h-3" />
-                    Add more files
-                  </button>
-                </div>
+                <FileMappingWorkspace
+                  session={activeSession}
+                  busy={busy}
+                  onAddMoreFiles={() => setStep(1)}
+                  onRemoveSource={handleRemoveUploadedSource}
+                  onSaveMappingAndRestage={async ({ nextMappings, sourceIds }) => {
+                    if (!activeSession?._id) return;
+                    setBusy(true);
+                    setError('');
+                    try {
+                      await migrationService.updateConfig(activeSession._id, {
+                        columnMappings: nextMappings,
+                      });
+                      for (const sid of sourceIds) {
+                        await migrationService.restageSession(activeSession._id, { sourceId: sid });
+                      }
+                      await refreshActiveSession(activeSession._id);
+                      setNotice(
+                        `Column mapping saved and ${sourceIds.length} file${sourceIds.length === 1 ? '' : 's'} revalidated without creating duplicates.`
+                      );
+                    } catch (err) {
+                      setError(err.message || 'Failed to save mapping and revalidate.');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
               )}
 
               <MigrationSummaryStrip
@@ -1777,7 +1771,10 @@ const sessionReqSeqRef = useRef(0);
                   <div className="flex items-center gap-2">
                     <Users className="w-4 h-4 text-[var(--accent-primary)]" />
                     <h3 className="font-display text-sm font-bold uppercase text-[var(--text-primary)]">
-                      Member Preview (Showing {stagingRecords.length} of {stagingTotal} · {counts.total} total)
+                      {previewCategoryFilter === 'ALL'
+                        ? 'Unified Record Preview'
+                        : `${previewCategoryFilter.replace(/_/g, ' ')} Preview`}{' '}
+                      (Showing {stagingRecords.length} of {stagingTotal} · {counts.total} total)
                     </h3>
                     {counts.attention > 0 && (
                       <span className="px-2 py-0.5 rounded bg-amber-500/20 text-[var(--warning)] text-[11px] font-bold">
@@ -1786,6 +1783,42 @@ const sessionReqSeqRef = useRef(0);
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {(activeSession.sources || []).length > 0 && (
+                      <select
+                        aria-label="Filter by category"
+                        value={previewCategoryFilter}
+                        onChange={(e) => {
+                          setPreviewCategoryFilter(e.target.value);
+                          setStagingPage(1);
+                        }}
+                        className="min-h-[34px] px-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] cursor-pointer"
+                      >
+                        <option value="ALL">All Categories</option>
+                        {Array.from(new Set((activeSession.sources || []).map((s) => s.category).filter(Boolean))).map((cat) => (
+                          <option key={cat} value={cat}>
+                            {String(cat).replace(/_/g, ' ')}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {(activeSession.sources || []).length > 1 && (
+                      <select
+                        aria-label="Filter by source file"
+                        value={previewSourceFilter}
+                        onChange={(e) => {
+                          setPreviewSourceFilter(e.target.value);
+                          setStagingPage(1);
+                        }}
+                        className="min-h-[34px] px-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] cursor-pointer max-w-[200px]"
+                      >
+                        <option value="ALL">All Files ({activeSession.sources.length})</option>
+                        {activeSession.sources.map((src) => (
+                          <option key={src.sourceId} value={src.sourceId}>
+                            {src.fileName || src.sourceId}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <div className="relative">
                       <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-2.5" />
                       <input
@@ -2031,11 +2064,32 @@ const sessionReqSeqRef = useRef(0);
                           d.biometricPin ||
                           d.proposedBiometricPin ||
                           (gymosIdDisplay !== 'Auto-Seq' ? gymosIdDisplay : 'Auto-Seq');
+                        const rowCat = String(r.category || 'MEMBERS').toUpperCase();
+                        const newRecordLabel =
+                          rowCat === 'MEMBERSHIPS'
+                            ? 'Membership Record'
+                            : rowCat === 'PAYMENTS'
+                              ? 'Payment Record'
+                              : rowCat === 'INVOICES'
+                                ? 'Invoice Record'
+                                : rowCat === 'REFUNDS'
+                                  ? 'Refund Record'
+                                  : rowCat === 'MEMBERSHIP_PLANS'
+                                    ? 'Membership Plan'
+                                    : rowCat === 'EMPLOYEES'
+                                      ? 'New Employee'
+                                      : rowCat === 'TRAINERS'
+                                        ? 'Trainer Record'
+                                        : rowCat === 'ATTENDANCE'
+                                          ? 'Attendance Log'
+                                          : rowCat === 'BIOMETRIC_MAPPINGS'
+                                            ? 'Biometric Mapping'
+                                            : 'New Member';
                         const badge =
                           r.validationStatus === 'INVALID'
                             ? { label: 'Invalid Record', cls: 'bg-rose-500/20 text-[var(--danger)]' }
                             : r.validationStatus === 'DUPLICATE'
-                              ? { label: 'Duplicate Member', cls: 'bg-amber-500/20 text-[var(--warning)]' }
+                              ? { label: 'Duplicate Record', cls: 'bg-amber-500/20 text-[var(--warning)]' }
                               : r.matchStatus === 'ARCHIVED_MATCH'
                                 ? { label: 'Deleted Member', cls: 'bg-orange-500/20 text-orange-300' }
                                 : ['UNMATCHED_BIOMETRIC', 'DEVICE_PIN_ALREADY_EXISTS', 'EXISTING_DEVICE_USER_MATCH'].includes(r.matchStatus)
@@ -2045,14 +2099,16 @@ const sessionReqSeqRef = useRef(0);
                                     : r.matchStatus === 'SHARED_CONTACT_MATCH'
                                       ? { label: 'Shared Phone Match', cls: 'bg-amber-500/20 text-[var(--warning)]' }
                                       : r.matchStatus === 'MANUAL_REVIEW'
-                                        ? { label: 'Possible Match', cls: 'bg-amber-500/20 text-[var(--warning)]' }
+                                        ? { label: 'Needs Review', cls: 'bg-amber-500/20 text-[var(--warning)]' }
                                         : r.matchStatus === 'EXISTING_CONFLICT'
                                           ? { label: 'ID Conflict', cls: 'bg-rose-500/20 text-[var(--danger)]' }
                                           : r.matchStatus === 'PLAN_CONFLICT'
                                             ? { label: 'Plan Conflict', cls: 'bg-violet-500/20 text-violet-300' }
-                                            : ['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus) || r.matchedClientProfileId
-                                              ? { label: 'Existing Member Match', cls: 'bg-sky-500/20 text-sky-300' }
-                                              : { label: 'New Member', cls: 'bg-emerald-500/20 text-[var(--success)]' };
+                                            : r.matchStatus === 'UNMATCHED_MEMBER'
+                                              ? { label: 'Unmatched Member Ref', cls: 'bg-amber-500/20 text-[var(--warning)]' }
+                                              : ['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus) || r.matchedClientProfileId
+                                                ? { label: rowCat === 'MEMBERS' || rowCat === 'ACTIVE_MEMBERS' || rowCat === 'ALL_MEMBERS' ? 'Existing Member Match' : 'Matched Member', cls: 'bg-sky-500/20 text-sky-300' }
+                                                : { label: newRecordLabel, cls: 'bg-emerald-500/20 text-[var(--success)]' };
 
                         const isNeedsReview =
                           r.resolutionAction === 'PENDING' &&
@@ -2114,7 +2170,14 @@ const sessionReqSeqRef = useRef(0);
                                 }}
                               />
                             </td>
-                            <td className="py-2 px-2.5 font-mono text-[var(--text-muted)]">{Number(r.rowIndex || 0) + 1}</td>
+                            <td className="py-2 px-2.5 font-mono text-[var(--text-muted)]">
+                              <div>#{r.sourceRowNumber || Number(r.rowIndex || 0) + 1}</div>
+                              {r.sourceFileName && (
+                                <div className="text-[10px] font-sans text-[var(--text-muted)] truncate max-w-[120px]" title={r.sourceFileName}>
+                                  {r.sourceFileName}
+                                </div>
+                              )}
+                            </td>
                             <td className="py-2 px-2.5 font-mono text-[var(--text-muted)]">{d.legacyMemberId || '—'}</td>
                             <td className="py-2 px-2.5 font-mono font-bold text-emerald-400">{gymosIdDisplay}</td>
                             <td className="py-2 px-2.5 font-mono text-[var(--text-primary)]">{bioPinDisplay}</td>
