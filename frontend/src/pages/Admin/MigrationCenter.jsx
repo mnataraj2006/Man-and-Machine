@@ -63,6 +63,7 @@ const MIGRATION_MODES = [
 ];
 
 const CATEGORIES = [
+  'AUTO',
   'MEMBERSHIP_PLANS',
   'MEMBERS',
   'ACTIVE_MEMBERS',
@@ -74,6 +75,7 @@ const CATEGORIES = [
   'ATTENDANCE',
   'BIOMETRIC_MAPPINGS',
 ];
+const formatCategoryLabel = (cat) => (cat === 'AUTO' ? 'Auto Detect' : cat.replace(/_/g, ' '));
 const TOKEN_KEY = 'mm_auth_token';
 const VALID_TABS = new Set(['overview', 'members', 'employees', 'finance', 'history']);
 const DRAFT_STATUSES = new Set([
@@ -126,7 +128,7 @@ export default function MigrationCenter() {
   const [uploadFiles, setUploadFiles] = useState([]);
   const [uploadWarnings, setUploadWarnings] = useState([]);
   const [selectedMappingSourceId, setSelectedMappingSourceId] = useState('');
-  const [uploadCategory, setUploadCategory] = useState('MEMBERS');
+  const [uploadCategory, setUploadCategory] = useState('AUTO');
   const [sourcePlatform, setSourcePlatform] = useState('GENERIC_SPREADSHEET');
   const [migrationMode, setMigrationMode] = useState('COMPLETE');
   const [uploadSheetName, setUploadSheetName] = useState('');
@@ -428,6 +430,7 @@ const sessionReqSeqRef = useRef(0);
         const res = await migrationService.uploadSourceFile(sess._id, {
           file: filesToUpload[0],
           category: uploadCategory,
+          autoDetectCategory: uploadCategory === 'AUTO',
           sheetName: uploadSheetName,
           headerRow: uploadHeaderRow ? Number(uploadHeaderRow) : null,
         });
@@ -451,6 +454,7 @@ const sessionReqSeqRef = useRef(0);
         const res = await migrationService.uploadSourceFiles(sess._id, {
           files: filesToUpload,
           category: uploadCategory,
+          autoDetectCategory: uploadCategory === 'AUTO',
           sheetName: uploadSheetName,
           headerRow: uploadHeaderRow ? Number(uploadHeaderRow) : null,
         });
@@ -850,6 +854,7 @@ const sessionReqSeqRef = useRef(0);
 
   const startUnifiedMode = (modeId) => {
     setMigrationMode(modeId);
+    setUploadCategory(modeId === 'COMPLETE' ? 'AUTO' : 'MEMBERS');
     setActiveSession(null);
     setUploadFile(null);
     setUploadFiles([]);
@@ -1466,8 +1471,8 @@ const sessionReqSeqRef = useRef(0);
                               : 'bg-[var(--bg-elevated)] border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                           }`}
                         >
-                          <span>{c.replace(/_/g, ' ')}</span>
-                          {catFileCount > 0 && (
+                          <span>{formatCategoryLabel(c)}</span>
+                          {c !== 'AUTO' && catFileCount > 0 && (
                             <span
                               className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
                                 active ? 'bg-white/20 text-white' : 'bg-[var(--bg-card)] text-[var(--text-primary)]'
@@ -1503,7 +1508,7 @@ const sessionReqSeqRef = useRef(0);
                         onChange={(e) => setUploadCategory(e.target.value)}
                         className="w-full min-h-[36px] px-2.5 rounded-md bg-[var(--bg-card)] border border-[var(--border-primary)] text-[13px] text-[var(--text-primary)]"
                       >
-                        {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                        {CATEGORIES.map((c) => <option key={c} value={c}>{formatCategoryLabel(c)}</option>)}
                       </select>
                     </div>
                     <div>

@@ -411,7 +411,7 @@ exports.uploadSourceFile = async (req, res) => {
       originalName: req.file.originalname,
       sheetName,
       headerRow,
-      category,
+      category: category === 'AUTO' ? 'MEMBERS' : category,
     });
 
     if ((session.sources || []).length >= MAX_FILES_PER_SESSION) {
@@ -453,7 +453,10 @@ exports.uploadSourceFile = async (req, res) => {
       });
     }
 
-    const autoDetect = String(req.body.autoDetectCategory ?? 'true').toLowerCase() !== 'false';
+    const autoDetect =
+      req.body.autoDetectCategory !== undefined
+        ? String(req.body.autoDetectCategory).toLowerCase() !== 'false'
+        : category === 'AUTO';
     const fileCategory =
       autoDetect || category === 'AUTO'
         ? detectFileCategory({
@@ -588,8 +591,11 @@ exports.uploadMultipleSourceFiles = async (req, res) => {
       });
     }
 
-    const requestedCategory = String(req.body.category || (session.migrationType === 'FINANCE' ? 'FINANCIAL_COMBINED' : 'MEMBERS')).toUpperCase();
-    const autoDetect = String(req.body.autoDetectCategory ?? 'true').toLowerCase() !== 'false';
+    const requestedCategory = String(req.body.category || (session.migrationType === 'FINANCE' ? 'FINANCIAL_COMBINED' : 'AUTO')).toUpperCase();
+    const autoDetect =
+      req.body.autoDetectCategory !== undefined
+        ? String(req.body.autoDetectCategory).toLowerCase() !== 'false'
+        : requestedCategory === 'AUTO';
     const sheetName = String(req.body.sheetName || '');
     const headerRow = req.body.headerRow ? Number(req.body.headerRow) : null;
     const allowDuplicateFile = String(req.body.allowDuplicateFile || '').toLowerCase() === 'true';
@@ -605,7 +611,7 @@ exports.uploadMultipleSourceFiles = async (req, res) => {
           originalName: file.originalname,
           sheetName,
           headerRow,
-          category: requestedCategory,
+          category: requestedCategory === 'AUTO' ? 'MEMBERS' : requestedCategory,
         });
 
         // Auto-detect each file's true category from its headers & structure so mixed uploads never misclassify!
