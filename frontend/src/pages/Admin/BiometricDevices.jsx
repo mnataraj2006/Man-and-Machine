@@ -39,6 +39,7 @@ import BiometricOnboardingWizard from '../../components/Admin/BiometricOnboardin
 import BiometricDeviceSetupWizard from '../../components/Admin/BiometricDeviceSetupWizard.jsx';
 import BridgeManagerPanel from '../../components/Admin/BridgeManagerPanel.jsx';
 import GymOsConnectHub from '../../components/Admin/GymOsConnectHub.jsx';
+import FailedDeletionsPanel from '../../components/Admin/FailedDeletionsPanel.jsx';
 
 const formatLastSeen = (lastSeenAt, lastSeenSecondsAgo = null) => {
   if (!lastSeenAt) return 'Not Connected (Never seen)';
@@ -276,8 +277,10 @@ export default function BiometricDevices({ onNavigate = null }) {
   // Failed Employee Deletions recovery state
   const [failedDeletions, setFailedDeletions] = useState([]);
   const [failedDelLoading, setFailedDelLoading] = useState(false);
+  const [failedDelError, setFailedDelError] = useState('');
   const [selectedFailedDelIds, setSelectedFailedDelIds] = useState([]);
   const [retryingFailedDel, setRetryingFailedDel] = useState(false);
+  const fetchInFlightRef = useRef(false);
 
   // Direct Device Users Inventory & Reconciliation state
   const [devUsersDeviceId, setDevUsersDeviceId] = useState('');
@@ -444,17 +447,20 @@ export default function BiometricDevices({ onNavigate = null }) {
   const loadFailedDeletions = useCallback(async () => {
     const seq = ++failedDelSeqRef.current;
     setFailedDelLoading(true);
+    setFailedDelError('');
     try {
-      const res = await biometricService.getFailedEmployeeDeletions(selectedBranch || '');
+      const res = await biometricService.getFailedEmployeeDeletions(branchFilter || selectedBranch || '');
       if (seq !== failedDelSeqRef.current) return;
       setFailedDeletions(res.items || []);
     } catch (err) {
       if (seq !== failedDelSeqRef.current) return;
-      showToast('error', err.message || 'Failed to load failed employee deletions.');
+      const msg = err.message || 'Failed to load failed employee deletions.';
+      setFailedDelError(msg);
+      showToast('error', msg);
     } finally {
       if (seq === failedDelSeqRef.current) setFailedDelLoading(false);
     }
-  }, [selectedBranch]);
+  }, [branchFilter, selectedBranch]);
 
   useEffect(() => {
     if (activeTab === 'failed-deletions') {
@@ -545,12 +551,14 @@ export default function BiometricDevices({ onNavigate = null }) {
   }, [selectedBranch]);
 
   const fetchDevices = useCallback(async () => {
+    if (fetchInFlightRef.current) return;
+    fetchInFlightRef.current = true;
     const seq = ++fetchSeqRef.current;
     try {
       const [res, bridgesRes, codesRes, relRes] = await Promise.all([
         biometricService.getDevices({ branchId: branchFilter }),
-        biometricService.listBridges().catch(() => ({ bridges: [] })),
-        biometricService.listPairingCodes().catch(() => ({ pairingCodes: [] })),
+        biometricService.listBridges({ branchId: branchFilter }).catch(() => ({ bridges: [] })),
+        biometricService.listPairingCodes({ branchId: branchFilter }).catch(() => ({ pairingCodes: [] })),
         biometricService.getGymOsConnectRelease().catch(() => ({ release: null })),
       ]);
       if (seq !== fetchSeqRef.current) return;
@@ -564,6 +572,7 @@ export default function BiometricDevices({ onNavigate = null }) {
       if (seq !== fetchSeqRef.current) return;
       showToast('error', err.message || 'Failed to load biometric devices');
     } finally {
+      fetchInFlightRef.current = false;
       if (seq === fetchSeqRef.current) setLoading(false);
     }
   }, [branchFilter]);
@@ -1433,21 +1442,23 @@ export default function BiometricDevices({ onNavigate = null }) {
         ]}
       />
 
-      {/* 3. Compact GymOS Connect Status Panel */}
-      <GymOsConnectHub
-        branches={branches}
-        selectedBranch={branchFilter}
-        bridges={bridges}
-        pairingCodes={pairingCodes}
-        bridgeState={bridgeState}
-        releaseInfo={releaseInfo}
-        summary={summary}
-        devices={devices}
-        onOpenSetupWizard={() => setIsSetupWizardOpen(true)}
-        onOpenDiagnostics={() => setActiveTab('diagnostics')}
-        onRefresh={fetchDevices}
-        showToast={showToast}
-      />
+      {/* 3. Compact GymOS Connect Status Panel (hidden inside Diagnostics to avoid duplicate controls) */}
+      {primaryTab !== 'diagnostics' && (
+        <GymOsConnectHub
+          branches={branches}
+          selectedBranch={branchFilter}
+          bridges={bridges}
+          pairingCodes={pairingCodes}
+          bridgeState={bridgeState}
+          releaseInfo={releaseInfo}
+          summary={summary}
+          devices={devices}
+          onOpenSetupWizard={() => setIsSetupWizardOpen(true)}
+          onOpenDiagnostics={() => setActiveTab('diagnostics')}
+          onRefresh={fetchDevices}
+          showToast={showToast}
+        />
+      )}
 
       {/* 4. Simplified 3-Tab Navigation */}
       <div className="border-b border-[var(--border-primary)] overflow-x-auto">
@@ -1859,235 +1870,34 @@ export default function BiometricDevices({ onNavigate = null }) {
 
       {/* ── FAILED DELETIONS TAB ── */}
       {activeTab === 'failed-deletions' && (
-        <div className="space-y-4">
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-semibold text-[var(--text-primary)]">Failed &amp; Incomplete Employee Biometric Deletions</h3>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Recover failed, expired, offline-queued, or orphaned employee biometric user deletions safely without affecting active members or employees.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={loadFailedDeletions}
-                disabled={failedDelLoading}
-                className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
-              >
-                {failedDelLoading ? 'Refreshing...' : 'Refresh'}
-              </button>
-              <button
-                type="button"
-                disabled={retryingFailedDel || selectedFailedDelIds.length === 0}
-                onClick={async () => {
-                  setRetryingFailedDel(true);
-                  try {
-                    const res = await biometricService.retryFailedEmployeeDeletions({ commandIds: selectedFailedDelIds });
-                    showToast('success', `Queued ${res.queued || 0} deletion command(s), skipped ${res.skipped || 0}.`);
-                    setSelectedFailedDelIds([]);
-                    await loadFailedDeletions();
-                  } catch (err) {
-                    showToast('error', err.message || 'Failed to retry selected deletions.');
-                  } finally {
-                    setRetryingFailedDel(false);
-                  }
-                }}
-                className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
-              >
-                Retry Selected ({selectedFailedDelIds.length})
-              </button>
-              <button
-                type="button"
-                disabled={retryingFailedDel || !failedDeletions.some((i) => i.eligibleForRetry)}
-                onClick={async () => {
-                  setRetryingFailedDel(true);
-                  try {
-                    const res = await biometricService.retryFailedEmployeeDeletions({ retryAllEligible: true });
-                    showToast('success', `Queued ${res.queued || 0} eligible deletion command(s).`);
-                    setSelectedFailedDelIds([]);
-                    await loadFailedDeletions();
-                  } catch (err) {
-                    showToast('error', err.message || 'Failed to retry eligible deletions.');
-                  } finally {
-                    setRetryingFailedDel(false);
-                  }
-                }}
-                className="px-3.5 py-1.5 rounded-lg bg-[var(--accent-solid)] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
-              >
-                Retry All Eligible Failed Deletions
-              </button>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="border-b border-[var(--border-primary)] text-[var(--text-muted)]">
-                <tr>
-                  <th className="py-2.5 px-3 w-8">
-                    <input
-                      type="checkbox"
-                      checked={failedDeletions.length > 0 && selectedFailedDelIds.length === failedDeletions.filter((i) => i.eligibleForRetry).length}
-                      onChange={(e) =>
-                        setSelectedFailedDelIds(
-                          e.target.checked ? failedDeletions.filter((i) => i.eligibleForRetry).map((i) => i.id) : []
-                        )
-                      }
-                    />
-                  </th>
-                  <th className="py-2.5 px-3 font-medium">Employee</th>
-                  <th className="py-2.5 px-3 font-medium">Actual PIN</th>
-                  <th className="py-2.5 px-3 font-medium">Device</th>
-                  <th className="py-2.5 px-3 font-medium">Deletion Date</th>
-                  <th className="py-2.5 px-3 font-medium">Status</th>
-                  <th className="py-2.5 px-3 font-medium">Retries</th>
-                  <th className="py-2.5 px-3 font-medium">Failure / Safety Reason</th>
-                  <th className="py-2.5 px-3 font-medium text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#24242C]">
-                {failedDelLoading && failedDeletions.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="py-8 text-center text-[var(--text-muted)]">Loading failed deletions...</td>
-                  </tr>
-                ) : failedDeletions.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="py-8 text-center text-[var(--text-muted)]">No failed, incomplete, or orphaned employee biometric deletions found.</td>
-                  </tr>
-                ) : (
-                  failedDeletions.map((item) => (
-                    <tr key={item.id} className="hover:bg-[#1C1C22]">
-                      <td className="py-2.5 px-3">
-                        <input
-                          type="checkbox"
-                          disabled={!item.eligibleForRetry}
-                          checked={selectedFailedDelIds.includes(item.id)}
-                          onChange={(e) =>
-                            setSelectedFailedDelIds((prev) =>
-                              e.target.checked ? [...prev, item.id] : prev.filter((x) => x !== item.id)
-                            )
-                          }
-                        />
-                      </td>
-                      <td className="py-2.5 px-3 text-[var(--text-primary)]">
-                        <div className="font-medium">{item.employeeName}</div>
-                        {item.employeeDeletedPermanently && (
-                          <div className="text-[10px] text-[var(--text-muted)]">Permanently deleted profile</div>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-[var(--text-primary)]">{item.actualPin}</td>
-                      <td className="py-2.5 px-3 text-[#D0D3DC]">
-                        <div>{item.deviceName}</div>
-                        <div className="text-[10px] text-[var(--text-muted)]">{item.deviceStatus}</div>
-                      </td>
-                      <td className="py-2.5 px-3 text-[var(--text-muted)] whitespace-nowrap">
-                        {item.deletionDate ? new Date(item.deletionDate).toLocaleDateString('en-IN') : '—'}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[11px] font-medium text-[var(--text-primary)]">
-                          {item.status}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-[#D0D3DC]">{item.retryCount}</td>
-                      <td className="py-2.5 px-3 max-w-xs">
-                        {!item.isSafeToDelete ? (
-                          <span className="text-amber-400">{item.safetyReason}</span>
-                        ) : (
-                          <span className="text-[var(--text-muted)]">{item.failureReason || '—'}</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 text-right">
-                        <button
-                          type="button"
-                          disabled={retryingFailedDel || !item.eligibleForRetry}
-                          onClick={async () => {
-                            setRetryingFailedDel(true);
-                            try {
-                              const res = await biometricService.retryFailedEmployeeDeletions({ commandIds: [item.id] });
-                              showToast('success', `Queued ${res.queued || 0} deletion command.`);
-                              await loadFailedDeletions();
-                            } catch (err) {
-                              showToast('error', err.message || 'Retry failed.');
-                            } finally {
-                              setRetryingFailedDel(false);
-                            }
-                          }}
-                          className="px-2.5 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-40"
-                        >
-                          Retry Deletion
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <FailedDeletionsPanel
+          items={failedDeletions}
+          loading={failedDelLoading}
+          error={failedDelError}
+          devices={devices}
+          onRefresh={loadFailedDeletions}
+          showToast={showToast}
+        />
       )}
 
-      {/* ── DIAGNOSTICS TAB (ADMS Bridge & Technical Controls) ── */}
+      {/* ── DIAGNOSTICS TAB (Unified Health, Bridge & Troubleshooting) ── */}
       {activeTab === 'diagnostics' && (
-        <div className="space-y-4">
-          {bridgeState && (
-            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`w-2.5 h-2.5 rounded-full ${
-                      bridgeState.connected ? 'bg-emerald-400' : 'bg-[var(--accent-solid)]'
-                    }`}
-                  />
-                  <span className="text-xs font-mono font-semibold text-[var(--text-primary)]">
-                    ADMS Bridge Status:{' '}
-                    <span className={bridgeState.connected ? 'text-emerald-400' : 'text-[#FF6A5E]'}>
-                      {bridgeState.status}
-                    </span>
-                  </span>
-                </div>
-                <span className="text-xs font-mono text-[var(--text-muted)]">
-                  {bridgeState.lastBridgeHeartbeatAt
-                    ? `Last heartbeat: ${new Date(bridgeState.lastBridgeHeartbeatAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`
-                    : 'No heartbeat received yet'}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                <div className="bg-[var(--bg-secondary)] rounded-lg border border-[#24242C] p-2.5">
-                  <span className="text-[var(--text-muted)] text-[11px] block">Backend URL</span>
-                  <span className="text-[var(--text-primary)] font-mono break-all">{bridgeState.backendUrl || 'Not available'}</span>
-                </div>
-                <div className="bg-[var(--bg-secondary)] rounded-lg border border-[#24242C] p-2.5">
-                  <span className="text-[var(--text-muted)] text-[11px] block">Queue Pending</span>
-                  <span className="text-[var(--text-primary)] font-mono font-semibold">
-                    {typeof bridgeState.queuePending === 'number' ? bridgeState.queuePending : 'Not available'}
-                  </span>
-                </div>
-                <div className="bg-[var(--bg-secondary)] rounded-lg border border-[#24242C] p-2.5">
-                  <span className="text-[var(--text-muted)] text-[11px] block">Queue Failed</span>
-                  <span className="text-[var(--text-primary)] font-mono font-semibold">
-                    {typeof bridgeState.queueFailed === 'number' ? bridgeState.queueFailed : 'Not available'}
-                  </span>
-                </div>
-                <div className="bg-[var(--bg-secondary)] rounded-lg border border-[#24242C] p-2.5">
-                  <span className="text-[var(--text-muted)] text-[11px] block">Bridge Port</span>
-                  <span className="text-[var(--text-primary)] font-mono">{bridgeState.bridgePort || 8081}</span>
-                </div>
-              </div>
-
-              {bridgeState.lastUnregisteredSerial && (
-                <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 space-y-0.5">
-                  <span className="font-semibold block">Unregistered device attempted ADMS communication</span>
-                  <span className="font-mono">
-                    SN: <strong>{bridgeState.lastUnregisteredSerial}</strong>
-                    {bridgeState.lastUnregisteredIp ? ` · IP: ${bridgeState.lastUnregisteredIp}` : ''}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-
-          <BridgeManagerPanel branches={branches} devices={devices} showToast={showToast} />
-        </div>
+        <BridgeManagerPanel
+          branches={branches}
+          selectedBranch={branchFilter}
+          bridges={bridges}
+          pairingCodes={pairingCodes}
+          bridgeState={bridgeState}
+          releaseInfo={releaseInfo}
+          summary={summary}
+          devices={devices}
+          failedDeletionsCount={failedDeletions?.length || 0}
+          loading={loading}
+          onRefresh={fetchDevices}
+          onOpenAddDevice={openAddModal}
+          onOpenFailedDeletions={() => setActiveTab('diagnostics', 'failed-deletions')}
+          showToast={showToast}
+        />
       )}
 
       {activeTab === 'access-control' && (

@@ -1352,6 +1352,18 @@ const deleteDevice = async (id, adminUser, { reason = '', req = null } = {}) => 
   };
 };
 
+const isWildcardOrLoopbackIp = (value) => {
+  const ip = String(value || '').trim().toLowerCase();
+  return ip === '0.0.0.0' || ip === '::' || ip === '::1' || ip === '127.0.0.1' || ip === 'localhost';
+};
+
+const isLanIpv4 = (value) => {
+  const ip = String(value || '').trim();
+  if (!ip || isWildcardOrLoopbackIp(ip)) return false;
+  const parts = ip.split('.');
+  return parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) >= 0 && Number(p) <= 255);
+};
+
 const resolveBridgeConnectivityState = async ({ tenantId = null, branchId = null, bridgeId = null } = {}) => {
   const nowMs = Date.now();
   const cleanTenantId = tenantId && mongoose.Types.ObjectId.isValid(tenantId) ? new mongoose.Types.ObjectId(tenantId) : null;
@@ -1360,9 +1372,11 @@ const resolveBridgeConnectivityState = async ({ tenantId = null, branchId = null
   let registeredBridge = null;
   try {
     const BridgeRegistration = mongoose.model('BridgeRegistration');
+    const selectFields =
+      'bridgeId bridgeName lastHeartbeatAt lastSyncAt localIp bindAddress bridgePort backendUrl queuePending queueFailed lastError softwareVersion installerVersion osInfo hostName status';
     if (bridgeId && mongoose.Types.ObjectId.isValid(bridgeId)) {
       registeredBridge = await BridgeRegistration.findOne({ _id: bridgeId, status: 'ACTIVE' })
-        .select('bridgeId bridgeName lastHeartbeatAt lastSyncAt bridgeHost bridgePort')
+        .select(selectFields)
         .lean();
     }
     if (!registeredBridge && cleanTenantId) {
@@ -1370,7 +1384,7 @@ const resolveBridgeConnectivityState = async ({ tenantId = null, branchId = null
       if (cleanBranchId) filter.branchId = cleanBranchId;
       registeredBridge = await BridgeRegistration.findOne(filter)
         .sort({ lastHeartbeatAt: -1 })
-        .select('bridgeId bridgeName lastHeartbeatAt lastSyncAt bridgeHost bridgePort')
+        .select(selectFields)
         .lean();
     }
   } catch {
@@ -1392,13 +1406,59 @@ const resolveBridgeConnectivityState = async ({ tenantId = null, branchId = null
   const elapsed = newestMs > 0 ? nowMs - newestMs : null;
   const available = elapsed !== null && elapsed >= -60000 && elapsed <= 180_000;
 
+  // Prefer the authoritative BridgeRegistration telemetry when it has reported a heartbeat
+  const rawLocalIp = String(registeredBridge?.localIp || admsState?.bridgeHost || '').trim();
+  const rawBind = String(registeredBridge?.bindAddress || admsState?.bridgeHost || '').trim();
+  const lanIp = isLanIpv4(rawLocalIp) ? rawLocalIp : null;
+  const bindAddress =
+    rawBind && isWildcardOrLoopbackIp(rawBind)
+      ? rawBind
+      : isWildcardOrLoopbackIp(rawLocalIp)
+        ? rawLocalIp
+        : rawBind || null;
+
+  const hasTelemetry = Boolean(regMs > 0 || admsMs > 0);
+  const regQueuePending =
+    regMs > 0 && typeof registeredBridge?.queuePending === 'number' && Number.isFinite(registeredBridge.queuePending)
+      ? registeredBridge.queuePending
+      : null;
+  const admsQueuePending =
+    admsMs > 0 && typeof admsState?.queuePending === 'number' && Number.isFinite(admsState.queuePending)
+      ? admsState.queuePending
+      : null;
+  const regQueueFailed =
+    regMs > 0 && typeof registeredBridge?.queueFailed === 'number' && Number.isFinite(registeredBridge.queueFailed)
+      ? registeredBridge.queueFailed
+      : null;
+  const admsQueueFailed =
+    admsMs > 0 && typeof admsState?.queueFailed === 'number' && Number.isFinite(admsState.queueFailed)
+      ? admsState.queueFailed
+      : null;
+
+  const queuePending = regMs >= admsMs ? (regQueuePending ?? admsQueuePending) : (admsQueuePending ?? regQueuePending);
+  const queueFailed = regMs >= admsMs ? (regQueueFailed ?? admsQueueFailed) : (admsQueueFailed ?? regQueueFailed);
+
   return {
     available,
     status: available ? 'BRIDGE_CONNECTED' : 'BRIDGE_DISCONNECTED',
     lastBridgeHeartbeatAt,
-    bridgeHost: registeredBridge?.bridgeHost || admsState?.bridgeHost || '',
-    bridgePort: registeredBridge?.bridgePort || admsState?.bridgePort || 8081,
+    lastSyncAt: registeredBridge?.lastSyncAt || null,
+    bridgeId: registeredBridge?.bridgeId || admsState?.bridgeId || null,
     bridgeName: registeredBridge?.bridgeName || '',
+    lanIp,
+    bindAddress,
+    bridgeHost: lanIp || '',
+    bridgePort: registeredBridge?.bridgePort || admsState?.bridgePort || 8081,
+    backendUrl: registeredBridge?.backendUrl || admsState?.backendUrl || '',
+    queuePending: hasTelemetry ? queuePending : null,
+    queueFailed: hasTelemetry ? queueFailed : null,
+    lastError: registeredBridge?.lastError || admsState?.lastError || '',
+    lastUnregisteredSerial: admsState?.lastUnregisteredSerial || '',
+    lastUnregisteredAt: admsState?.lastUnregisteredAt || null,
+    lastUnregisteredIp: admsState?.lastUnregisteredIp || '',
+    softwareVersion: registeredBridge?.softwareVersion || registeredBridge?.installerVersion || null,
+    osInfo: registeredBridge?.osInfo || '',
+    hostName: registeredBridge?.hostName || '',
   };
 };
 
@@ -2506,17 +2566,15 @@ const getAuthorizedAdmsDevices = async (tenantId = null) => {
   }));
 };
 
-const recordBridgeHeartbeat = async ({
-  tenantId = null,
-  bridgeId = 'default',
-  backendUrl = '',
-  bridgeHost = '',
-  bridgePort = 8081,
-  queuePending = 0,
-  queueFailed = 0,
-  lastError = '',
-} = {}) => {
+const recordBridgeHeartbeat = async (payload = {}) => {
   if (mongoose.connection.readyState !== 1) return null;
+  const {
+    tenantId = null,
+    bridgeId = 'default',
+    backendUrl = '',
+    bridgeHost = '',
+    bridgePort = 8081,
+  } = payload || {};
   const now = new Date();
   const cleanTenantId = tenantId && mongoose.Types.ObjectId.isValid(tenantId) ? new mongoose.Types.ObjectId(tenantId) : null;
   const update = {
@@ -2525,10 +2583,26 @@ const recordBridgeHeartbeat = async ({
     ...(backendUrl ? { backendUrl: String(backendUrl).trim() } : {}),
     ...(bridgeHost ? { bridgeHost: String(bridgeHost).trim() } : {}),
     ...(Number.isFinite(Number(bridgePort)) ? { bridgePort: Number(bridgePort) } : {}),
-    queuePending: Math.max(0, Number(queuePending) || 0),
-    queueFailed: Math.max(0, Number(queueFailed) || 0),
-    lastError: String(lastError || '').trim(),
   };
+  if (
+    Object.prototype.hasOwnProperty.call(payload, 'queuePending') &&
+    payload.queuePending !== null &&
+    payload.queuePending !== undefined &&
+    Number.isFinite(Number(payload.queuePending))
+  ) {
+    update.queuePending = Math.max(0, Number(payload.queuePending));
+  }
+  if (
+    Object.prototype.hasOwnProperty.call(payload, 'queueFailed') &&
+    payload.queueFailed !== null &&
+    payload.queueFailed !== undefined &&
+    Number.isFinite(Number(payload.queueFailed))
+  ) {
+    update.queueFailed = Math.max(0, Number(payload.queueFailed));
+  }
+  if (Object.prototype.hasOwnProperty.call(payload, 'lastError')) {
+    update.lastError = String(payload.lastError || '').trim();
+  }
   return AdmsBridgeState.findOneAndUpdate(
     { tenantId: cleanTenantId, bridgeId: String(bridgeId || 'default').trim() },
     { $set: update },
@@ -3405,8 +3479,13 @@ const getDevicesOverview = async (query = {}) => {
     bridge: {
       status: bridgeConnected ? 'BRIDGE_CONNECTED' : 'BRIDGE_DISCONNECTED',
       connected: bridgeConnected,
+      bridgeId: bridgeState?.bridgeId || null,
+      bridgeName: bridgeState?.bridgeName || '',
       lastBridgeHeartbeatAt: bridgeState?.lastBridgeHeartbeatAt || null,
+      lastSyncAt: bridgeState?.lastSyncAt || null,
       backendUrl: bridgeState?.backendUrl || '',
+      lanIp: bridgeState?.lanIp || null,
+      bindAddress: bridgeState?.bindAddress || null,
       bridgePort: bridgeState?.bridgePort || 8081,
       queuePending:
         typeof bridgeState?.queuePending === 'number' && bridgeState?.lastBridgeHeartbeatAt
@@ -3416,6 +3495,10 @@ const getDevicesOverview = async (query = {}) => {
         typeof bridgeState?.queueFailed === 'number' && bridgeState?.lastBridgeHeartbeatAt
           ? bridgeState.queueFailed
           : null,
+      cloudPendingCommands: Object.values(cmdStatsByDevice).reduce((sum, s) => sum + (s.pending || 0), 0),
+      cloudFailedCommands: Object.values(cmdStatsByDevice).reduce((sum, s) => sum + (s.failed || 0), 0),
+      lastError: bridgeState?.lastError || '',
+      softwareVersion: bridgeState?.softwareVersion || null,
       lastUnregisteredSerial: bridgeState?.lastUnregisteredSerial || '',
       lastUnregisteredAt: bridgeState?.lastUnregisteredAt || null,
       lastUnregisteredIp: bridgeState?.lastUnregisteredIp || '',

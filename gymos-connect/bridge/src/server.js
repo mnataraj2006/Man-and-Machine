@@ -53,6 +53,17 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
     if (settings.paired === false) return Promise.resolve();
     const stats = queue.getQueueStats();
     const todaySyncedCount = typeof queue.getTodaySyncedCount === 'function' ? queue.getTodaySyncedCount() : 0;
+    let networkAdapters = [];
+    let localIp = '';
+    try {
+      const { detectNetworkAdapters } = require('./config/networkUtils');
+      networkAdapters = detectNetworkAdapters();
+      const recommended = networkAdapters.find((a) => a.recommended) || networkAdapters.find((a) => !a.virtual) || null;
+      localIp = recommended?.address || '';
+    } catch {
+      networkAdapters = [];
+      localIp = '';
+    }
     heartbeatState.lastAttemptAt = new Date().toISOString();
     return renderClient
       .sendBridgeHeartbeat({
@@ -63,6 +74,9 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
         hostName: os.hostname(),
         backendUrl: settings.renderBackendUrl,
         bridgeHost: settings.bridgeHost,
+        bindAddress: settings.bridgeHost,
+        localIp,
+        networkAdapters,
         bridgePort: settings.bridgePort,
         queuePending: stats.pending || 0,
         queueFailed: stats.failed || 0,

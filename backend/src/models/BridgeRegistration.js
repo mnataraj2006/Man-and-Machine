@@ -116,6 +116,15 @@ const bridgeRegistrationSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    bindAddress: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    networkAdapters: {
+      type: [mongoose.Schema.Types.Mixed],
+      default: [],
+    },
     bridgePort: {
       type: Number,
       default: 8081,

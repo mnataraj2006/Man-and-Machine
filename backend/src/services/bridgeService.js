@@ -72,15 +72,114 @@ async function assertBranchAndDevicesBelongToTenant({ tenantId, branchId, assign
   return { branch, deviceIds: cleanIds };
 }
 
-function formatBridgeForUi(doc, nowMs = Date.now()) {
+function isBindOrLoopbackAddress(value) {
+  const ip = String(value || '').trim().toLowerCase();
+  if (!ip) return false;
+  return ip === '0.0.0.0' || ip === '::' || ip === '::1' || ip === '127.0.0.1' || ip === 'localhost';
+}
+
+function isValidLanIpv4(value) {
+  const ip = String(value || '').trim();
+  if (!ip || isBindOrLoopbackAddress(ip)) return false;
+  const parts = ip.split('.');
+  if (parts.length !== 4) return false;
+  return parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) >= 0 && Number(p) <= 255);
+}
+
+function formatBridgeForUi(doc, nowMs = Date.now(), cloudCommands = null) {
   const plain = doc.toObject ? doc.toObject() : { ...doc };
   delete plain.credentialHash;
   const lastHbMs = plain.lastHeartbeatAt ? new Date(plain.lastHeartbeatAt).getTime() : 0;
-  const connected = plain.status === 'ACTIVE' && Boolean(lastHbMs && nowMs - lastHbMs <= BRIDGE_ONLINE_THRESHOLD_MS);
+  const hasHeartbeat = Boolean(lastHbMs && Number.isFinite(lastHbMs));
+  const heartbeatAgeSeconds = hasHeartbeat ? Math.max(0, Math.floor((nowMs - lastHbMs) / 1000)) : null;
+  const connected =
+    plain.status === 'ACTIVE' && hasHeartbeat && nowMs - lastHbMs <= BRIDGE_ONLINE_THRESHOLD_MS;
+
+  const rawLocalIp = String(plain.localIp || '').trim();
+  const rawBindAddr = String(plain.bindAddress || '').trim();
+  const lanIp = isValidLanIpv4(rawLocalIp) ? rawLocalIp : null;
+  const bindAddress =
+    rawBindAddr || (isBindOrLoopbackAddress(rawLocalIp) ? rawLocalIp : null);
+
+  const hasReportedQueue = hasHeartbeat;
+  const queuePending =
+    hasReportedQueue && typeof plain.queuePending === 'number' && Number.isFinite(plain.queuePending)
+      ? plain.queuePending
+      : null;
+  const queueFailed =
+    hasReportedQueue && typeof plain.queueFailed === 'number' && Number.isFinite(plain.queueFailed)
+      ? plain.queueFailed
+      : null;
+
+  const cloudPending =
+    cloudCommands && typeof cloudCommands.pending === 'number' ? cloudCommands.pending : null;
+  const cloudFailed =
+    cloudCommands && typeof cloudCommands.failed === 'number' ? cloudCommands.failed : null;
+
+  const hasQueueFailures = (queueFailed !== null && queueFailed > 0) || (cloudFailed !== null && cloudFailed > 0);
+  const hasPendingWork = (queuePending !== null && queuePending > 0) || (cloudPending !== null && cloudPending > 0);
+  const hasLastError = Boolean(String(plain.lastError || '').trim());
+
+  let connectivityStatus = 'DISCONNECTED';
+  if (plain.status === 'REVOKED') {
+    connectivityStatus = 'REVOKED';
+  } else if (!hasHeartbeat) {
+    connectivityStatus = 'SETUP_REQUIRED';
+  } else if (connected) {
+    connectivityStatus = 'CONNECTED';
+  } else {
+    connectivityStatus = 'CONNECTION_LOST';
+  }
+
+  let operationalStatus = 'HEALTHY';
+  if (plain.status === 'REVOKED' || !hasHeartbeat || !connected) {
+    operationalStatus = 'UNAVAILABLE';
+  } else if (hasQueueFailures || hasLastError) {
+    operationalStatus = 'ATTENTION_REQUIRED';
+  } else if (hasPendingWork) {
+    operationalStatus = 'SYNCHRONIZING';
+  }
+
+  let healthStatus = 'DISCONNECTED';
+  let healthLabel = 'Disconnected';
+  if (plain.status === 'REVOKED') {
+    healthStatus = 'REVOKED';
+    healthLabel = 'Disconnected';
+  } else if (!hasHeartbeat) {
+    healthStatus = 'SETUP_REQUIRED';
+    healthLabel = 'Setup Required';
+  } else if (!connected) {
+    healthStatus = 'CONNECTION_LOST';
+    healthLabel = 'Connection Lost';
+  } else if (hasQueueFailures || hasLastError) {
+    healthStatus = 'ATTENTION_REQUIRED';
+    healthLabel = 'Attention Required';
+  } else if (hasPendingWork) {
+    healthStatus = 'SYNCHRONIZING';
+    healthLabel = 'Synchronizing';
+  } else {
+    healthStatus = 'CONNECTED';
+    healthLabel = 'Connected';
+  }
+
   return {
     ...plain,
     appVersion: plain.softwareVersion || plain.installerVersion || null,
+    localIp: lanIp || '',
+    lanIp,
+    bindAddress,
     connected,
+    hasHeartbeat,
+    heartbeatAgeSeconds,
+    isStale: hasHeartbeat && !connected,
+    queuePending,
+    queueFailed,
+    hasReportedQueue,
+    cloudCommands: cloudCommands || { pending: null, failed: null, expired: null },
+    connectivityStatus,
+    operationalStatus,
+    healthStatus,
+    healthLabel,
     connectionStatus:
       plain.status === 'REVOKED'
         ? 'REVOKED'
@@ -152,12 +251,69 @@ async function listBridges(tenantId, branchId = null) {
   }
   const rows = await BridgeRegistration.find(filter)
     .populate('branchId', 'name code city')
-    .populate('assignedDeviceIds', 'deviceName serialNumber manufacturer model status isActive')
+    .populate('assignedDeviceIds', 'deviceName serialNumber manufacturer model status isActive localIp lastKnownNetworkAddress lastSeenAt')
     .sort({ createdAt: -1 })
     .lean();
 
+  const deviceIdsSet = new Set();
+  for (const row of rows) {
+    for (const d of row.assignedDeviceIds || []) {
+      const id = d?._id || d;
+      if (id && mongoose.Types.ObjectId.isValid(id)) deviceIdsSet.add(String(id));
+    }
+  }
+
+  let cmdStatsByDevice = new Map();
+  if (deviceIdsSet.size > 0 && mongoose.connection.readyState === 1) {
+    try {
+      const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
+      const ids = Array.from(deviceIdsSet).map((id) => new mongoose.Types.ObjectId(id));
+      const agg = await BiometricDeviceCommand.aggregate([
+        {
+          $match: {
+            tenantId: mongoose.Types.ObjectId.isValid(tenantId) ? new mongoose.Types.ObjectId(tenantId) : tenantId,
+            deviceId: { $in: ids },
+            status: { $in: ['PENDING', 'SENT', 'FAILED', 'EXPIRED'] },
+          },
+        },
+        {
+          $group: {
+            _id: '$deviceId',
+            pending: { $sum: { $cond: [{ $in: ['$status', ['PENDING', 'SENT']] }, 1, 0] } },
+            failed: { $sum: { $cond: [{ $eq: ['$status', 'FAILED'] }, 1, 0] } },
+            expired: { $sum: { $cond: [{ $eq: ['$status', 'EXPIRED'] }, 1, 0] } },
+          },
+        },
+      ]);
+      for (const item of agg) {
+        cmdStatsByDevice.set(String(item._id), {
+          pending: item.pending || 0,
+          failed: item.failed || 0,
+          expired: item.expired || 0,
+        });
+      }
+    } catch {
+      cmdStatsByDevice = new Map();
+    }
+  }
+
   const nowMs = Date.now();
-  return rows.map((row) => formatBridgeForUi(row, nowMs));
+  return rows.map((row) => {
+    const devIds = (row.assignedDeviceIds || []).map((d) => String(d?._id || d || '')).filter(Boolean);
+    let pending = 0;
+    let failed = 0;
+    let expired = 0;
+    for (const devId of devIds) {
+      const stat = cmdStatsByDevice.get(devId);
+      if (stat) {
+        pending += stat.pending;
+        failed += stat.failed;
+        expired += stat.expired;
+      }
+    }
+    const cloudCommands = devIds.length > 0 ? { pending, failed, expired } : { pending: 0, failed: 0, expired: 0 };
+    return formatBridgeForUi(row, nowMs, cloudCommands);
+  });
 }
 
 async function rotateBridgeCredential(id, adminUser) {
@@ -321,27 +477,71 @@ async function recordRegisteredBridgeHeartbeat(bridgeId, payload = {}) {
     ...(payload.installationId ? { installationId: String(payload.installationId).trim() } : {}),
     ...(payload.osInfo ? { osInfo: String(payload.osInfo).trim() } : {}),
     ...(payload.hostName ? { hostName: String(payload.hostName).trim() } : {}),
-    ...(payload.bridgeHost ? { localIp: String(payload.bridgeHost).trim() } : {}),
     ...(payload.backendUrl ? { backendUrl: String(payload.backendUrl).trim() } : {}),
     ...(Number.isFinite(Number(payload.bridgePort)) ? { bridgePort: Number(payload.bridgePort) } : {}),
     ...(Array.isArray(payload.capabilities) && payload.capabilities.length > 0
       ? { capabilities: payload.capabilities.map((c) => String(c).trim()).filter(Boolean) }
       : {}),
+    ...(Array.isArray(payload.networkAdapters)
+      ? { networkAdapters: payload.networkAdapters.slice(0, 12) }
+      : {}),
     ...(Number.isFinite(Number(payload.todaySyncedCount))
       ? { todaySyncedCount: Math.max(0, Number(payload.todaySyncedCount)) }
       : {}),
-    queuePending: Math.max(0, Number(payload.queuePending) || 0),
-    queueFailed: Math.max(0, Number(payload.queueFailed) || 0),
-    lastError: String(payload.lastError || '').trim(),
   };
 
-  if (update.queuePending === 0 && !update.lastError) {
+  // Separate bind address (e.g. 0.0.0.0) from real LAN IPv4 address
+  const rawBind = String(payload.bindAddress || '').trim();
+  const rawHost = String(payload.bridgeHost || '').trim();
+  const rawLan = String(payload.localIp || payload.lanIp || '').trim();
+
+  if (rawBind) {
+    update.bindAddress = rawBind;
+  } else if (isBindOrLoopbackAddress(rawHost)) {
+    update.bindAddress = rawHost;
+  }
+
+  if (isValidLanIpv4(rawLan)) {
+    update.localIp = rawLan;
+  } else if (isValidLanIpv4(rawHost)) {
+    update.localIp = rawHost;
+  }
+
+  // Only update queue counts / lastError when explicitly present in payload
+  // Prevents empty {} pings (e.g. GET /iclock/devices/allowed) from wiping real telemetry to 0
+  const hasQueuePending =
+    Object.prototype.hasOwnProperty.call(payload, 'queuePending') &&
+    payload.queuePending !== null &&
+    payload.queuePending !== undefined &&
+    Number.isFinite(Number(payload.queuePending));
+  const hasQueueFailed =
+    Object.prototype.hasOwnProperty.call(payload, 'queueFailed') &&
+    payload.queueFailed !== null &&
+    payload.queueFailed !== undefined &&
+    Number.isFinite(Number(payload.queueFailed));
+  const hasLastError = Object.prototype.hasOwnProperty.call(payload, 'lastError');
+
+  if (hasQueuePending) update.queuePending = Math.max(0, Number(payload.queuePending));
+  if (hasQueueFailed) update.queueFailed = Math.max(0, Number(payload.queueFailed));
+  if (hasLastError) update.lastError = String(payload.lastError || '').trim();
+
+  if (hasQueuePending && update.queuePending === 0 && (!hasLastError || !update.lastError)) {
     update.lastSyncAt = new Date();
+  }
+
+  const ops = { $set: update };
+  if (hasLastError && update.lastError) {
+    ops.$push = {
+      recentErrors: {
+        $each: [{ message: update.lastError, timestamp: new Date() }],
+        $slice: -10,
+      },
+    };
   }
 
   return BridgeRegistration.findByIdAndUpdate(
     bridgeId,
-    { $set: update },
+    ops,
     { returnDocument: 'after' }
   ).lean();
 }
