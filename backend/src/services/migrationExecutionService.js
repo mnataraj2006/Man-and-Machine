@@ -642,6 +642,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
     TrainerProfile.find({ tenantId }).populate('userId', 'name').select('_id userId').lean(),
   ]);
   const planByName = new Map(plans.map((p) => [String(p.name || '').trim().toLowerCase(), p]));
+  const pendingPlanCreates = new Map();
   const deviceBySerial = new Map(devices.map((d) => [String(d.serialNumber || '').trim().toUpperCase(), d]));
   const defaultDevice = devices.find((d) => String(d.branchId) === String(destBranchId) && d.isActive) || devices[0] || null;
   const branchByKey = new Map();
@@ -1272,38 +1273,61 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 if (!resolvedPlan) {
                   const targetName =
                     (planCfg && typeof planCfg === 'object' && planCfg.targetPlanName) || effectivePlanInput;
-                  resolvedPlan = planByName.get(targetName.toLowerCase()) || null;
+                  const planKeyLower = targetName.toLowerCase();
+                  resolvedPlan = planByName.get(planKeyLower) || null;
                   if (!resolvedPlan) {
-                    const { classifyPlanType } = require('../utils/planClassification');
-                    const inferredDays =
-                      rawStartDate && rawExpiryDate
-                        ? Math.max(1, Math.round((new Date(rawExpiryDate).getTime() - new Date(rawStartDate).getTime()) / 86400000) || 30)
-                        : 30;
-                    const finalDurationDays = Number(planCfg?.durationDays || d.membershipDuration || inferredDays);
-                    const rawCfgPrice = planCfg?.price;
-                    const hasExplicitPrice =
-                      rawCfgPrice !== undefined && rawCfgPrice !== null && rawCfgPrice !== '' && Number(rawCfgPrice) >= 0;
-                    const numericPrice = hasExplicitPrice ? Number(rawCfgPrice) : 0;
-                    const explicitFree = Boolean(planCfg?.isFree) && numericPrice === 0;
-                    const pricingStatus = explicitFree
-                      ? 'FREE'
-                      : numericPrice > 0
-                        ? 'CONFIGURED'
-                        : 'NEEDS_CONFIGURATION';
+                    if (pendingPlanCreates.has(planKeyLower)) {
+                      resolvedPlan = await pendingPlanCreates.get(planKeyLower);
+                    } else {
+                      const createPromise = (async () => {
+                        const existingDbPlan = await MembershipPlan.findOne({
+                          tenantId,
+                          name: new RegExp(`^${targetName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+                        }).lean();
+                        if (existingDbPlan) {
+                          plans.push(existingDbPlan);
+                          planByName.set(planKeyLower, existingDbPlan);
+                          return existingDbPlan;
+                        }
+                        const { classifyPlanType } = require('../utils/planClassification');
+                        const inferredDays =
+                          rawStartDate && rawExpiryDate
+                            ? Math.max(1, Math.round((new Date(rawExpiryDate).getTime() - new Date(rawStartDate).getTime()) / 86400000) || 30)
+                            : 30;
+                        const finalDurationDays = Number(planCfg?.durationDays || d.membershipDuration || inferredDays);
+                        const rawCfgPrice = planCfg?.price;
+                        const hasExplicitPrice =
+                          rawCfgPrice !== undefined && rawCfgPrice !== null && rawCfgPrice !== '' && Number(rawCfgPrice) >= 0;
+                        const numericPrice = hasExplicitPrice ? Number(rawCfgPrice) : 0;
+                        const explicitFree = Boolean(planCfg?.isFree) && numericPrice === 0;
+                        const pricingStatus = explicitFree
+                          ? 'FREE'
+                          : numericPrice > 0
+                            ? 'CONFIGURED'
+                            : 'NEEDS_CONFIGURATION';
 
-                    resolvedPlan = await MembershipPlan.create({
-                      tenantId,
-                      branchId: destBranchId,
-                      name: targetName,
-                      planType: classifyPlanType(finalDurationDays, planCfg?.planType),
-                      durationDays: finalDurationDays,
-                      price: numericPrice,
-                      isFree: explicitFree,
-                      pricingStatus,
-                      isActive: true,
-                    });
-                    plans.push(resolvedPlan);
-                    planByName.set(targetName.toLowerCase(), resolvedPlan);
+                        const created = await MembershipPlan.create({
+                          tenantId,
+                          branchId: destBranchId,
+                          name: targetName,
+                          planType: classifyPlanType(finalDurationDays, planCfg?.planType),
+                          durationDays: finalDurationDays,
+                          price: numericPrice,
+                          isFree: explicitFree,
+                          pricingStatus,
+                          isActive: true,
+                        });
+                        plans.push(created);
+                        planByName.set(planKeyLower, created);
+                        return created;
+                      })();
+                      pendingPlanCreates.set(planKeyLower, createPromise);
+                      try {
+                        resolvedPlan = await createPromise;
+                      } finally {
+                        pendingPlanCreates.delete(planKeyLower);
+                      }
+                    }
                   }
                 }
 
@@ -2813,7 +2837,9 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
         'progress.succeeded': processedCount,
         'progress.failed': failedCount,
         'progress.skipped': skippedCount,
-        'previewSummary.excludedCount': excludedCount,
+        ...(session.previewSummary && typeof session.previewSummary === 'object'
+          ? { 'previewSummary.excludedCount': excludedCount }
+          : { previewSummary: { excludedCount } }),
         'progress.completedAt': new Date(),
         'executionLease.ownerId': null,
         'executionLease.expiresAt': null,
