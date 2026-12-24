@@ -294,9 +294,47 @@ const UNIVERSAL_MEMBER_FIELDS = [
   },
 ];
 
+const MEMBERSHIP_EXTRA_FIELDS = [
+  {
+    key: 'sourceMembershipId',
+    label: 'Source Membership ID',
+    group: FIELD_GROUPS.MEMBERSHIP,
+    required: false,
+    aliases: ['membership_id', 'source_membership_id', 'subscription_id', 'enrollment_no', 'contract_id', 'package_id'],
+  },
+  {
+    key: 'memberRef',
+    label: 'Source Member Reference',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['member_ref', 'member_reference', 'source_member_ref', 'source_member_reference', 'source_member_id', 'member_code', 'client_ref', 'customer_id'],
+  },
+  {
+    key: 'freezeStartDate',
+    label: 'Freeze Start Date',
+    group: FIELD_GROUPS.MEMBERSHIP,
+    required: false,
+    aliases: ['freeze_start', 'freeze_start_date', 'frozen_from', 'pause_start', 'hold_start'],
+  },
+  {
+    key: 'freezeEndDate',
+    label: 'Freeze End Date',
+    group: FIELD_GROUPS.MEMBERSHIP,
+    required: false,
+    aliases: ['freeze_end', 'freeze_end_date', 'frozen_until', 'pause_end', 'hold_end'],
+  },
+  {
+    key: 'freezeReason',
+    label: 'Freeze / Suspension Reason',
+    group: FIELD_GROUPS.MEMBERSHIP,
+    required: false,
+    aliases: ['freeze_reason', 'hold_reason', 'suspension_reason', 'pause_reason'],
+  },
+];
+
 const FIELD_DEFINITIONS = {
   MEMBERS: UNIVERSAL_MEMBER_FIELDS,
-  MEMBERSHIPS: UNIVERSAL_MEMBER_FIELDS.map((f) => {
+  MEMBERSHIPS: [...MEMBERSHIP_EXTRA_FIELDS, ...UNIVERSAL_MEMBER_FIELDS].map((f) => {
     if (['planName', 'startDate', 'expiryDate'].includes(f.key)) {
       return { ...f, required: true };
     }

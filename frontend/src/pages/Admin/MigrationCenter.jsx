@@ -1780,6 +1780,50 @@ const sessionReqSeqRef = useRef(0);
                 onExportIssuesCsv={handleExportIssuesCsv}
               />
 
+              {reconciliationSummary?.byCategory &&
+                (reconciliationSummary.byCategory.MEMBERSHIPS > 0 ||
+                  reconciliationSummary.byCategory.EMPLOYEES > 0) && (
+                  <div className="px-3.5 py-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+                    <span className="font-semibold text-[var(--text-primary)]">Category Breakdown:</span>
+                    {Object.entries(reconciliationSummary.byCategory).map(([cat, cnt]) => (
+                      <span key={cat} className="text-[var(--text-secondary)]">
+                        <strong className="text-[var(--text-primary)]">{cnt}</strong> {cat.toLowerCase()}
+                      </span>
+                    ))}
+                    {reconciliationSummary.byCategory.MEMBERSHIPS > 0 && reconciliationSummary.membershipEligibility && (
+                      <>
+                        <span className="text-[var(--text-muted)]">|</span>
+                        <span className="text-emerald-700 font-medium">
+                          Active: {reconciliationSummary.membershipEligibility.active}
+                        </span>
+                        <span className="text-slate-600 font-medium">
+                          Expired: {reconciliationSummary.membershipEligibility.expired}
+                        </span>
+                        {reconciliationSummary.membershipEligibility.future > 0 && (
+                          <span className="text-sky-700 font-medium">
+                            Future: {reconciliationSummary.membershipEligibility.future}
+                          </span>
+                        )}
+                        {(reconciliationSummary.membershipEligibility.frozen + reconciliationSummary.membershipEligibility.suspended) > 0 && (
+                          <span className="text-amber-700 font-medium">
+                            Frozen/Suspended: {reconciliationSummary.membershipEligibility.frozen + reconciliationSummary.membershipEligibility.suspended}
+                          </span>
+                        )}
+                        {reconciliationSummary.membershipEligibility.unmatchedMembers > 0 && (
+                          <span className="text-rose-700 font-medium">
+                            Unmatched Members: {reconciliationSummary.membershipEligibility.unmatchedMembers}
+                          </span>
+                        )}
+                        {reconciliationSummary.membershipEligibility.dateConflicts > 0 && (
+                          <span className="text-amber-700 font-medium">
+                            Date/Status Conflicts: {reconciliationSummary.membershipEligibility.dateConflicts}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+
               {/* Membership Plan Reconciliation (Inline) */}
               {extractedPlans.length > 0 && (
                 <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-5 space-y-3">

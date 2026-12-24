@@ -17,6 +17,7 @@ const OutboxEvent = require('../models/OutboxEvent');
 const MigrationSession = require('../models/MigrationSession');
 const MigrationStagingRecord = require('../models/MigrationStagingRecord');
 const memberIdService = require('./memberIdService');
+const { evaluateImportedMembershipStatus } = require('./migrationReconciliationService');
 const biometricCompatibilityService = require('./biometricCompatibilityService');
 const { syncEnrollmentDeviceUser, admsRemoteAdapter } = require('./biometricDeviceSyncService');
 const { processOutboxBatch } = require('./outboxService');
@@ -1435,24 +1436,83 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               );
             }
           } else if (category === 'MEMBERSHIPS') {
-            const profile = rec.matchedClientProfileId
+            const memberRefStr = String(d.memberRef || d.legacyMemberId || d.biometricPin || '').trim();
+            let profile = rec.matchedClientProfileId
               ? await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId }).lean()
-              : await resolveMemberProfile(d.memberRef);
-            if (!profile) throw new Error(`Member not found for reference "${d.memberRef}".`);
+              : null;
 
-            const mappedPlanId = session.config?.planMappings?.[d.planName];
-            const plan = (mappedPlanId && plans.find((p) => String(p._id) === String(mappedPlanId))) ||
-              planByName.get(String(d.planName || '').trim().toLowerCase()) ||
+            if (!profile && memberRefStr) {
+              // Priority: 1. exact legacyMemberId -> 2. exact clientId -> 3. verified BiometricUserMapping PIN
+              // Never auto-link solely by phone number during membership execution!
+              profile = await ClientProfile.findOne({
+                tenantId,
+                $or: [
+                  { legacyMemberId: memberRefStr.toUpperCase() },
+                  { clientId: memberRefStr },
+                ],
+              }).lean();
+              if (!profile && d.biometricPin) {
+                const bioMap = await BiometricUserMapping.findOne({
+                  tenantId,
+                  biometricUserId: String(d.biometricPin).trim(),
+                  status: 'ACTIVE',
+                  subjectType: { $in: ['CLIENT', null] },
+                }).select('clientProfileId').lean();
+                if (bioMap?.clientProfileId) {
+                  profile = await ClientProfile.findOne({ _id: bioMap.clientProfileId, tenantId }).lean();
+                }
+              }
+            }
+
+            if (!profile) {
+              throw new Error(`Member not found for membership reference "${memberRefStr || 'missing'}".`);
+            }
+
+            const planKey = String(d.planName || '').trim();
+            const rawPlanMapping =
+              session.config?.planMappings?.[planKey] ??
+              session.config?.planMappings?.[planKey.toLowerCase()] ??
               null;
+            let plan = null;
+            if (typeof rawPlanMapping === 'string') {
+              plan = plans.find((p) => String(p._id) === String(rawPlanMapping)) || null;
+            } else if (rawPlanMapping && typeof rawPlanMapping === 'object') {
+              if (rawPlanMapping.action === 'SKIP') {
+                queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
+                batchSkipped += 1;
+                return;
+              }
+              if (rawPlanMapping.action === 'MAP_EXISTING' && rawPlanMapping.targetPlanId) {
+                plan = plans.find((p) => String(p._id) === String(rawPlanMapping.targetPlanId)) || null;
+              }
+            }
+            if (!plan && planKey) {
+              plan = planByName.get(planKey.toLowerCase()) || null;
+            }
 
-            const status = d.status || (d.expiryDate && new Date(d.expiryDate) < new Date() ? 'EXPIRED' : 'ACTIVE');
+            const evalStatus = evaluateImportedMembershipStatus({
+              startDate: d.startDate,
+              expiryDate: d.expiryDate,
+              importedStatus: d.importedStatus || d.status || d.membershipStatus || '',
+              freezeStartDate: d.freezeStartDate,
+              freezeEndDate: d.freezeEndDate,
+              timezone: session.config?.timezone || 'Asia/Kolkata',
+            });
+            const status = evalStatus.status;
             const resolvedPlanName = plan?.name || d.planName;
+            const sourceMembershipId = String(d.sourceMembershipId || '').trim();
             const memCanonicalKey = rec.sourceIdentityKey || rec.fingerprint;
-            const memIdempotencyKey = memCanonicalKey ? `mig-mem:${memCanonicalKey}` : undefined;
+            const memIdempotencyKey = sourceMembershipId
+              ? `mig-mem-id:${sourceMembershipId.toUpperCase()}`
+              : memCanonicalKey
+                ? `mig-mem:${memCanonicalKey}`
+                : undefined;
+
             const existingMembership = await Membership.findOne({
               tenantId,
               $or: [
                 ...(memIdempotencyKey ? [{ idempotencyKey: memIdempotencyKey }] : []),
+                ...(sourceMembershipId ? [{ sourceMembershipId }] : []),
                 {
                   clientProfileId: profile._id,
                   planName: resolvedPlanName,
@@ -1462,10 +1522,33 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               ],
             }).lean();
             if (existingMembership) {
-              queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
+              queueStagingUpdate(rec._id, {
+                executionStatus: 'SKIPPED',
+                createdTargetModel: 'Membership',
+                createdTargetId: existingMembership._id,
+              });
               batchSkipped += 1;
               return;
             }
+
+            const computedDurationDays =
+              d.membershipDuration ||
+              (d.startDate && d.expiryDate
+                ? Math.max(1, Math.round((new Date(d.expiryDate) - new Date(d.startDate)) / 86400000))
+                : plan?.durationDays || 30);
+
+            const freezeHistory =
+              d.freezeStartDate || evalStatus.eligibilityStatus === 'FROZEN'
+                ? [
+                    {
+                      action: 'FREEZE',
+                      frozenAt: d.freezeStartDate || d.startDate || null,
+                      resumedAt: d.freezeEndDate || null,
+                      reason: d.freezeReason || 'Imported freeze status',
+                    },
+                  ]
+                : [];
+
             const fin = buildMigratedMembershipFinancials(d, plan, { defaultPaidToAmount: true });
             const m = await Membership.create({
               tenantId,
@@ -1476,7 +1559,14 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               planName: resolvedPlanName,
               startDate: d.startDate,
               expiryDate: d.expiryDate,
+              durationDays: computedDurationDays,
               status,
+              eligibilityStatus: evalStatus.eligibilityStatus,
+              sourceMembershipId,
+              sourceMemberId: String(d.memberRef || d.legacyMemberId || profile.legacyMemberId || profile.clientId || '').trim(),
+              sourcePlatform: String(session.sourcePlatform || session.config?.sourcePlatform || '').trim(),
+              migrationSessionId: session._id,
+              ...(freezeHistory.length > 0 ? { freezeHistory } : {}),
               ...(memIdempotencyKey ? { idempotencyKey: memIdempotencyKey } : {}),
               ...fin,
             });
