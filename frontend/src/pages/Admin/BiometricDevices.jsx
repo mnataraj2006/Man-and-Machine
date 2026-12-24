@@ -1358,7 +1358,7 @@ export default function BiometricDevices({ onNavigate = null }) {
   const hasActiveConnect = bridges.some((b) => b.status === 'ACTIVE');
 
   return (
-    <div className="space-y-5 min-w-0">
+    <div className="space-y-4 min-w-0">
       {/* 1. Compact Page Header */}
       <AdminPageHeader
         title="Biometric Devices"

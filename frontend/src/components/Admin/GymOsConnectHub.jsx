@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Computer,
   Copy,
   Download,
@@ -9,6 +11,7 @@ import {
   FileText,
   HardDriveDownload,
   KeyRound,
+  MoreVertical,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
@@ -156,6 +159,8 @@ export default function GymOsConnectHub({
   const [revealedPairingCode, setRevealedPairingCode] = useState('');
   const [busyAction, setBusyAction] = useState(false);
   const [confirmUnpairBridge, setConfirmUnpairBridge] = useState(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const scopedBridges = useMemo(() => {
     if (!selectedBranch || selectedBranch === 'ALL') return bridges;
@@ -321,12 +326,12 @@ export default function GymOsConnectHub({
   return (
     <section
       aria-label="GymOS Connect"
-      className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3 space-y-3"
+      className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-2.5 space-y-2.5"
     >
-      {/* Compact Horizontal Status Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* Compact Horizontal Status Bar (collapsed by default) */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-primary)]/25 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-primary)]/25 flex items-center justify-center shrink-0">
             <Computer className="w-4 h-4 text-[var(--accent-primary)]" />
           </div>
           <div className="min-w-0">
@@ -349,16 +354,23 @@ export default function GymOsConnectHub({
                   <Sparkles className="w-3 h-3" /> v{latestVersion} available
                 </span>
               )}
+              {state.key === 'DISCONNECTED' && state.primaryBridge && (
+                <span className="text-[11px] text-[#FF6A5E] font-medium">
+                  · {state.primaryBridge.bridgeName || state.primaryBridge.computerName || 'Reception PC'} unreachable
+                </span>
+              )}
             </div>
-            <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               {state.primaryBridge
-                ? `${state.primaryBridge.computerName || 'Reception PC'} · ${state.primaryBridge.branchId?.city || state.primaryBridge.branchId?.name || 'Branch'} · v${state.primaryBridge.appVersion || latestVersion || '—'}${state.primaryBridge.lastHeartbeatAt ? ` · Last seen ${formatTimestamp(state.primaryBridge.lastHeartbeatAt)}` : ''}`
-                : 'Connect your reception PC to enable automated attendance and device synchronization.'}
+                ? `${state.primaryBridge.bridgeName || state.primaryBridge.computerName || 'Reception PC'} · ${state.primaryBridge.branchId?.city || state.primaryBridge.branchId?.name || 'All Branches'} · ${installedVersion ? `v${installedVersion}` : 'Version pending'}${state.primaryBridge.lastHeartbeatAt || bridgeState?.lastBridgeHeartbeatAt ? ` · Last connected ${formatTimestamp(state.primaryBridge.lastHeartbeatAt || bridgeState?.lastBridgeHeartbeatAt)}` : ''}`
+                : multiBranchSummary
+                  ? `${multiBranchSummary.totalConfigured} configured · ${multiBranchSummary.connectedCount} connected${multiBranchSummary.branchesNeedingSetup.length > 0 ? ` · Setup needed: ${multiBranchSummary.branchesNeedingSetup.map((b) => b.city || b.name).join(', ')}` : ''}`
+                  : 'Connect your reception PC to enable automated attendance and device sync.'}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
           {state.key === 'NOT_CONFIGURED' || state.key === 'REVOKED' ? (
             <>
               <button
@@ -399,6 +411,85 @@ export default function GymOsConnectHub({
               </button>
             </>
           )}
+
+          <button
+            type="button"
+            aria-expanded={detailsOpen}
+            onClick={() => setDetailsOpen((v) => !v)}
+            className="h-[34px] px-2.5 rounded-[4px] border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+          >
+            <span>{detailsOpen ? 'Hide Details' : 'View Details'}</span>
+            {detailsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="GymOS Connect actions"
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              onClick={() => setMenuOpen((v) => !v)}
+              className="w-[34px] h-[34px] flex items-center justify-center rounded-[4px] border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              <MoreVertical className="w-4 h-4" />
+            </button>
+            {menuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full mt-1.5 z-30 w-52 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] shadow-lg py-1 overflow-hidden"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => { setMenuOpen(false); setReleaseModalTab('guide'); }}
+                  className="w-full min-h-[34px] px-3 py-1.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                >
+                  Installation Guide
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => { setMenuOpen(false); setReleaseModalTab('requirements'); }}
+                  className="w-full min-h-[34px] px-3 py-1.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                >
+                  System Requirements
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => { setMenuOpen(false); setReleaseModalTab('notes'); }}
+                  className="w-full min-h-[34px] px-3 py-1.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                >
+                  Release Notes
+                </button>
+                {state.primaryBridge && state.key !== 'REVOKED' && (
+                  <>
+                    <div className="my-1 border-t border-[var(--border-secondary)]" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={busyAction}
+                      onClick={() => { setMenuOpen(false); handleReplaceComputer(); }}
+                      className="w-full min-h-[34px] px-3 py-1.5 flex items-center gap-2 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      Replace Computer
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={busyAction}
+                      onClick={() => { setMenuOpen(false); setConfirmUnpairBridge(state.primaryBridge); }}
+                      className="w-full min-h-[34px] px-3 py-1.5 flex items-center gap-2 text-left text-xs font-semibold text-[#FF493B] hover:bg-[var(--accent-soft)] cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-[#FF493B]" />
+                      Unpair Computer
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -490,155 +581,112 @@ export default function GymOsConnectHub({
         </div>
       )}
 
-      {state.key === 'DISCONNECTED' && state.primaryBridge && (
-        <div className="rounded-lg border border-[#F03B2E]/30 bg-[#F03B2E]/5 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <p className="text-xs font-semibold text-[#FF6A5E]">
-              {state.primaryBridge.bridgeName || 'Reception Computer'} is currently unreachable
-            </p>
-            <p className="text-xs text-[#9CA0A8]">
-              Last successful heartbeat: {formatTimestamp(state.primaryBridge.lastHeartbeatAt || bridgeState?.lastBridgeHeartbeatAt)}. Verify the reception PC is powered on, connected to the internet, and GymOS Connect is running.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenDiagnostics}
-            className="px-3 py-1.5 rounded-lg border border-[#F03B2E]/40 bg-[#F03B2E]/10 text-[#FF6A5E] text-xs font-medium shrink-0 cursor-pointer"
-          >
-            Troubleshoot
-          </button>
-        </div>
-      )}
-
-      {(state.key === 'CONNECTED' || state.key === 'SYNCHRONIZING' || state.key === 'CONNECTION_UNSTABLE' || state.key === 'CONNECTING' || state.key === 'DISCONNECTED') &&
-        state.primaryBridge && (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              <div className="rounded-lg border border-[#24242C] bg-[#111114] p-2.5">
-                <span className="text-[11px] text-[#9CA0A8] block">Computer</span>
-                <span className="text-xs font-medium text-[#F5F5F7] truncate block">
-                  {state.primaryBridge.bridgeName || 'Reception PC'}
+      {/* Expandable Technical Details (collapsed by default) */}
+      {detailsOpen && (
+        <div className="pt-2.5 border-t border-[var(--border-secondary)] space-y-2.5">
+          {state.primaryBridge && (
+            <div className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 text-xs">
+              <div className="px-3 py-2">
+                <span className="text-[11px] text-[var(--text-muted)] block">Computer</span>
+                <span className="font-medium text-[var(--text-primary)] block">
+                  {state.primaryBridge.bridgeName || state.primaryBridge.computerName || 'Reception PC'}
                 </span>
               </div>
-              <div className="rounded-lg border border-[#24242C] bg-[#111114] p-2.5">
-                <span className="text-[11px] text-[#9CA0A8] block">Connected branch</span>
-                <span className="text-xs font-medium text-[#F5F5F7] truncate block">
+              <div className="px-3 py-2">
+                <span className="text-[11px] text-[var(--text-muted)] block">Branch</span>
+                <span className="font-medium text-[var(--text-primary)] block">
                   {state.primaryBridge.branchId?.city || state.primaryBridge.branchId?.name || 'All Branches'}
                 </span>
               </div>
-              <div className="rounded-lg border border-[#24242C] bg-[#111114] p-2.5">
-                <span className="text-[11px] text-[#9CA0A8] block">Installed version</span>
-                <span className="text-xs font-medium text-[#F5F5F7] block">
+              <div className="px-3 py-2">
+                <span className="text-[11px] text-[var(--text-muted)] block">Installed version</span>
+                <span className="font-medium text-[var(--text-primary)] block">
                   {installedVersion ? `v${installedVersion}` : 'Not reported yet'}
                 </span>
               </div>
-              <div className="rounded-lg border border-[#24242C] bg-[#111114] p-2.5">
-                <span className="text-[11px] text-[#9CA0A8] block">Last heartbeat</span>
-                <span className="text-xs font-medium text-[#F5F5F7] block">
+              <div className="px-3 py-2">
+                <span className="text-[11px] text-[var(--text-muted)] block">Last heartbeat</span>
+                <span className="font-medium text-[var(--text-primary)] block">
                   {formatTimestamp(state.primaryBridge.lastHeartbeatAt || bridgeState?.lastBridgeHeartbeatAt)}
                 </span>
               </div>
-              <div className="rounded-lg border border-[#24242C] bg-[#111114] p-2.5">
-                <span className="text-[11px] text-[#9CA0A8] block">Assigned devices</span>
-                <span className="text-xs font-medium text-[#F5F5F7] block">{assignedDevicesCount}</span>
+              <div className="px-3 py-2">
+                <span className="text-[11px] text-[var(--text-muted)] block">Assigned devices</span>
+                <span className="font-medium text-[var(--text-primary)] tabular-nums block">{assignedDevicesCount}</span>
               </div>
-              <div className="rounded-lg border border-[#24242C] bg-[#111114] p-2.5">
-                <span className="text-[11px] text-[#9CA0A8] block">Queue (Pending / Failed)</span>
-                <span className="text-xs font-medium text-[#F5F5F7] block">
+              <div className="px-3 py-2">
+                <span className="text-[11px] text-[var(--text-muted)] block">Queue (Pending / Failed)</span>
+                <span className="font-medium text-[var(--text-primary)] tabular-nums block">
                   {queuePendingDisplay} / {queueFailedDisplay}
                 </span>
               </div>
             </div>
+          )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={busyAction}
-                  onClick={handleReplaceComputer}
-                  className="px-3 py-1.5 rounded-lg border border-[#2A2A32] bg-[#1E1E24] hover:bg-[#2A2A32] text-xs font-medium text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" /> Replace Computer
-                </button>
-                <button
-                  type="button"
-                  disabled={busyAction}
-                  onClick={() => setConfirmUnpairBridge(state.primaryBridge)}
-                  className="px-3 py-1.5 rounded-lg border border-[#F03B2E]/30 bg-[#F03B2E]/10 hover:bg-[#F03B2E]/20 text-xs font-medium text-[#FF6A5E] inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Unpair Computer
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-      {/* Multi-Branch Connection Summary (All Branches view) */}
-      {multiBranchSummary && (
-        <div className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-3 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="text-[var(--text-muted)]">
-              Configured connections: <strong className="text-[var(--text-primary)]">{multiBranchSummary.totalConfigured}</strong>
-            </span>
-            <span className="text-emerald-500">
-              Connected: <strong>{multiBranchSummary.connectedCount}</strong>
-            </span>
-            <span className="text-[var(--text-muted)]">
-              Disconnected: <strong className="text-[var(--text-primary)]">{multiBranchSummary.disconnectedCount}</strong>
-            </span>
-            {multiBranchSummary.branchesNeedingSetup.length > 0 && (
-              <span className="text-amber-500">
-                Branches needing setup:{' '}
-                <strong>{multiBranchSummary.branchesNeedingSetup.map((b) => b.city || b.name).join(', ')}</strong>
+          {multiBranchSummary && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-muted)]">
+              <span>
+                Configured connections: <strong className="text-[var(--text-primary)]">{multiBranchSummary.totalConfigured}</strong>
               </span>
-            )}
+              <span className="text-emerald-500">
+                Connected: <strong>{multiBranchSummary.connectedCount}</strong>
+              </span>
+              <span>
+                Disconnected: <strong className="text-[var(--text-primary)]">{multiBranchSummary.disconnectedCount}</strong>
+              </span>
+              {multiBranchSummary.branchesNeedingSetup.length > 0 && (
+                <span className="text-amber-500">
+                  Branches needing setup:{' '}
+                  <strong>{multiBranchSummary.branchesNeedingSetup.map((b) => b.city || b.name).join(', ')}</strong>
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span>
+                Latest release: <strong className="text-[var(--text-primary)]">v{releaseInfo?.version || '2.0.0'}</strong>
+              </span>
+              <span>Size: {formatBytes(releaseInfo?.sizeBytes)}</span>
+              <span>Released: {releaseInfo?.releaseDate || 'Not available'}</span>
+              <span>OS: {releaseInfo?.supportedOs || 'Windows 10 / 11 (64-bit)'}</span>
+              <span>
+                Signature:{' '}
+                {releaseInfo?.signed ? (
+                  <span className="text-emerald-500">Digitally signed</span>
+                ) : (
+                  <span>Unsigned internal build</span>
+                )}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setReleaseModalTab('guide')}
+                className="text-xs font-medium text-[var(--text-primary)] hover:text-[var(--accent-primary)] underline cursor-pointer"
+              >
+                Installation Guide
+              </button>
+              <button
+                type="button"
+                onClick={() => setReleaseModalTab('requirements')}
+                className="text-xs font-medium text-[var(--text-primary)] hover:text-[var(--accent-primary)] underline cursor-pointer"
+              >
+                System Requirements
+              </button>
+              <button
+                type="button"
+                onClick={() => setReleaseModalTab('notes')}
+                className="text-xs font-medium text-[var(--text-primary)] hover:text-[var(--accent-primary)] underline cursor-pointer"
+              >
+                Release Notes
+              </button>
+            </div>
           </div>
         </div>
       )}
-
-      {/* Installer Release Metadata & Supporting Actions Footer */}
-      <div className="pt-2 border-t border-[var(--border-secondary)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span>
-            Latest release: <strong className="text-[var(--text-primary)]">v{releaseInfo?.version || '2.0.0'}</strong>
-          </span>
-          <span>Size: {formatBytes(releaseInfo?.sizeBytes)}</span>
-          <span>Released: {releaseInfo?.releaseDate || 'Not available'}</span>
-          <span>OS: {releaseInfo?.supportedOs || 'Windows 10 / 11 (64-bit)'}</span>
-          <span>
-            Signature:{' '}
-            {releaseInfo?.signed ? (
-              <span className="text-emerald-400">Digitally signed</span>
-            ) : (
-              <span>Unsigned internal build</span>
-            )}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setReleaseModalTab('guide')}
-            className="text-xs font-medium text-[#F5F5F7] hover:text-[#F03B2E] underline cursor-pointer"
-          >
-            Installation Guide
-          </button>
-          <button
-            type="button"
-            onClick={() => setReleaseModalTab('requirements')}
-            className="text-xs font-medium text-[#F5F5F7] hover:text-[#F03B2E] underline cursor-pointer"
-          >
-            System Requirements
-          </button>
-          <button
-            type="button"
-            onClick={() => setReleaseModalTab('notes')}
-            className="text-xs font-medium text-[#F5F5F7] hover:text-[#F03B2E] underline cursor-pointer"
-          >
-            Release Notes
-          </button>
-        </div>
-      </div>
 
       {/* Release Details / Guide Modal */}
       {releaseModalTab && (
