@@ -350,6 +350,9 @@ const generateMigrationPreview = async ({ sessionId, tenantId, actorUserId = nul
   const records = await MigrationStagingRecord.find({ sessionId: session._id, tenantId }).lean();
 
   const summary = {
+    sourcePlatform: session.sourcePlatform || session.config?.sourcePlatform || 'GENERIC_SPREADSHEET',
+    fileCount: (session.sources || []).length,
+    byCategory: {},
     totalRecords: records.length,
     validRecords: 0,
     invalidRecords: 0,
@@ -379,6 +382,8 @@ const generateMigrationPreview = async ({ sessionId, tenantId, actorUserId = nul
   };
 
   for (const r of records) {
+    const catKey = r.category || 'MEMBERS';
+    summary.byCategory[catKey] = (summary.byCategory[catKey] || 0) + 1;
     if (r.validationStatus === 'INVALID') {
       summary.invalidRecords += 1;
       continue;
@@ -689,12 +694,12 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
   const CATEGORY_ORDER = [
     'MEMBERSHIP_PLANS',
     'MEMBERS',
-    'BIOMETRIC_MAPPINGS',
     'TRAINERS',
     'EMPLOYEES',
     'MEMBERSHIPS',
     'PAYMENTS',
     'ATTENDANCE',
+    'BIOMETRIC_MAPPINGS',
   ];
   let maxNumericImported = 0;
 

@@ -40,11 +40,24 @@ import DeviceConnectivityBadge, { resolveDeviceConnectivity } from '../../compon
 import { formatMigrationStatus, toneClasses } from '../../utils/migrationStatus.js';
 
 const STEPS = [
-  { id: 1, label: 'Upload file', title: 'Upload file' },
-  { id: 2, label: 'Map & validate records', title: 'Map and review records' },
-  { id: 3, label: 'Configure branch & devices', title: 'Select branch and devices' },
+  { id: 1, label: 'Setup & upload files', title: 'Setup and upload files' },
+  { id: 2, label: 'Map & reconcile', title: 'Map and reconcile records' },
+  { id: 3, label: 'Branch & devices', title: 'Select branch and devices' },
   { id: 4, label: 'Review & confirm', title: 'Review and confirm' },
-  { id: 5, label: 'Import & results', title: 'Migration results' },
+  { id: 5, label: 'Progress & results', title: 'Migration progress and results' },
+];
+
+const SOURCE_PLATFORMS = [
+  { value: 'GENERIC_SPREADSHEET', label: 'Generic Excel / CSV' },
+  { value: 'GYM_PRO', label: 'GymPro / Legacy Gym Software' },
+  { value: 'ESSL_BIOMETRIC', label: 'eSSL / ZKTeco Export' },
+  { value: 'CUSTOM', label: 'Custom / Other Platform' },
+];
+
+const MIGRATION_MODES = [
+  { value: 'COMPLETE', label: 'Complete Gym Migration', desc: 'Plans, members, memberships & employees together' },
+  { value: 'SELECTIVE', label: 'Selective Migration', desc: 'Import only the categories you choose' },
+  { value: 'INCREMENTAL', label: 'Incremental Migration', desc: 'Add new files against existing GymOS records' },
 ];
 
 const CATEGORIES = [
@@ -112,6 +125,8 @@ export default function MigrationCenter() {
   const [uploadWarnings, setUploadWarnings] = useState([]);
   const [selectedMappingSourceId, setSelectedMappingSourceId] = useState('');
   const [uploadCategory, setUploadCategory] = useState('MEMBERS');
+  const [sourcePlatform, setSourcePlatform] = useState('GENERIC_SPREADSHEET');
+  const [migrationMode, setMigrationMode] = useState('COMPLETE');
   const [uploadSheetName, setUploadSheetName] = useState('');
   const [uploadHeaderRow, setUploadHeaderRow] = useState('');
   const [showAdvancedUpload, setShowAdvancedUpload] = useState(false);
@@ -394,6 +409,7 @@ const sessionReqSeqRef = useRef(0);
         const created = await migrationService.createSession({
           name: sessionName,
           scenario: 'SOFTWARE_AND_DEVICE',
+          sourcePlatform,
           branchId,
         });
         sess = created.session;
@@ -1588,9 +1604,55 @@ const sessionReqSeqRef = useRef(0);
             </div>
           )}
 
-          {/* STEP 1: UPLOAD REPORT */}
+          {/* STEP 1: SETUP & MULTI-FILE UPLOAD */}
           {step === 1 && (
             <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-5 sm:p-6 space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pb-4 border-b border-[var(--border-secondary)]">
+                <div>
+                  <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Migration Mode</label>
+                  <select
+                    value={migrationMode}
+                    onChange={(e) => setMigrationMode(e.target.value)}
+                    className="w-full min-h-[38px] px-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] text-[13px] text-[var(--text-primary)]"
+                  >
+                    {MIGRATION_MODES.map((m) => (
+                      <option key={m.value} value={m.value}>{m.label}</option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                    {MIGRATION_MODES.find((m) => m.value === migrationMode)?.desc}
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Source Platform</label>
+                  <select
+                    value={sourcePlatform}
+                    onChange={(e) => setSourcePlatform(e.target.value)}
+                    className="w-full min-h-[38px] px-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] text-[13px] text-[var(--text-primary)]"
+                  >
+                    {SOURCE_PLATFORMS.map((p) => (
+                      <option key={p.value} value={p.value}>{p.label}</option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                    Scopes source IDs so records from different platforms never collide.
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Data Category</label>
+                  <select
+                    value={uploadCategory}
+                    onChange={(e) => setUploadCategory(e.target.value)}
+                    className="w-full min-h-[38px] px-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] text-[13px] text-[var(--text-primary)]"
+                  >
+                    {CATEGORIES.map((c) => <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>)}
+                  </select>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                    Upload multiple split files per category — no manual Excel merging needed.
+                  </p>
+                </div>
+              </div>
+
               <MigrationFileDropzone
                 multiple={true}
                 files={uploadFiles}
@@ -2576,6 +2638,20 @@ const sessionReqSeqRef = useRef(0);
 
               <div className="p-4 rounded-md bg-[var(--bg-secondary)] border border-[var(--border-primary)] space-y-2 text-xs text-[var(--text-secondary)]">
                 <div>
+                  <strong>Source platform:</strong>{' '}
+                  {preview?.sourcePlatform || activeSession.sourcePlatform || 'GENERIC_SPREADSHEET'}
+                  {' · '}
+                  <strong>Files:</strong> {preview?.fileCount ?? (activeSession.sources || []).length}
+                </div>
+                {preview?.byCategory && Object.keys(preview.byCategory).length > 0 && (
+                  <div>
+                    <strong>Category breakdown:</strong>{' '}
+                    {Object.entries(preview.byCategory)
+                      .map(([cat, cnt]) => `${cat.replace(/_/g, ' ')}: ${cnt}`)
+                      .join(' · ')}
+                  </div>
+                )}
+                <div>
                   <strong>Selected branch:</strong>{' '}
                   {branches.find((b) => b._id === selectedBranchId)?.name || 'Selected Branch'}
                 </div>
@@ -2593,12 +2669,20 @@ const sessionReqSeqRef = useRef(0);
                   Create {preview?.newMembers ?? counts.newMems} new member(s), reconcile {preview?.existingMembers ?? counts.existing} existing member(s), import {preview?.membershipsToImport ?? 0} membership(s) and {preview?.paymentsToImport ?? 0} payment(s), preserving original Member IDs and biometric PINs.
                 </div>
                 <div>
-                  <strong>Expected biometric synchronization actions:</strong>{' '}
-                  {!syncBiometrics || selectedDeviceIds.length === 0
-                    ? 'No device commands will be queued.'
-                    : 'Reconcile existing device users without overwriting fingerprints/face templates, and queue missing device users for synchronization.'}
+                  <strong>Safety guarantees:</strong>{' '}
+                  Historical imports never initiate payment collection, actual refunds, or WhatsApp/SMS messages. Database migration status and physical biometric synchronization status are tracked separately.
                 </div>
               </div>
+
+              {(preview?.recordsRequiringReview ?? 0) > 0 && (
+                <div className="rounded-md border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-700" />
+                  <span>
+                    <strong>{preview.recordsRequiringReview} record(s) still require manual review.</strong>{' '}
+                    Return to Step 2 (Map &amp; reconcile) to resolve or skip them before starting execution.
+                  </span>
+                </div>
+              )}
 
               <div className="flex justify-between pt-2">
                 <button
@@ -2610,9 +2694,15 @@ const sessionReqSeqRef = useRef(0);
                 </button>
                 <button
                   type="button"
-                  disabled={busy || executionAvailability?.available === false}
+                  disabled={busy || executionAvailability?.available === false || (preview?.recordsRequiringReview ?? 0) > 0}
                   onClick={handleConfirmAndMigrate}
-                  title={executionAvailability?.available === false ? (executionAvailability?.userMessage || 'Migration service temporarily unavailable') : ''}
+                  title={
+                    (preview?.recordsRequiringReview ?? 0) > 0
+                      ? 'Resolve pending conflicts in Step 2 before starting'
+                      : executionAvailability?.available === false
+                        ? (executionAvailability?.userMessage || 'Migration service temporarily unavailable')
+                        : ''
+                  }
                   className="px-5 py-2 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Play className="w-3.5 h-3.5" />
