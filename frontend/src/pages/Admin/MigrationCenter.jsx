@@ -886,21 +886,21 @@ const sessionReqSeqRef = useRef(0);
 
   return (
     <div
-      className="bg-white text-slate-900 rounded-xl border border-slate-200 p-4 sm:p-6 space-y-5 min-w-0"
+      className="bg-[var(--bg-card)] text-[var(--text-primary)] rounded-xl border border-[var(--border-primary)] p-4 sm:p-6 space-y-5 min-w-0"
       style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
     >
       {/* Compact Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-baseline gap-2.5">
-            <h1 className="text-[26px] sm:text-[28px] font-bold text-slate-900 tracking-tight leading-tight">
+            <h1 className="text-[26px] sm:text-[28px] font-bold text-[var(--text-primary)] tracking-tight leading-tight">
               Migration Center
             </h1>
-            <span className="text-[13px] font-medium text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-md">
+            <span className="text-[13px] font-medium text-[var(--text-muted)] bg-[var(--bg-elevated)] px-2.5 py-0.5 rounded-md">
               {sessions.length} session{sessions.length === 1 ? '' : 's'}
             </span>
           </div>
-          <p className="text-[13px] text-slate-600 mt-1">
+          <p className="text-[13px] text-[var(--text-secondary)] mt-1">
             Import members, employees, and historical financial records while preserving original IDs and biometric PINs.
           </p>
         </div>
@@ -922,38 +922,38 @@ const sessionReqSeqRef = useRef(0);
                 <ChevronDown className="w-3.5 h-3.5" />
               </button>
               {newMigrationMenuOpen && (
-                <div className="absolute right-0 top-full mt-1.5 w-64 bg-white border border-slate-200 rounded-lg shadow-lg z-50 py-1">
+                <div className="absolute right-0 top-full mt-1.5 w-64 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-lg z-50 py-1">
                   <button
                     type="button"
                     onClick={() => startMigrationForType('MEMBERS')}
-                    className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2.5 text-[13px] text-slate-800 cursor-pointer"
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2.5 text-[13px] text-[var(--text-primary)] cursor-pointer"
                   >
                     <Users className="w-4 h-4 text-[var(--accent-primary)]" />
                     <div>
                       <div className="font-semibold">Member Migration</div>
-                      <div className="text-[11px] text-slate-500">Profiles, plans &amp; biometric PINs</div>
+                      <div className="text-[11px] text-[var(--text-muted)]">Profiles, plans &amp; biometric PINs</div>
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={() => startMigrationForType('STAFF')}
-                    className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2.5 text-[13px] text-slate-800 cursor-pointer border-t border-slate-100"
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2.5 text-[13px] text-[var(--text-primary)] cursor-pointer border-t border-slate-100"
                   >
                     <UserCheck className="w-4 h-4 text-[var(--accent-primary)]" />
                     <div>
                       <div className="font-semibold">Employee Migration</div>
-                      <div className="text-[11px] text-slate-500">Staff roster, roles &amp; device sync</div>
+                      <div className="text-[11px] text-[var(--text-muted)]">Staff roster, roles &amp; device sync</div>
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={() => startMigrationForType('FINANCE')}
-                    className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2.5 text-[13px] text-slate-800 cursor-pointer border-t border-slate-100"
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2.5 text-[13px] text-[var(--text-primary)] cursor-pointer border-t border-slate-100"
                   >
                     <Receipt className="w-4 h-4 text-[var(--accent-primary)]" />
                     <div>
                       <div className="font-semibold">Payments &amp; Invoices</div>
-                      <div className="text-[11px] text-slate-500">Historical ledger &amp; balances</div>
+                      <div className="text-[11px] text-[var(--text-muted)]">Historical ledger &amp; balances</div>
                     </div>
                   </button>
                 </div>
@@ -998,7 +998,7 @@ const sessionReqSeqRef = useRef(0);
             <button
               type="button"
               onClick={loadInitialData}
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[13px] font-medium text-slate-700 cursor-pointer"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[13px] font-medium text-[var(--text-secondary)] cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Refresh</span>
@@ -1013,13 +1013,13 @@ const sessionReqSeqRef = useRef(0);
                   setAdvancedMenuOpen((o) => !o);
                   setNewMigrationMenuOpen(false);
                 }}
-                className="min-h-[38px] px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[13px] font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[38px] px-3 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[13px] font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <span>Advanced Actions</span>
                 <ChevronDown className="w-3.5 h-3.5" />
               </button>
               {advancedMenuOpen && (
-                <div className="absolute right-0 top-full mt-1.5 w-60 bg-white border border-slate-200 rounded-lg shadow-lg z-50 py-1">
+                <div className="absolute right-0 top-full mt-1.5 w-60 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-lg z-50 py-1">
                   <button
                     type="button"
                     onClick={async () => {
@@ -1039,7 +1039,7 @@ const sessionReqSeqRef = useRef(0);
                         setLegacyRecoveryLoading(false);
                       }
                     }}
-                    className="w-full text-left px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="w-full text-left px-3.5 py-2 text-[13px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                   >
                     Repair Migrated Member IDs
                   </button>
@@ -1067,7 +1067,7 @@ const sessionReqSeqRef = useRef(0);
                         setError(err.message || 'Failed to run employee PIN recovery.');
                       }
                     }}
-                    className="w-full text-left px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50 cursor-pointer border-t border-slate-100"
+                    className="w-full text-left px-3.5 py-2 text-[13px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer border-t border-slate-100"
                   >
                     Repair Employee Biometric PINs
                   </button>
@@ -1079,7 +1079,7 @@ const sessionReqSeqRef = useRef(0);
       </div>
 
       {/* Standardized Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-primary)] pb-3">
         {[
           { id: 'overview', label: 'Overview' },
           { id: 'members', label: 'Members' },
@@ -1096,14 +1096,14 @@ const sessionReqSeqRef = useRef(0);
               className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
                 isActive
                   ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-slate-200'
               }`}
             >
               <span>{tab.label}</span>
               {typeof tab.count === 'number' && (
                 <span
                   className={`px-1.5 py-0.5 rounded text-[11px] font-mono ${
-                    isActive ? 'bg-white/15 text-white' : 'bg-slate-200 text-slate-700'
+                    isActive ? 'bg-white/15 text-white' : 'bg-slate-200 text-[var(--text-secondary)]'
                   }`}
                 >
                   {tab.count}
@@ -1130,35 +1130,35 @@ const sessionReqSeqRef = useRef(0);
       {activeTab === 'overview' && (
         <div className="space-y-5">
           {/* Compact Horizontal Migration Statistics */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 border border-slate-200 rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-slate-200 bg-slate-50/60 overflow-hidden">
-            <div className="px-4 py-3 bg-white">
-              <div className="text-[12px] font-medium text-slate-500">Total Migrations</div>
-              <div className="text-[24px] font-semibold text-slate-900 leading-tight mt-0.5">
+          <div className="grid grid-cols-2 sm:grid-cols-5 border border-[var(--border-primary)] rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] bg-[var(--bg-secondary)] overflow-hidden">
+            <div className="px-4 py-3 bg-[var(--bg-card)]">
+              <div className="text-[12px] font-medium text-[var(--text-muted)]">Total Migrations</div>
+              <div className="text-[24px] font-semibold text-[var(--text-primary)] leading-tight mt-0.5">
                 {overviewStats.totalMigrations}
               </div>
             </div>
-            <div className="px-4 py-3 bg-white">
-              <div className="text-[12px] font-medium text-slate-500">Records Imported</div>
+            <div className="px-4 py-3 bg-[var(--bg-card)]">
+              <div className="text-[12px] font-medium text-[var(--text-muted)]">Records Imported</div>
               <div className="text-[24px] font-semibold text-emerald-700 leading-tight mt-0.5">
                 {overviewStats.totalImported}
               </div>
-              <div className="text-[11px] text-slate-500">Cumulative (excl. rolled back)</div>
+              <div className="text-[11px] text-[var(--text-muted)]">Cumulative (excl. rolled back)</div>
             </div>
-            <div className="px-4 py-3 bg-white">
-              <div className="text-[12px] font-medium text-slate-500">Active / Unfinished</div>
+            <div className="px-4 py-3 bg-[var(--bg-card)]">
+              <div className="text-[12px] font-medium text-[var(--text-muted)]">Active / Unfinished</div>
               <div className="text-[24px] font-semibold text-amber-700 leading-tight mt-0.5">
                 {overviewStats.active}
               </div>
             </div>
-            <div className="px-4 py-3 bg-white">
-              <div className="text-[12px] font-medium text-slate-500">Completed</div>
+            <div className="px-4 py-3 bg-[var(--bg-card)]">
+              <div className="text-[12px] font-medium text-[var(--text-muted)]">Completed</div>
               <div className="text-[24px] font-semibold text-emerald-700 leading-tight mt-0.5">
                 {overviewStats.completed}
               </div>
             </div>
-            <div className="px-4 py-3 bg-white">
-              <div className="text-[12px] font-medium text-slate-500">Biometric Sync Attention</div>
-              <div className={`text-[24px] font-semibold leading-tight mt-0.5 ${overviewStats.bioIssues.length > 0 ? 'text-red-700' : 'text-slate-900'}`}>
+            <div className="px-4 py-3 bg-[var(--bg-card)]">
+              <div className="text-[12px] font-medium text-[var(--text-muted)]">Biometric Sync Attention</div>
+              <div className={`text-[24px] font-semibold leading-tight mt-0.5 ${overviewStats.bioIssues.length > 0 ? 'text-red-700' : 'text-[var(--text-primary)]'}`}>
                 {overviewStats.bioIssues.length}
               </div>
             </div>
@@ -1166,13 +1166,13 @@ const sessionReqSeqRef = useRef(0);
 
           {/* Three Migration Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 flex flex-col justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
                   <Users className="w-4 h-4 text-[var(--accent-primary)]" />
-                  <h2 className="text-[15px] font-semibold text-slate-900">Member Migration</h2>
+                  <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Member Migration</h2>
                 </div>
-                <p className="text-[13px] text-slate-600 leading-relaxed">
+                <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
                   Import member profiles, membership plans, attendance, and existing biometric PINs while preserving original IDs.
                 </p>
               </div>
@@ -1180,7 +1180,7 @@ const sessionReqSeqRef = useRef(0);
                 <button
                   type="button"
                   onClick={() => handleDownloadTemplate('MEMBERS', 'xlsx')}
-                  className="text-[13px] font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download Template</span>
@@ -1196,13 +1196,13 @@ const sessionReqSeqRef = useRef(0);
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 flex flex-col justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
                   <UserCheck className="w-4 h-4 text-[var(--accent-primary)]" />
-                  <h2 className="text-[15px] font-semibold text-slate-900">Employee Migration</h2>
+                  <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Employee Migration</h2>
                 </div>
-                <p className="text-[13px] text-slate-600 leading-relaxed">
+                <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
                   Import staff and trainer rosters, departments, designations, branch assignments, and biometric PIN mappings.
                 </p>
               </div>
@@ -1210,7 +1210,7 @@ const sessionReqSeqRef = useRef(0);
                 <button
                   type="button"
                   onClick={() => handleDownloadTemplate('EMPLOYEES', 'xlsx')}
-                  className="text-[13px] font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download Template</span>
@@ -1226,13 +1226,13 @@ const sessionReqSeqRef = useRef(0);
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 flex flex-col justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
                   <Receipt className="w-4 h-4 text-[var(--accent-primary)]" />
-                  <h2 className="text-[15px] font-semibold text-slate-900">Payments &amp; Invoices</h2>
+                  <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Payments &amp; Invoices</h2>
                 </div>
-                <p className="text-[13px] text-slate-600 leading-relaxed">
+                <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
                   Import historical payments, invoices, discounts, balances, and refunds without triggering live charges.
                 </p>
               </div>
@@ -1240,7 +1240,7 @@ const sessionReqSeqRef = useRef(0);
                 <button
                   type="button"
                   onClick={() => handleDownloadTemplate('FINANCIAL_COMBINED', 'xlsx')}
-                  className="text-[13px] font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download Template</span>
@@ -1263,7 +1263,7 @@ const sessionReqSeqRef = useRef(0);
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Clock className="w-4 h-4 text-amber-700" />
-                  <h3 className="text-[14px] font-semibold text-slate-900">
+                  <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
                     Continue Unfinished Migrations ({unfinishedSessions.length})
                   </h3>
                 </div>
@@ -1272,14 +1272,14 @@ const sessionReqSeqRef = useRef(0);
                 {unfinishedSessions.slice(0, 4).map((s) => {
                   const st = formatMigrationStatus(s);
                   return (
-                    <div key={s._id} className="rounded-lg border border-slate-200 bg-white p-3 flex items-center justify-between gap-3">
+                    <div key={s._id} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="text-[13px] font-semibold text-slate-900 truncate">{s.name}</div>
+                        <div className="text-[13px] font-semibold text-[var(--text-primary)] truncate">{s.name}</div>
                         <div className="flex flex-wrap items-center gap-1.5 mt-1">
                           <span className={`px-2 py-0.5 rounded text-[11px] font-medium border ${toneClasses(st.tone)}`}>
                             {st.label}
                           </span>
-                          <span className="text-[11px] text-slate-500">
+                          <span className="text-[11px] text-[var(--text-muted)]">
                             {s.migrationType || 'MEMBERS'} · Step {s.currentStep || 1}
                           </span>
                         </div>
@@ -1298,7 +1298,7 @@ const sessionReqSeqRef = useRef(0);
                             type="button"
                             onClick={() => handleDeleteMigrationDraft(s)}
                             aria-label={`Remove draft ${s.name}`}
-                            className="p-1.5 rounded-md border border-slate-200 text-slate-500 hover:text-red-600 hover:border-red-200 cursor-pointer"
+                            className="p-1.5 rounded-md border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-red-600 hover:border-red-200 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1316,7 +1316,7 @@ const sessionReqSeqRef = useRef(0);
             <div className="rounded-lg border border-red-200 bg-red-50/40 p-4 space-y-2.5">
               <div className="flex items-center gap-2">
                 <Fingerprint className="w-4 h-4 text-red-700" />
-                <h3 className="text-[14px] font-semibold text-slate-900">
+                <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
                   Biometric Synchronization Requiring Attention ({overviewStats.bioIssues.length})
                 </h3>
               </div>
@@ -1324,10 +1324,10 @@ const sessionReqSeqRef = useRef(0);
                 {overviewStats.bioIssues.slice(0, 3).map((s) => {
                   const bs = s.biometricSyncSummary || {};
                   return (
-                    <div key={s._id} className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[13px]">
+                    <div key={s._id} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[13px]">
                       <div>
-                        <span className="font-semibold text-slate-900">{s.name}</span>
-                        <span className="ml-2 text-slate-600">
+                        <span className="font-semibold text-[var(--text-primary)]">{s.name}</span>
+                        <span className="ml-2 text-[var(--text-secondary)]">
                           {Number(bs.failed || 0)} failed · {Number(bs.queued || 0) + Number(bs.processing || 0)} pending
                         </span>
                       </div>
@@ -1349,7 +1349,7 @@ const sessionReqSeqRef = useRef(0);
           {/* Recent Migrations */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h3 className="text-[15px] font-semibold text-slate-900">Recent Migrations</h3>
+              <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">Recent Migrations</h3>
               {sessions.length > 0 && (
                 <button
                   type="button"
@@ -1480,13 +1480,13 @@ const sessionReqSeqRef = useRef(0);
                 setMemberWizardOpen(false);
                 setSearchParams({ tab: 'members' });
               }}
-              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               Back to Member Migration
             </button>
             {activeSession && (
-              <span className="text-[12px] font-mono text-slate-500">
+              <span className="text-[12px] font-mono text-[var(--text-muted)]">
                 Session: {activeSession.name}
               </span>
             )}
@@ -1507,7 +1507,7 @@ const sessionReqSeqRef = useRef(0);
 
           {/* STEP 1: UPLOAD REPORT */}
           {step === 1 && (
-            <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-5 sm:p-6 space-y-5">
               <MigrationFileDropzone
                 file={uploadFile}
                 onFileSelect={(f) => setUploadFile(f)}
@@ -1521,34 +1521,34 @@ const sessionReqSeqRef = useRef(0);
                 advancedOptions={
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[12px] font-medium text-slate-600 mb-1">Report Type</label>
+                      <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Report Type</label>
                       <select
                         value={uploadCategory}
                         onChange={(e) => setUploadCategory(e.target.value)}
-                        className="w-full min-h-[36px] px-2.5 rounded-md bg-white border border-slate-300 text-[13px] text-slate-800"
+                        className="w-full min-h-[36px] px-2.5 rounded-md bg-[var(--bg-card)] border border-[var(--border-primary)] text-[13px] text-[var(--text-primary)]"
                       >
                         {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[12px] font-medium text-slate-600 mb-1">Worksheet Name (Optional)</label>
+                      <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Worksheet Name (Optional)</label>
                       <input
                         type="text"
                         placeholder="Auto-detect"
                         value={uploadSheetName}
                         onChange={(e) => setUploadSheetName(e.target.value)}
-                        className="w-full min-h-[36px] px-2.5 rounded-md bg-white border border-slate-300 text-[13px] text-slate-800"
+                        className="w-full min-h-[36px] px-2.5 rounded-md bg-[var(--bg-card)] border border-[var(--border-primary)] text-[13px] text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[12px] font-medium text-slate-600 mb-1">Header Row # (Optional)</label>
+                      <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Header Row # (Optional)</label>
                       <input
                         type="number"
                         min="1"
                         placeholder="Auto-detect"
                         value={uploadHeaderRow}
                         onChange={(e) => setUploadHeaderRow(e.target.value)}
-                        className="w-full min-h-[36px] px-2.5 rounded-md bg-white border border-slate-300 text-[13px] text-slate-800"
+                        className="w-full min-h-[36px] px-2.5 rounded-md bg-[var(--bg-card)] border border-[var(--border-primary)] text-[13px] text-[var(--text-primary)]"
                       />
                     </div>
                   </div>
@@ -2278,18 +2278,18 @@ const sessionReqSeqRef = useRef(0);
 
           {/* STEP 4: REVIEW & CONFIRM */}
           {step === 4 && activeSession && (
-            <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-5">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-6 space-y-5">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">Review and confirm migration</h2>
-                <p className="text-xs text-slate-500 mt-1">
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">Review and confirm migration</h2>
+                <p className="text-xs text-[var(--text-muted)] mt-1">
                   Verify record counts, branch assignment, and biometric device synchronization actions before starting.
                 </p>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-                <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-                  <span className="text-slate-500 block">Total detected</span>
-                  <strong className="text-lg text-slate-900">{preview?.totalRecords ?? counts.total}</strong>
+                <div className="p-3 rounded-md bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                  <span className="text-[var(--text-muted)] block">Total detected</span>
+                  <strong className="text-lg text-[var(--text-primary)]">{preview?.totalRecords ?? counts.total}</strong>
                 </div>
                 <div className="p-3 rounded-md bg-emerald-50/70 border border-emerald-200">
                   <span className="text-emerald-700 block">Valid records</span>
@@ -2299,9 +2299,9 @@ const sessionReqSeqRef = useRef(0);
                   <span className="text-red-700 block">Invalid records</span>
                   <strong className="text-lg text-red-800">{preview?.invalidRecords ?? counts.invalid}</strong>
                 </div>
-                <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
-                  <span className="text-slate-500 block">Existing records</span>
-                  <strong className="text-lg text-slate-900">{preview?.existingMembers ?? counts.existing}</strong>
+                <div className="p-3 rounded-md bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                  <span className="text-[var(--text-muted)] block">Existing records</span>
+                  <strong className="text-lg text-[var(--text-primary)]">{preview?.existingMembers ?? counts.existing}</strong>
                 </div>
                 <div className="p-3 rounded-md bg-amber-50/70 border border-amber-200">
                   <span className="text-amber-800 block">Duplicate records</span>
@@ -2309,7 +2309,7 @@ const sessionReqSeqRef = useRef(0);
                 </div>
               </div>
 
-              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2 text-xs text-slate-700">
+              <div className="p-4 rounded-md bg-[var(--bg-secondary)] border border-[var(--border-primary)] space-y-2 text-xs text-[var(--text-secondary)]">
                 <div>
                   <strong>Selected branch:</strong>{' '}
                   {branches.find((b) => b._id === selectedBranchId)?.name || 'Selected Branch'}
@@ -2339,7 +2339,7 @@ const sessionReqSeqRef = useRef(0);
                 <button
                   type="button"
                   onClick={() => setStep(3)}
-                  className="px-4 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                  className="px-4 py-2 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
                 >
                   ← Back
                 </button>

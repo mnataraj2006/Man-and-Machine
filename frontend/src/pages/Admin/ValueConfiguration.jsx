@@ -667,7 +667,7 @@ export default function ValueConfiguration({ onNavigate }) {
                                 </span>
                               )}
                               {!entitled && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--bg-elevated)] text-[var(--text-secondary)] border border-[var(--border-primary)]">
                                   <Lock className="w-2.5 h-2.5" /> Upgrade required
                                 </span>
                               )}
@@ -710,7 +710,7 @@ export default function ValueConfiguration({ onNavigate }) {
                               }`}
                             >
                               <span
-                                className={`block w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                                className={`block w-4 h-4 rounded-full bg-[var(--bg-card)] shadow transition-transform ${
                                   enabledSingle && entitled ? 'translate-x-5' : 'translate-x-0.5'
                                 }`}
                               />
@@ -783,7 +783,7 @@ export default function ValueConfiguration({ onNavigate }) {
                               on ? 'bg-[var(--accent-solid)]' : 'bg-slate-300'
                             }`}
                           >
-                            <span className={`block w-4 h-4 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                            <span className={`block w-4 h-4 rounded-full bg-[var(--bg-card)] shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
                           </button>
                         </div>
                       </div>
@@ -821,7 +821,7 @@ export default function ValueConfiguration({ onNavigate }) {
                             on ? 'bg-[var(--accent-solid)]' : 'bg-slate-300'
                           }`}
                         >
-                          <span className={`block w-4 h-4 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                          <span className={`block w-4 h-4 rounded-full bg-[var(--bg-card)] shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
                         </button>
                       </div>
                     );
@@ -882,7 +882,7 @@ export default function ValueConfiguration({ onNavigate }) {
                                 enabled ? 'bg-[var(--accent-solid)]' : 'bg-slate-300'
                               }`}
                             >
-                              <span className={`block w-4 h-4 rounded-full bg-white shadow transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                              <span className={`block w-4 h-4 rounded-full bg-[var(--bg-card)] shadow transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
                             </button>
                           </div>
 

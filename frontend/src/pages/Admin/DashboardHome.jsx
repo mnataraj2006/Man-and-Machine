@@ -543,7 +543,7 @@ export default function DashboardHome({ onNavigate }) {
           <button
             type="button"
             onClick={() => fetchData({ skipCache: true })}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white border border-red-200 hover:bg-red-100 text-xs font-semibold text-red-800 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--bg-card)] border border-red-200 hover:bg-red-100 text-xs font-semibold text-red-800 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Retry</span>
@@ -1413,7 +1413,7 @@ export default function DashboardHome({ onNavigate }) {
           onClick={() => setIsRenewSearchOpen(false)}
         >
           <div
-            className="bg-white text-[#141418] border border-[#E2E4E9] rounded-lg shadow-md w-full max-w-xl max-h-[86vh] flex flex-col overflow-hidden"
+            className="bg-[var(--bg-card)] text-[#141418] border border-[#E2E4E9] rounded-lg shadow-md w-full max-w-xl max-h-[86vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-[#E2E4E9] bg-[#FAFAFB]">
@@ -1435,7 +1435,7 @@ export default function DashboardHome({ onNavigate }) {
               </button>
             </div>
 
-            <div className="p-4 border-b border-[#E2E4E9] bg-white">
+            <div className="p-4 border-b border-[#E2E4E9] bg-[var(--bg-card)]">
               <div className="relative">
                 <Search className="w-4 h-4 text-[#52525E] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
@@ -1444,7 +1444,7 @@ export default function DashboardHome({ onNavigate }) {
                   value={memberSearchQuery}
                   onChange={(e) => setMemberSearchQuery(e.target.value)}
                   placeholder="Search member name, ID, or mobile number..."
-                  className="w-full h-10 pl-9 pr-3 rounded-md border border-[#D1D5DB] bg-white text-sm text-[#141418] focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 focus:border-[#D62E1F]"
+                  className="w-full h-10 pl-9 pr-3 rounded-md border border-[#D1D5DB] bg-[var(--bg-card)] text-sm text-[#141418] focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 focus:border-[#D62E1F]"
                 />
               </div>
             </div>
@@ -1482,7 +1482,7 @@ export default function DashboardHome({ onNavigate }) {
                           userId: c.userId || c.id || null,
                         });
                       }}
-                      className="w-full text-left p-3 rounded-md bg-white border border-[#E2E4E9] hover:border-[#D62E1F] transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                      className="w-full text-left p-3 rounded-md bg-[var(--bg-card)] border border-[#E2E4E9] hover:border-[#D62E1F] transition-colors flex items-center justify-between gap-3 cursor-pointer"
                     >
                       <div className="min-w-0 space-y-0.5">
                         <div className="text-sm font-semibold text-[#141418] truncate">{c.name}</div>

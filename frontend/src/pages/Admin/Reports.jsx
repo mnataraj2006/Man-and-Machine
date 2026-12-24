@@ -122,7 +122,7 @@ const severityClass = (s) =>
     ? 'bg-red-500/15 text-red-600 border-red-500/30'
     : s === 'SENSITIVE'
     ? 'bg-amber-500/15 text-amber-600 border-amber-500/30'
-    : 'bg-slate-100 text-slate-600 border-slate-200';
+    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-primary)]';
 
 const humanAction = (action) =>
   String(action || '')
@@ -423,7 +423,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
               <button
                 type="button"
                 onClick={() => setSelectedActivity(r)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-elevated)] hover:bg-slate-200 border border-[var(--border-primary)] cursor-pointer"
               >
                 <Eye className="w-3 h-3" /> Details
               </button>
@@ -738,28 +738,28 @@ export default function Reports({ initialCategory = null, onNavigate }) {
     return (
       <div className="space-y-6 pb-8">
         {/* Compact Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[var(--border-primary)] pb-4">
           <div>
-            <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Reports & Analytics</h1>
-            <p className="text-xs text-slate-600 mt-1">
+            <h1 className="text-xl font-semibold text-[var(--text-primary)] tracking-tight">Reports & Analytics</h1>
+            <p className="text-xs text-[var(--text-secondary)] mt-1">
               Operational insights, financial performance, and centralized employee accountability audit trail.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={reportSearch}
                 onChange={(e) => setReportSearch(e.target.value)}
                 placeholder="Search reports..."
-                className="pl-8 pr-3 py-1.5 w-48 sm:w-56 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#F03B2E]"
+                className="pl-8 pr-3 py-1.5 w-48 sm:w-56 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-[#F03B2E]"
               />
             </div>
             <select
               value={branchId}
               onChange={(e) => setBranchId(e.target.value)}
-              className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-[#F03B2E]"
+              className="px-3 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[#F03B2E]"
             >
               <option value="ALL">All branches</option>
               {branches.map((b) => (
@@ -769,7 +769,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             <button
               type="button"
               onClick={fetchSummary}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs text-[var(--text-secondary)] cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${summaryLoading ? 'animate-spin' : ''}`} />
               Refresh
@@ -779,32 +779,32 @@ export default function Reports({ initialCategory = null, onNavigate }) {
 
         {/* Summary Metrics — Snapshot vs Period-dependent */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
+          <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-medium text-slate-600">Current snapshot</span>
+              <span className="text-xs font-medium text-[var(--text-secondary)]">Current snapshot</span>
               <span className="text-[11px] text-slate-400">Live state</span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {snapshotMetrics.map((m) => (
-                <div key={m.label} className="border-l border-slate-200 pl-3 first:border-l-0 first:pl-0">
-                  <div className="text-[11px] text-slate-500">{m.label}</div>
-                  <div className="text-base font-semibold text-slate-900 mt-0.5 tabular-nums">
+                <div key={m.label} className="border-l border-[var(--border-primary)] pl-3 first:border-l-0 first:pl-0">
+                  <div className="text-[11px] text-[var(--text-muted)]">{m.label}</div>
+                  <div className="text-base font-semibold text-[var(--text-primary)] mt-0.5 tabular-nums">
                     {summaryLoading ? '—' : m.value}
                   </div>
                 </div>
               ))}
             </div>
           </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
+          <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-medium text-slate-600">Current month performance</span>
+              <span className="text-xs font-medium text-[var(--text-secondary)]">Current month performance</span>
               <span className="text-[11px] text-slate-400">Month to date</span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {periodMetrics.map((m) => (
-                <div key={m.label} className="border-l border-slate-200 pl-3 first:border-l-0 first:pl-0">
-                  <div className="text-[11px] text-slate-500">{m.label}</div>
-                  <div className="text-base font-semibold text-slate-900 mt-0.5 tabular-nums">
+                <div key={m.label} className="border-l border-[var(--border-primary)] pl-3 first:border-l-0 first:pl-0">
+                  <div className="text-[11px] text-[var(--text-muted)]">{m.label}</div>
+                  <div className="text-base font-semibold text-[var(--text-primary)] mt-0.5 tabular-nums">
                     {summaryLoading ? '—' : m.value}
                   </div>
                 </div>
@@ -816,7 +816,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
         {/* Recently Accessed */}
         {recentItems.length > 0 && !reportSearch && (
           <div>
-            <h2 className="text-xs font-medium text-slate-600 mb-2 flex items-center gap-1.5">
+            <h2 className="text-xs font-medium text-[var(--text-secondary)] mb-2 flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5" /> Recently accessed
             </h2>
             <div className="flex flex-wrap gap-2">
@@ -827,7 +827,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
                     key={item.key}
                     type="button"
                     onClick={() => selectCategory(item.key)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-slate-300 text-xs text-slate-800 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] hover:border-[var(--border-primary)] text-xs text-[var(--text-primary)] cursor-pointer"
                   >
                     <Icon className="w-3.5 h-3.5 text-[#F03B2E]" />
                     {item.label}
@@ -843,10 +843,10 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           {filteredGroups.map((group) => (
             <section key={group.title} className="space-y-3">
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">{group.title}</h2>
-                <p className="text-xs text-slate-500">{group.description}</p>
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">{group.title}</h2>
+                <p className="text-xs text-[var(--text-muted)]">{group.description}</p>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-200">
+              <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] divide-y divide-[var(--border-secondary)]">
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -854,22 +854,22 @@ export default function Reports({ initialCategory = null, onNavigate }) {
                       key={item.key}
                       type="button"
                       onClick={() => selectCategory(item.key)}
-                      className="w-full px-4 py-3 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                      className="w-full px-4 py-3 flex items-center justify-between gap-4 hover:bg-[var(--bg-hover)] transition-colors text-left cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-md bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)] flex items-center justify-center shrink-0">
                           <Icon className="w-4 h-4 text-[#F03B2E]" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-sm font-medium text-slate-900 flex items-center gap-2">
+                          <div className="text-sm font-medium text-[var(--text-primary)] flex items-center gap-2">
                             <span>{item.label}</span>
                             {item.isAudit && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--bg-elevated)] text-[var(--text-secondary)] border border-[var(--border-primary)]">
                                 Audit
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-slate-500 truncate">{item.desc}</div>
+                          <div className="text-xs text-[var(--text-muted)] truncate">{item.desc}</div>
                         </div>
                       </div>
                       <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -888,35 +888,35 @@ export default function Reports({ initialCategory = null, onNavigate }) {
   return (
     <div className="space-y-5 pb-8">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[var(--border-primary)] pb-4">
         <div className="flex items-start gap-3">
           <button
             type="button"
             onClick={() => selectCategory(null)}
-            className="mt-0.5 p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 cursor-pointer"
+            className="mt-0.5 p-1.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-secondary)] cursor-pointer"
             aria-label="Back to reports overview"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-lg font-semibold text-slate-900 tracking-tight">
+            <h1 className="text-lg font-semibold text-[var(--text-primary)] tracking-tight">
               {activeMeta?.label || 'Report'}
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">{activeMeta?.desc}</p>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">{activeMeta?.desc}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={resetFilters}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs text-[var(--text-secondary)] cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Reset
           </button>
           <button
             type="button"
             onClick={fetchCategoryReport}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs text-[var(--text-secondary)] cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${reportLoading ? 'animate-spin' : ''}`} /> Refresh
           </button>
@@ -924,7 +924,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             type="button"
             onClick={() => handleExport('CSV')}
             disabled={!rows.length}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs text-[var(--text-secondary)] disabled:opacity-40 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> CSV
           </button>
@@ -932,7 +932,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             type="button"
             onClick={() => handleExport('EXCEL')}
             disabled={!rows.length}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs text-[var(--text-secondary)] disabled:opacity-40 cursor-pointer"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" /> Excel
           </button>
@@ -948,21 +948,21 @@ export default function Reports({ initialCategory = null, onNavigate }) {
       </div>
 
       {/* Filters Bar */}
-      <div className="rounded-lg border border-slate-200 bg-white p-3 flex flex-wrap items-center gap-2">
+      <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 flex flex-wrap items-center gap-2">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search..."
-            className="pl-8 pr-3 py-1.5 w-44 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#F03B2E]"
+            className="pl-8 pr-3 py-1.5 w-44 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-[#F03B2E]"
           />
         </div>
         <select
           value={preset}
           onChange={(e) => { setPreset(e.target.value); setPage(1); }}
-          className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
+          className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
         >
           {DATE_PRESETS.map((p) => (
             <option key={p.key} value={p.key}>{p.label}</option>
@@ -974,20 +974,20 @@ export default function Reports({ initialCategory = null, onNavigate }) {
               type="date"
               value={customFrom}
               onChange={(e) => { setCustomFrom(e.target.value); setPage(1); }}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
+              className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
             />
             <input
               type="date"
               value={customTo}
               onChange={(e) => { setCustomTo(e.target.value); setPage(1); }}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
+              className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
             />
           </>
         )}
         <select
           value={branchId}
           onChange={(e) => { setBranchId(e.target.value); setPage(1); }}
-          className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
+          className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
         >
           <option value="ALL">All branches</option>
           {branches.map((b) => (
@@ -1000,7 +1000,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             <select
               value={actorUserId}
               onChange={(e) => { setActorUserId(e.target.value); setPage(1); }}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
+              className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
             >
               <option value="ALL">All employees</option>
               {auditFacets.employees.map((emp) => (
@@ -1010,7 +1010,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             <select
               value={actorRole}
               onChange={(e) => { setActorRole(e.target.value); setPage(1); }}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
+              className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
             >
               <option value="ALL">All roles</option>
               <option value="GYM_OWNER">Owner</option>
@@ -1023,13 +1023,13 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             <select
               value={outcome}
               onChange={(e) => { setOutcome(e.target.value); setPage(1); }}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
+              className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
             >
               <option value="ALL">All outcomes</option>
               <option value="SUCCESS">Success</option>
               <option value="FAILED">Failed</option>
             </select>
-            <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-secondary)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={sensitiveOnly}
@@ -1044,7 +1044,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           <select
             value={planId}
             onChange={(e) => { setPlanId(e.target.value); setPage(1); }}
-            className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
+            className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
           >
             <option value="ALL">All plans</option>
             {plans.map((p) => (
@@ -1057,7 +1057,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           <select
             value={paymentMethod}
             onChange={(e) => { setPaymentMethod(e.target.value); setPage(1); }}
-            className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
+            className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
           >
             <option value="ALL">All methods</option>
             <option value="CASH">Cash</option>
@@ -1071,7 +1071,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           <select
             value={trainerId}
             onChange={(e) => { setTrainerId(e.target.value); setPage(1); }}
-            className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900"
+            className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-xs text-[var(--text-primary)]"
           >
             <option value="ALL">All trainers</option>
             {trainers.map((t) => (
@@ -1091,11 +1091,11 @@ export default function Reports({ initialCategory = null, onNavigate }) {
 
       {/* KPI Strip */}
       {kpis.length > 0 && (
-        <div className="rounded-lg border border-slate-200 bg-white p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-3">
+        <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-3">
           {kpis.map((kpi) => (
-            <div key={kpi.label} className="border-l border-slate-200 pl-3 first:border-l-0 first:pl-0">
-              <div className="text-[11px] text-slate-500 truncate">{kpi.label}</div>
-              <div className="text-sm font-semibold text-slate-900 mt-0.5 tabular-nums">{kpi.value}</div>
+            <div key={kpi.label} className="border-l border-[var(--border-primary)] pl-3 first:border-l-0 first:pl-0">
+              <div className="text-[11px] text-[var(--text-muted)] truncate">{kpi.label}</div>
+              <div className="text-sm font-semibold text-[var(--text-primary)] mt-0.5 tabular-nums">{kpi.value}</div>
             </div>
           ))}
         </div>
@@ -1109,28 +1109,28 @@ export default function Reports({ initialCategory = null, onNavigate }) {
       )}
 
       {/* Data Table */}
-      <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+      <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-50 border-b border-slate-200">
+            <thead className="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)]">
               <tr>
                 {columns.map((col) => (
-                  <th key={col.key} className="px-3.5 py-2.5 font-medium text-slate-600 whitespace-nowrap">
+                  <th key={col.key} className="px-3.5 py-2.5 font-medium text-[var(--text-secondary)] whitespace-nowrap">
                     {col.label}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-[var(--border-secondary)]">
               {reportLoading ? (
                 <tr>
-                  <td colSpan={columns.length || 1} className="px-4 py-10 text-center text-slate-500">
+                  <td colSpan={columns.length || 1} className="px-4 py-10 text-center text-[var(--text-muted)]">
                     Loading report data...
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length || 1} className="px-4 py-10 text-center text-slate-500">
+                  <td colSpan={columns.length || 1} className="px-4 py-10 text-center text-[var(--text-muted)]">
                     No records found for the selected filters.
                   </td>
                 </tr>
@@ -1139,10 +1139,10 @@ export default function Reports({ initialCategory = null, onNavigate }) {
                   <tr
                     key={row.id || row._id || idx}
                     onClick={isAuditReport ? () => setSelectedActivity(row) : undefined}
-                    className={`hover:bg-slate-50 transition-colors ${isAuditReport ? 'cursor-pointer' : ''}`}
+                    className={`hover:bg-[var(--bg-hover)] transition-colors ${isAuditReport ? 'cursor-pointer' : ''}`}
                   >
                     {columns.map((col) => (
-                      <td key={col.key} className="px-3.5 py-2.5 text-slate-800 whitespace-nowrap max-w-[260px] truncate">
+                      <td key={col.key} className="px-3.5 py-2.5 text-[var(--text-primary)] whitespace-nowrap max-w-[260px] truncate">
                         {col.render
                           ? col.render(row)
                           : typeof col.accessor === 'function'
@@ -1158,7 +1158,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
         </div>
 
         {/* Pagination */}
-        <div className="px-4 py-2.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-600">
+        <div className="px-4 py-2.5 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
           <span>
             Showing {rows.length} of {pagination.total ?? rows.length} records
           </span>
@@ -1167,7 +1167,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
               type="button"
               disabled={pagination.page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="p-1.5 rounded border border-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+              className="p-1.5 rounded border border-[var(--border-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-40 cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
@@ -1178,7 +1178,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
               type="button"
               disabled={pagination.page >= (pagination.totalPages || 1)}
               onClick={() => setPage((p) => p + 1)}
-              className="p-1.5 rounded border border-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+              className="p-1.5 rounded border border-[var(--border-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-40 cursor-pointer"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>

@@ -400,7 +400,7 @@ export default function Attendance() {
       key: 'MEMBERS',
       label: isSingleDay && date === todayStr ? 'Unique Members Today' : 'Unique Members',
       value: apiError ? null : summary?.uniqueMembers,
-      cls: 'text-slate-900',
+      cls: 'text-[var(--text-primary)]',
       active: activeTab === 'MEMBERS',
       onClick: () => {
         setActiveTab((prev) => (prev === 'MEMBERS' ? 'ALL' : 'MEMBERS'));
@@ -411,7 +411,7 @@ export default function Attendance() {
       key: 'STAFF',
       label: isSingleDay && date === todayStr ? 'Staff Attendance Today' : 'Unique Staff',
       value: apiError ? null : summary?.uniqueStaff,
-      cls: 'text-slate-900',
+      cls: 'text-[var(--text-primary)]',
       active: activeTab === 'STAFF',
       onClick: () => {
         setActiveTab((prev) => (prev === 'STAFF' ? 'ALL' : 'STAFF'));
@@ -422,7 +422,7 @@ export default function Attendance() {
       key: 'MONTH',
       label: 'Attendance This Month',
       value: apiError ? null : summary?.monthTotal,
-      cls: 'text-slate-900',
+      cls: 'text-[var(--text-primary)]',
       active: false,
       onClick: () => applyDatePreset('THIS_MONTH'),
     },
@@ -460,7 +460,7 @@ export default function Attendance() {
 
   return (
     <div
-      className="bg-white text-slate-900 rounded-xl border border-slate-200 shadow-sm overflow-hidden min-w-0"
+      className="bg-[var(--bg-card)] text-[var(--text-primary)] rounded-xl border border-[var(--border-primary)] shadow-sm overflow-hidden min-w-0"
       style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
     >
       {/* Toast */}
@@ -482,7 +482,7 @@ export default function Attendance() {
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="ml-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+            className="ml-1 text-slate-400 hover:text-[var(--text-secondary)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -490,14 +490,14 @@ export default function Attendance() {
       )}
 
       {/* 1. Page Header */}
-      <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-slate-200">
+      <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-[var(--border-primary)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-[26px] sm:text-[28px] font-bold tracking-tight text-slate-900 leading-tight">
+              <h1 className="text-[26px] sm:text-[28px] font-bold tracking-tight text-[var(--text-primary)] leading-tight">
                 Attendance
               </h1>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] font-medium bg-slate-100 text-slate-700">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] font-medium bg-[var(--bg-elevated)] text-[var(--text-secondary)]">
                 {scopeLabel}
               </span>
               <button
@@ -506,7 +506,7 @@ export default function Attendance() {
                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[13px] font-medium border transition-colors cursor-pointer ${
                   isLiveFunctional
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-primary)]'
                 }`}
                 title={
                   !liveUpdatesEnabled
@@ -524,7 +524,7 @@ export default function Attendance() {
                 {isLiveFunctional ? 'Live' : liveUpdatesEnabled ? 'Connecting...' : 'Live Paused'}
               </button>
             </div>
-            <p className="mt-1 text-[14px] text-slate-600 leading-relaxed">
+            <p className="mt-1 text-[14px] text-[var(--text-secondary)] leading-relaxed">
               Monitor member and staff check-ins, check-outs, and daily gym activity.
             </p>
           </div>
@@ -534,9 +534,9 @@ export default function Attendance() {
               type="button"
               onClick={handleExportCsv}
               disabled={exporting}
-              className="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[14px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+              className="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] text-[14px] font-medium transition-colors cursor-pointer disabled:opacity-50"
             >
-              <Download className="w-4 h-4 text-slate-500" />
+              <Download className="w-4 h-4 text-[var(--text-muted)]" />
               {exporting ? 'Exporting...' : 'Export CSV'}
             </button>
 
@@ -552,17 +552,17 @@ export default function Attendance() {
         </div>
 
         {/* 2. Compact Horizontal Summary Strip */}
-        <div className="mt-5 grid grid-cols-2 sm:grid-cols-5 border border-slate-200 rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-slate-200 bg-slate-50/60 overflow-hidden">
+        <div className="mt-5 grid grid-cols-2 sm:grid-cols-5 border border-[var(--border-primary)] rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] bg-[var(--bg-secondary)] overflow-hidden">
           {summaryItems.map((item) => (
             <button
               key={item.key}
               type="button"
               onClick={item.onClick}
               className={`px-4 py-3 text-left transition-colors cursor-pointer ${
-                item.active ? 'bg-white ring-1 ring-inset ring-[#D62E1F]' : 'hover:bg-white'
+                item.active ? 'bg-[var(--bg-card)] ring-1 ring-inset ring-[#D62E1F]' : 'hover:bg-[var(--bg-card)]'
               }`}
             >
-              <div className="text-[13px] font-medium text-slate-500">{item.label}</div>
+              <div className="text-[13px] font-medium text-[var(--text-muted)]">{item.label}</div>
               <div className={`mt-0.5 text-[26px] font-semibold leading-tight ${item.cls}`}>
                 {loading && item.value === undefined
                   ? '—'
@@ -575,11 +575,11 @@ export default function Attendance() {
         </div>
 
         {/* 3. Compact Biometric Device Status Strip */}
-        <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/60 px-4 py-2.5">
+        <div className="mt-3 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-3 text-[13px]">
-              <span className="font-semibold text-slate-700 inline-flex items-center gap-1.5">
-                <Cpu className="w-4 h-4 text-slate-500" />
+              <span className="font-semibold text-[var(--text-secondary)] inline-flex items-center gap-1.5">
+                <Cpu className="w-4 h-4 text-[var(--text-muted)]" />
                 Biometric Devices
               </span>
 
@@ -588,13 +588,13 @@ export default function Attendance() {
                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-medium border ${
                   bridgeStatus?.connected
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-primary)]'
                 }`}
               >
                 {bridgeStatus?.connected ? (
                   <Wifi className="w-3.5 h-3.5 text-emerald-600" />
                 ) : (
-                  <WifiOff className="w-3.5 h-3.5 text-slate-500" />
+                  <WifiOff className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                 )}
                 GymOS Connect: {bridgeStatus?.connected ? 'Online' : 'Offline'}
               </span>
@@ -606,9 +606,9 @@ export default function Attendance() {
                 return (
                   <div
                     key={b.branchId}
-                    className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[12px]"
+                    className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] text-[12px]"
                   >
-                    <span className="font-semibold text-slate-800">{b.branchName || 'Branch'}:</span>
+                    <span className="font-semibold text-[var(--text-primary)]">{b.branchName || 'Branch'}:</span>
                     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border ${inBadge.cls}`}>
                       <span className={`w-1.5 h-1.5 rounded-full ${inBadge.dot}`} />
                       Check-in: {inBadge.label}
@@ -622,7 +622,7 @@ export default function Attendance() {
               })}
 
               {branchDeviceAvailability.length === 0 && (
-                <span className="text-slate-500">No biometric devices configured</span>
+                <span className="text-[var(--text-muted)]">No biometric devices configured</span>
               )}
             </div>
 
@@ -631,7 +631,7 @@ export default function Attendance() {
                 <button
                   type="button"
                   onClick={() => setDevicesExpanded((v) => !v)}
-                  className="text-[13px] font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1 cursor-pointer"
+                  className="text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
                 >
                   {devicesExpanded ? 'Hide Details' : 'Device Details'}
                   {devicesExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -649,19 +649,19 @@ export default function Attendance() {
 
           {/* Expandable Device Details */}
           {devicesExpanded && devices.length > 0 && (
-            <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <div className="mt-3 pt-3 border-t border-[var(--border-primary)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {devices.map((d) => {
                 const badge = getDeviceConnectionBadge(d.effectiveStatus, d.isActive);
                 return (
-                  <div key={d._id} className="p-2.5 rounded-lg bg-white border border-slate-200 text-[13px] space-y-1">
+                  <div key={d._id} className="p-2.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] text-[13px] space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-900 truncate">{d.deviceName}</span>
+                      <span className="font-semibold text-[var(--text-primary)] truncate">{d.deviceName}</span>
                       <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${badge.cls}`}>
                         <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`} />
                         {badge.label}
                       </span>
                     </div>
-                    <div className="text-[12px] text-slate-500 flex items-center justify-between">
+                    <div className="text-[12px] text-[var(--text-muted)] flex items-center justify-between">
                       <span>{d.branchName || 'Branch'} • {d.devicePurpose === 'CHECK_OUT' ? 'Check-out' : 'Check-in'}</span>
                       <span>Last seen: {formatRelativeTime(d.lastSeenAt)}</span>
                     </div>
@@ -679,7 +679,7 @@ export default function Attendance() {
       </div>
 
       {/* 4. View Tabs */}
-      <div className="px-5 sm:px-6 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-white">
+      <div className="px-5 sm:px-6 border-b border-[var(--border-primary)] flex flex-wrap items-center justify-between gap-3 bg-[var(--bg-card)]">
         <div className="flex items-center gap-1 overflow-x-auto" role="tablist">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.key;
@@ -696,7 +696,7 @@ export default function Attendance() {
                 className={`px-3.5 py-3 text-[14px] font-medium border-b-2 whitespace-nowrap transition-colors cursor-pointer flex items-center gap-2 ${
                   isActive
                     ? 'border-[#D62E1F] text-[#D62E1F] font-semibold'
-                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                    : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <span>{tab.label}</span>
@@ -707,7 +707,7 @@ export default function Attendance() {
                         ? 'bg-red-50 text-[#D62E1F]'
                         : tab.key === 'UNMAPPED' && tab.count > 0
                           ? 'bg-amber-50 text-amber-800'
-                          : 'bg-slate-100 text-slate-600'
+                          : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
                     }`}
                   >
                     {tab.count}
@@ -719,12 +719,12 @@ export default function Attendance() {
         </div>
 
         {/* Events vs Sessions View Toggle */}
-        <div className="py-2 flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+        <div className="py-2 flex items-center gap-1 bg-[var(--bg-elevated)] p-1 rounded-lg">
           <button
             type="button"
             onClick={() => setViewMode('EVENTS')}
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-medium transition-colors cursor-pointer ${
-              viewMode === 'EVENTS' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              viewMode === 'EVENTS' ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <List className="w-3.5 h-3.5" />
@@ -734,7 +734,7 @@ export default function Attendance() {
             type="button"
             onClick={() => setViewMode('SESSIONS')}
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-medium transition-colors cursor-pointer ${
-              viewMode === 'SESSIONS' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              viewMode === 'SESSIONS' ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -744,15 +744,15 @@ export default function Attendance() {
       </div>
 
       {/* 5. Date Navigation & Filters Toolbar */}
-      <div className="px-5 sm:px-6 py-3.5 border-b border-slate-200 bg-slate-50/40 space-y-3">
+      <div className="px-5 sm:px-6 py-3.5 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Date Controls */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
+            <div className="inline-flex items-center rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
               <button
                 type="button"
                 onClick={() => handleStepDay(-1)}
-                className="p-2 text-slate-600 hover:bg-slate-50 border-r border-slate-200 cursor-pointer"
+                className="p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] border-r border-[var(--border-primary)] cursor-pointer"
                 title="Previous day"
                 aria-label="Previous day"
               >
@@ -770,12 +770,12 @@ export default function Attendance() {
                   setEndDate('');
                   setPage(1);
                 }}
-                className="px-2.5 py-1.5 text-[14px] text-slate-900 bg-white focus:outline-none cursor-pointer"
+                className="px-2.5 py-1.5 text-[14px] text-[var(--text-primary)] bg-[var(--bg-card)] focus:outline-none cursor-pointer"
               />
               <button
                 type="button"
                 onClick={() => handleStepDay(1)}
-                className="p-2 text-slate-600 hover:bg-slate-50 border-l border-slate-200 cursor-pointer"
+                className="p-2 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] border-l border-[var(--border-primary)] cursor-pointer"
                 title="Next day"
                 aria-label="Next day"
               >
@@ -789,7 +789,7 @@ export default function Attendance() {
               className={`px-3 py-1.5 rounded-lg text-[13px] font-medium border transition-colors cursor-pointer ${
                 datePreset === 'TODAY'
                   ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-primary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               Today
@@ -798,7 +798,7 @@ export default function Attendance() {
             <select
               value={datePreset}
               onChange={(e) => applyDatePreset(e.target.value)}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 focus:outline-none focus:border-[#D62E1F] cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] font-medium text-[var(--text-secondary)] focus:outline-none focus:border-[#D62E1F] cursor-pointer"
               aria-label="Date range preset"
             >
               <option value="TODAY">Today</option>
@@ -818,9 +818,9 @@ export default function Attendance() {
                     setStartDate(e.target.value);
                     setPage(1);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-900"
+                  className="px-2.5 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] text-[var(--text-primary)]"
                 />
-                <span className="text-[13px] text-slate-500">to</span>
+                <span className="text-[13px] text-[var(--text-muted)]">to</span>
                 <input
                   type="date"
                   value={endDate}
@@ -828,7 +828,7 @@ export default function Attendance() {
                     setEndDate(e.target.value);
                     setPage(1);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-900"
+                  className="px-2.5 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] text-[var(--text-primary)]"
                 />
               </div>
             )}
@@ -843,7 +843,7 @@ export default function Attendance() {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search name, ID, phone, bio ID..."
-                className="w-full pl-9 pr-8 py-1.5 rounded-lg border border-slate-300 bg-white text-[14px] text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/25 focus:border-[#D62E1F]"
+                className="w-full pl-9 pr-8 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[14px] text-[var(--text-primary)] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/25 focus:border-[#D62E1F]"
               />
               {searchInput && (
                 <button
@@ -852,7 +852,7 @@ export default function Attendance() {
                     setSearchInput('');
                     setDebouncedSearch('');
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[var(--text-secondary)] cursor-pointer"
                   aria-label="Clear search"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -867,7 +867,7 @@ export default function Attendance() {
                   setBranchFilter(e.target.value);
                   setPage(1);
                 }}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[14px] text-slate-700 focus:outline-none focus:border-[#D62E1F] cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[14px] text-[var(--text-secondary)] focus:outline-none focus:border-[#D62E1F] cursor-pointer"
                 aria-label="Filter by branch"
               >
                 <option value="ALL">All Branches</option>
@@ -885,7 +885,7 @@ export default function Attendance() {
                 setEventTypeFilter(e.target.value);
                 setPage(1);
               }}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[14px] text-slate-700 focus:outline-none focus:border-[#D62E1F] cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[14px] text-[var(--text-secondary)] focus:outline-none focus:border-[#D62E1F] cursor-pointer"
               aria-label="Filter by attendance event"
             >
               <option value="ALL">All Events</option>
@@ -899,7 +899,7 @@ export default function Attendance() {
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[13px] font-medium cursor-pointer ${
                 showAdvancedFilters || sourceFilter !== 'ALL' || deviceFilter !== 'ALL' || correctionFilter !== 'ALL'
                   ? 'border-[#D62E1F] text-[#D62E1F] bg-red-50/40'
-                  : 'border-slate-300 text-slate-700 bg-white hover:bg-slate-50'
+                  : 'border-[var(--border-primary)] text-[var(--text-secondary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -910,7 +910,7 @@ export default function Attendance() {
 
         {/* Collapsible Advanced Filters */}
         {showAdvancedFilters && (
-          <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="pt-3 border-t border-[var(--border-primary)] flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <select
                 value={sourceFilter}
@@ -918,7 +918,7 @@ export default function Attendance() {
                   setSourceFilter(e.target.value);
                   setPage(1);
                 }}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-700"
+                className="px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] text-[var(--text-secondary)]"
               >
                 <option value="ALL">All Methods</option>
                 <option value="BIOMETRIC_ADMS">Biometric</option>
@@ -932,7 +932,7 @@ export default function Attendance() {
                   setDeviceFilter(e.target.value);
                   setPage(1);
                 }}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-700"
+                className="px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] text-[var(--text-secondary)]"
               >
                 <option value="ALL">All Devices</option>
                 {devices.map((d) => (
@@ -948,7 +948,7 @@ export default function Attendance() {
                   setCorrectionFilter(e.target.value);
                   setPage(1);
                 }}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-700"
+                className="px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] text-[var(--text-secondary)]"
               >
                 <option value="ALL">All Record Statuses</option>
                 <option value="ORIGINAL">Original</option>
@@ -969,13 +969,13 @@ export default function Attendance() {
             </div>
 
             {/* Time display preferences */}
-            <div className="flex items-center gap-4 text-[13px] text-slate-600">
+            <div className="flex items-center gap-4 text-[13px] text-[var(--text-secondary)]">
               <label className="inline-flex items-center gap-1.5 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={use24Hour}
                   onChange={(e) => setUse24Hour(e.target.checked)}
-                  className="rounded border-slate-300 text-[#D62E1F] focus:ring-[#D62E1F]"
+                  className="rounded border-[var(--border-primary)] text-[#D62E1F] focus:ring-[#D62E1F]"
                 />
                 24-hour time
               </label>
@@ -984,7 +984,7 @@ export default function Attendance() {
                   type="checkbox"
                   checked={showSeconds}
                   onChange={(e) => setShowSeconds(e.target.checked)}
-                  className="rounded border-slate-300 text-[#D62E1F] focus:ring-[#D62E1F]"
+                  className="rounded border-[var(--border-primary)] text-[#D62E1F] focus:ring-[#D62E1F]"
                 />
                 Show seconds
               </label>
@@ -1009,8 +1009,8 @@ export default function Attendance() {
           <div className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-red-50 text-red-600">
             <XCircle className="w-5 h-5" />
           </div>
-          <h3 className="text-[16px] font-semibold text-slate-900">Unable to load attendance</h3>
-          <p className="text-[14px] text-slate-600 max-w-md mx-auto">{apiError}</p>
+          <h3 className="text-[16px] font-semibold text-[var(--text-primary)]">Unable to load attendance</h3>
+          <p className="text-[14px] text-[var(--text-secondary)] max-w-md mx-auto">{apiError}</p>
           <button
             type="button"
             onClick={() => fetchAttendance()}
@@ -1023,18 +1023,18 @@ export default function Attendance() {
       ) : loading ? (
         <div className="p-6 space-y-3">
           {[...Array(6)].map((_, i) => (
-            <div key={i} className="h-14 rounded-lg bg-slate-100 animate-pulse" />
+            <div key={i} className="h-14 rounded-lg bg-[var(--bg-elevated)] animate-pulse" />
           ))}
         </div>
       ) : records.length === 0 ? (
         <div className="px-6 py-14 text-center space-y-3">
-          <div className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-slate-100 text-slate-500">
+          <div className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-[var(--bg-elevated)] text-[var(--text-muted)]">
             <Calendar className="w-5 h-5" />
           </div>
-          <h3 className="text-[16px] font-semibold text-slate-900">
+          <h3 className="text-[16px] font-semibold text-[var(--text-primary)]">
             {hasActiveFilters ? 'No matching attendance records' : 'No attendance recorded for this date.'}
           </h3>
-          <p className="text-[14px] text-slate-500 max-w-md mx-auto">
+          <p className="text-[14px] text-[var(--text-muted)] max-w-md mx-auto">
             {hasActiveFilters
               ? 'Try adjusting your search or clearing active filters to view all attendance events.'
               : 'Member and staff check-ins from biometric devices or manual entries will appear here.'}
@@ -1044,7 +1044,7 @@ export default function Attendance() {
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[14px] font-medium cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] text-[14px] font-medium cursor-pointer"
               >
                 Clear Filters
               </button>
@@ -1053,7 +1053,7 @@ export default function Attendance() {
               <button
                 type="button"
                 onClick={() => applyDatePreset('TODAY')}
-                className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[14px] font-medium cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] text-[14px] font-medium cursor-pointer"
               >
                 View Today
               </button>
@@ -1068,7 +1068,7 @@ export default function Attendance() {
             <button
               type="button"
               onClick={() => navigate('/admin/biometric')}
-              className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[14px] font-medium cursor-pointer"
+              className="px-4 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] text-[14px] font-medium cursor-pointer"
             >
               Manage Biometric Devices
             </button>
@@ -1110,7 +1110,7 @@ export default function Attendance() {
                     <tr
                       key={rec._id}
                       onClick={() => setDetailsDrawer({ open: true, record: rec })}
-                      className="hover:bg-slate-50/90 transition-colors cursor-pointer"
+                      className="hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
                     >
                       <td className="py-3.5 px-5">
                         <div className="flex items-center gap-3 min-w-[200px]">
@@ -1118,7 +1118,7 @@ export default function Attendance() {
                             <img
                               src={rec.personPhoto}
                               alt={displayName}
-                              className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                              className="w-9 h-9 rounded-full object-cover border border-[var(--border-primary)] shrink-0"
                             />
                           ) : (
                             <div
@@ -1132,15 +1132,15 @@ export default function Attendance() {
                             </div>
                           )}
                           <div className="min-w-0">
-                            <div className="text-[15px] font-semibold text-slate-900 leading-snug truncate">
+                            <div className="text-[15px] font-semibold text-[var(--text-primary)] leading-snug truncate">
                               {displayName}
                             </div>
-                            <div className="text-[13px] text-slate-500 leading-tight truncate">{subId}</div>
+                            <div className="text-[13px] text-[var(--text-muted)] leading-tight truncate">{subId}</div>
                           </div>
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4 text-slate-700 whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-[var(--text-secondary)] whitespace-nowrap">
                         {rec.branchName || rec.branchId?.city || '—'}
                       </td>
 
@@ -1150,7 +1150,7 @@ export default function Attendance() {
                             isCheckOut
                               ? 'bg-amber-50 text-amber-800 border-amber-200'
                               : isUnknownDir
-                                ? 'bg-slate-100 text-slate-700 border-slate-200'
+                                ? 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-primary)]'
                                 : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           }`}
                         >
@@ -1166,22 +1166,22 @@ export default function Attendance() {
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="text-[15px] font-semibold text-slate-900 leading-tight">
+                        <div className="text-[15px] font-semibold text-[var(--text-primary)] leading-tight">
                           {formatAttendanceTime(eventTs, timeOpts)}
                         </div>
-                        <div className="text-[13px] text-slate-500 mt-0.5">
+                        <div className="text-[13px] text-[var(--text-muted)] mt-0.5">
                           {formatAttendanceDate(eventTs, timeOpts)}
                         </div>
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="text-[14px] font-medium text-slate-800">{methodInfo.label}</div>
+                        <div className="text-[14px] font-medium text-[var(--text-primary)]">{methodInfo.label}</div>
                         {methodInfo.detail && (
-                          <div className="text-[12px] text-slate-500">{methodInfo.detail}</div>
+                          <div className="text-[12px] text-[var(--text-muted)]">{methodInfo.detail}</div>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4 text-slate-700 whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-[var(--text-secondary)] whitespace-nowrap">
                         {rec.deviceName || rec.deviceId?.deviceName || '—'}
                       </td>
 
@@ -1210,7 +1210,7 @@ export default function Attendance() {
                           <button
                             type="button"
                             onClick={() => setDetailsDrawer({ open: true, record: rec })}
-                            className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+                            className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                             title="View Details"
                             aria-label="View attendance details"
                           >
@@ -1219,7 +1219,7 @@ export default function Attendance() {
                           <button
                             type="button"
                             onClick={() => setCorrectModal({ open: true, record: rec })}
-                            className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+                            className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                             title="Correct Attendance"
                             aria-label="Correct attendance"
                           >
@@ -1235,7 +1235,7 @@ export default function Attendance() {
           </div>
 
           {/* Mobile Card List */}
-          <div className="md:hidden divide-y divide-slate-200">
+          <div className="md:hidden divide-y divide-[var(--border-secondary)]">
             {records.map((rec) => {
               const isUnmapped = rec.isUnmapped || rec.attendanceStatus === 'UNMAPPED_USER' || rec.subjectType === 'UNKNOWN';
               const displayName = isUnmapped
@@ -1249,20 +1249,20 @@ export default function Attendance() {
                 <div
                   key={rec._id}
                   onClick={() => setDetailsDrawer({ open: true, record: rec })}
-                  className="p-4 space-y-2.5 hover:bg-slate-50 cursor-pointer"
+                  className="p-4 space-y-2.5 hover:bg-[var(--bg-hover)] cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="text-[15px] font-semibold text-slate-900 truncate">{displayName}</div>
-                      <div className="text-[13px] text-slate-500">
+                      <div className="text-[15px] font-semibold text-[var(--text-primary)] truncate">{displayName}</div>
+                      <div className="text-[13px] text-[var(--text-muted)]">
                         {rec.branchName || rec.branchId?.city || '—'} • {getPersonTypeLabel(rec.personType || rec.subjectType)}
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="text-[15px] font-semibold text-slate-900">
+                      <div className="text-[15px] font-semibold text-[var(--text-primary)]">
                         {formatAttendanceTime(eventTs, timeOpts)}
                       </div>
-                      <div className="text-[12px] text-slate-500">{formatAttendanceDate(eventTs, timeOpts)}</div>
+                      <div className="text-[12px] text-[var(--text-muted)]">{formatAttendanceDate(eventTs, timeOpts)}</div>
                     </div>
                   </div>
 
@@ -1302,18 +1302,18 @@ export default function Attendance() {
           </div>
 
           {/* 7. Server-Side Pagination Footer */}
-          <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-[13px] text-slate-600">
+          <div className="px-5 sm:px-6 py-3.5 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex flex-wrap items-center justify-between gap-3 text-[13px] text-[var(--text-secondary)]">
             <div className="flex items-center gap-3">
               <span>
                 Showing{' '}
-                <strong className="text-slate-900">
+                <strong className="text-[var(--text-primary)]">
                   {(pagination.page - 1) * pagination.limit + 1}
                 </strong>
                 –
-                <strong className="text-slate-900">
+                <strong className="text-[var(--text-primary)]">
                   {Math.min(pagination.page * pagination.limit, pagination.total)}
                 </strong>{' '}
-                of <strong className="text-slate-900">{pagination.total}</strong> records
+                of <strong className="text-[var(--text-primary)]">{pagination.total}</strong> records
               </span>
 
               <select
@@ -1322,7 +1322,7 @@ export default function Attendance() {
                   setPageSize(Number(e.target.value));
                   setPage(1);
                 }}
-                className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-700 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] text-[var(--text-secondary)] cursor-pointer"
                 aria-label="Records per page"
               >
                 <option value={25}>25 / page</option>
@@ -1336,18 +1336,18 @@ export default function Attendance() {
                 type="button"
                 disabled={pagination.page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium disabled:opacity-40 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] font-medium disabled:opacity-40 cursor-pointer"
               >
                 Previous
               </button>
-              <span className="px-2.5 font-medium text-slate-700">
+              <span className="px-2.5 font-medium text-[var(--text-secondary)]">
                 Page {pagination.page} of {pagination.totalPages}
               </span>
               <button
                 type="button"
                 disabled={pagination.page >= pagination.totalPages}
                 onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium disabled:opacity-40 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] font-medium disabled:opacity-40 cursor-pointer"
               >
                 Next
               </button>

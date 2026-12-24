@@ -107,9 +107,9 @@ function getStatusBadge(status) {
     case 'EXPIRED':
       return { label: 'Expired', cls: 'bg-red-50 text-red-700 border-red-200' };
     case 'CANCELLED':
-      return { label: 'Cancelled', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+      return { label: 'Cancelled', cls: 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-primary)]' };
     default:
-      return { label: st || 'Unknown', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+      return { label: st || 'Unknown', cls: 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-primary)]' };
   }
 }
 
@@ -145,7 +145,7 @@ function resolveFeeDisplay(m) {
     feeStatus === 'DISCOUNTED_ZERO' || (Number(fin.discountAmount ?? m.discountAmount ?? 0) > 0 && Number(rawFee) === 0);
 
   if (hasExplicitDiscountZero) {
-    return { kind: 'DISCOUNTED_ZERO', main: '₹0', sub: '100% discounted', cls: 'text-slate-900' };
+    return { kind: 'DISCOUNTED_ZERO', main: '₹0', sub: '100% discounted', cls: 'text-[var(--text-primary)]' };
   }
 
   if (
@@ -172,7 +172,7 @@ function resolveFeeDisplay(m) {
       : null);
 
   let sub = 'Payment status unavailable';
-  let subCls = 'text-slate-500';
+  let subCls = 'text-[var(--text-muted)]';
   if (payStatus === 'PAID') {
     sub = 'Paid in full';
     subCls = 'text-emerald-700';
@@ -184,7 +184,7 @@ function resolveFeeDisplay(m) {
     subCls = 'text-red-700';
   }
 
-  return { kind: 'RECORDED', main: formatINR(agreed), sub, cls: 'text-slate-900', subCls, outstanding };
+  return { kind: 'RECORDED', main: formatINR(agreed), sub, cls: 'text-[var(--text-primary)]', subCls, outstanding };
 }
 
 function ModalShell({ title, subtitle, onClose, maxWidth = 'max-w-lg', footer, children }) {
@@ -205,28 +205,28 @@ function ModalShell({ title, subtitle, onClose, maxWidth = 'max-w-lg', footer, c
       style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
     >
       <div
-        className={`bg-white text-slate-900 border border-slate-200 rounded-xl shadow-lg w-full ${maxWidth} max-h-[92vh] flex flex-col overflow-hidden`}
+        className={`bg-[var(--bg-card)] text-[var(--text-primary)] border border-[var(--border-primary)] rounded-xl shadow-lg w-full ${maxWidth} max-h-[92vh] flex flex-col overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3 shrink-0 bg-white">
+        <div className="px-5 py-4 border-b border-[var(--border-primary)] flex items-start justify-between gap-3 shrink-0 bg-[var(--bg-card)]">
           <div>
-            <h2 className="text-[18px] font-semibold text-slate-900 leading-snug">{title}</h2>
-            {subtitle && <p className="text-[13px] text-slate-600 mt-0.5">{subtitle}</p>}
+            <h2 className="text-[18px] font-semibold text-[var(--text-primary)] leading-snug">{title}</h2>
+            {subtitle && <p className="text-[13px] text-[var(--text-secondary)] mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 bg-slate-50/40">{children}</div>
+        <div className="flex-1 overflow-y-auto p-5 bg-[var(--bg-secondary)]">{children}</div>
 
         {footer && (
-          <div className="px-5 py-3.5 border-t border-slate-200 bg-white flex items-center justify-end gap-2.5 shrink-0">
+          <div className="px-5 py-3.5 border-t border-[var(--border-primary)] bg-[var(--bg-card)] flex items-center justify-end gap-2.5 shrink-0">
             {footer}
           </div>
         )}
@@ -1000,7 +1000,7 @@ export default function Memberships({ onNavigate }) {
   };
 
   const summaryItems = [
-    { key: 'ALL', label: 'Total Memberships', value: summary.totalMemberships, cls: 'text-slate-900' },
+    { key: 'ALL', label: 'Total Memberships', value: summary.totalMemberships, cls: 'text-[var(--text-primary)]' },
     { key: 'ACTIVE', label: 'Active Memberships', value: summary.activeMemberships, cls: 'text-emerald-700' },
     { key: 'EXPIRING_SOON', label: 'Expiring Soon', value: summary.expiringSoonMemberships, cls: 'text-amber-700' },
     { key: 'EXPIRED', label: 'Expired Memberships', value: summary.expiredMemberships, cls: 'text-red-700' },
@@ -1066,7 +1066,7 @@ export default function Memberships({ onNavigate }) {
                 setOpenMenuId(isOpen ? null : m._id);
               }}
               aria-label="Membership actions"
-              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
             >
               <MoreVertical className="w-4 h-4" />
             </button>
@@ -1078,7 +1078,7 @@ export default function Memberships({ onNavigate }) {
                   setOpenMenuId(null);
                   setDrawerState({ open: true, membership: m, tab: 'overview' });
                 }}
-                className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 <Eye className="w-4 h-4 text-slate-400" />
                 View Membership
@@ -1089,7 +1089,7 @@ export default function Memberships({ onNavigate }) {
                   setOpenMenuId(null);
                   handleOpenMemberProfile(m);
                 }}
-                className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 <User className="w-4 h-4 text-slate-400" />
                 View Member Profile
@@ -1102,7 +1102,7 @@ export default function Memberships({ onNavigate }) {
                       setOpenMenuId(null);
                       setRenewalTarget(m);
                     }}
-                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                   >
                     <RefreshCw className="w-4 h-4 text-slate-400" />
                     Renew Membership
@@ -1113,7 +1113,7 @@ export default function Memberships({ onNavigate }) {
                       setOpenMenuId(null);
                       setUpgradeTarget(m);
                     }}
-                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                   >
                     <ArrowUpCircle className="w-4 h-4 text-slate-400" />
                     Upgrade Membership
@@ -1124,7 +1124,7 @@ export default function Memberships({ onNavigate }) {
                       setOpenMenuId(null);
                       openExtendModal(m);
                     }}
-                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                   >
                     <Clock className="w-4 h-4 text-slate-400" />
                     Extend Membership
@@ -1135,7 +1135,7 @@ export default function Memberships({ onNavigate }) {
                       setOpenMenuId(null);
                       openAssignModal('CHANGE_PLAN', m);
                     }}
-                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                   >
                     <ArrowRightLeft className="w-4 h-4 text-slate-400" />
                     Change Membership Plan
@@ -1146,7 +1146,7 @@ export default function Memberships({ onNavigate }) {
                       setOpenMenuId(null);
                       openFreezeModal(m, isFrozen ? 'RESUME' : 'FREEZE');
                     }}
-                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                   >
                     {isFrozen ? (
                       <Play className="w-4 h-4 text-emerald-500" />
@@ -1167,7 +1167,7 @@ export default function Memberships({ onNavigate }) {
                     className={`w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-left ${
                       paymentDisabledReason
                         ? 'text-slate-400 cursor-not-allowed opacity-75'
-                        : 'text-slate-700 hover:bg-slate-50 cursor-pointer'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer'
                     }`}
                   >
                     <IndianRupee className="w-4 h-4 text-slate-400 shrink-0" />
@@ -1187,7 +1187,7 @@ export default function Memberships({ onNavigate }) {
                       setOpenMenuId(null);
                       handleSendReminder(m);
                     }}
-                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-50 cursor-pointer"
                   >
                     <Bell className="w-4 h-4 text-slate-400" />
                     {isSendingReminder ? 'Sending Reminder...' : 'Send Renewal Reminder'}
@@ -1200,7 +1200,7 @@ export default function Memberships({ onNavigate }) {
                   setOpenMenuId(null);
                   setDrawerState({ open: true, membership: m, tab: 'biometric' });
                 }}
-                className="w-full px-3.5 py-2 flex items-center gap-2.5 text-left text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                className="w-full px-3.5 py-2 flex items-center gap-2.5 text-left text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer whitespace-nowrap"
               >
                 <Fingerprint className="w-4 h-4 text-slate-400 shrink-0" />
                 View Biometric Access Status
@@ -1248,7 +1248,7 @@ export default function Memberships({ onNavigate }) {
               <img
                 src={photoUrl}
                 alt={memberName}
-                className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                className="w-9 h-9 rounded-full object-cover border border-[var(--border-primary)] shrink-0"
               />
             ) : (
               <div className="w-9 h-9 rounded-full bg-red-50 border border-red-200 flex items-center justify-center text-[#D62E1F] font-semibold text-sm shrink-0">
@@ -1263,12 +1263,12 @@ export default function Memberships({ onNavigate }) {
                   handleOpenMemberProfile(m);
                 }}
                 className={`text-[15px] font-semibold leading-snug truncate block text-left cursor-pointer ${
-                  member.hasValidClient ? 'text-slate-900 hover:text-[#D62E1F]' : 'text-slate-500'
+                  member.hasValidClient ? 'text-[var(--text-primary)] hover:text-[#D62E1F]' : 'text-[var(--text-muted)]'
                 }`}
               >
                 {memberName}
               </button>
-              <div className="text-[13px] text-slate-500 leading-tight truncate">
+              <div className="text-[13px] text-[var(--text-muted)] leading-tight truncate">
                 {unifiedId ? `ID: ${unifiedId}` : 'Member ID unavailable'}
                 {member.phone ? ` • ${member.phone}` : ''}
               </div>
@@ -1277,26 +1277,26 @@ export default function Memberships({ onNavigate }) {
         );
       case 'plan':
         return (
-          <span className="text-[14px] font-medium text-slate-800 block max-w-[200px] truncate" title={planName}>
+          <span className="text-[14px] font-medium text-[var(--text-primary)] block max-w-[200px] truncate" title={planName}>
             {planName}
           </span>
         );
       case 'branch':
-        return <span className="text-[14px] text-slate-700 whitespace-nowrap">{branchName}</span>;
+        return <span className="text-[14px] text-[var(--text-secondary)] whitespace-nowrap">{branchName}</span>;
       case 'startDate':
-        return <span className="text-[14px] text-slate-700 whitespace-nowrap">{formatReadableDate(m.startDate)}</span>;
+        return <span className="text-[14px] text-[var(--text-secondary)] whitespace-nowrap">{formatReadableDate(m.startDate)}</span>;
       case 'expiryDate':
         return (
           <div className="whitespace-nowrap">
-            <div className="text-[14px] font-medium text-slate-800">{formatReadableDate(m.expiryDate)}</div>
-            {expiryLabel && <div className="text-[12px] text-slate-500 mt-0.5">{expiryLabel}</div>}
+            <div className="text-[14px] font-medium text-[var(--text-primary)]">{formatReadableDate(m.expiryDate)}</div>
+            {expiryLabel && <div className="text-[12px] text-[var(--text-muted)] mt-0.5">{expiryLabel}</div>}
           </div>
         );
       case 'fee':
         return (
           <div className="whitespace-nowrap">
             <div className={`text-[16px] font-semibold leading-tight ${fee.cls}`}>{fee.main}</div>
-            <div className={`text-[12px] mt-0.5 ${fee.subCls || 'text-slate-500'}`}>{fee.sub}</div>
+            <div className={`text-[12px] mt-0.5 ${fee.subCls || 'text-[var(--text-muted)]'}`}>{fee.sub}</div>
           </div>
         );
       case 'status':
@@ -1307,7 +1307,7 @@ export default function Memberships({ onNavigate }) {
         );
       case 'biometric':
         return (
-          <span className="text-[13px] text-slate-700 whitespace-nowrap">
+          <span className="text-[13px] text-[var(--text-secondary)] whitespace-nowrap">
             {bio.eligibility === 'ELIGIBLE'
               ? 'Eligible'
               : bio.eligibility === 'FROZEN'
@@ -1324,7 +1324,7 @@ export default function Memberships({ onNavigate }) {
 
   return (
     <div
-      className="bg-white text-slate-900 rounded-xl border border-slate-200 shadow-sm overflow-hidden min-w-0"
+      className="bg-[var(--bg-card)] text-[var(--text-primary)] rounded-xl border border-[var(--border-primary)] shadow-sm overflow-hidden min-w-0"
       style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
     >
       {/* Toast */}
@@ -1343,25 +1343,25 @@ export default function Memberships({ onNavigate }) {
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           )}
           <span>{toast.message}</span>
-          <button type="button" onClick={() => setToast(null)} className="ml-1 text-slate-400 hover:text-slate-700 cursor-pointer">
+          <button type="button" onClick={() => setToast(null)} className="ml-1 text-slate-400 hover:text-[var(--text-secondary)] cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {/* 1. Page Header */}
-      <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-slate-200">
+      <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-[var(--border-primary)]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
-              <h1 className="text-[26px] sm:text-[28px] font-bold tracking-tight text-slate-900 leading-tight">
+              <h1 className="text-[26px] sm:text-[28px] font-bold tracking-tight text-[var(--text-primary)] leading-tight">
                 Memberships
               </h1>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] font-medium bg-slate-100 text-slate-700">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] font-medium bg-[var(--bg-elevated)] text-[var(--text-secondary)]">
                 {summary.totalMemberships === null ? '—' : `${summary.totalMemberships} total`}
               </span>
             </div>
-            <p className="mt-1 text-[14px] text-slate-600 leading-relaxed">
+            <p className="mt-1 text-[14px] text-[var(--text-secondary)] leading-relaxed">
               Manage member memberships, renewals, expirations, and gym access.
             </p>
           </div>
@@ -1370,9 +1370,9 @@ export default function Memberships({ onNavigate }) {
             <button
               type="button"
               onClick={() => goTo('/admin/membership-plans')}
-              className="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[14px] font-medium transition-colors cursor-pointer"
+              className="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] text-[14px] font-medium transition-colors cursor-pointer"
             >
-              <ClipboardList className="w-4 h-4 text-slate-500" />
+              <ClipboardList className="w-4 h-4 text-[var(--text-muted)]" />
               Membership Plans
             </button>
             <button
@@ -1387,7 +1387,7 @@ export default function Memberships({ onNavigate }) {
         </div>
 
         {/* 2. Compact Clickable Summary Strip */}
-        <div className="mt-5 grid grid-cols-2 sm:grid-cols-5 border border-slate-200 rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-slate-200 bg-slate-50/60 overflow-hidden">
+        <div className="mt-5 grid grid-cols-2 sm:grid-cols-5 border border-[var(--border-primary)] rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] bg-[var(--bg-secondary)] overflow-hidden">
           {summaryItems.map((item) => {
             const active = statusFilter === item.key;
             return (
@@ -1399,10 +1399,10 @@ export default function Memberships({ onNavigate }) {
                   setPage(1);
                 }}
                 className={`px-4 py-3 text-left transition-colors cursor-pointer ${
-                  active ? 'bg-white ring-1 ring-inset ring-[#D62E1F]' : 'hover:bg-white'
+                  active ? 'bg-[var(--bg-card)] ring-1 ring-inset ring-[#D62E1F]' : 'hover:bg-[var(--bg-card)]'
                 }`}
               >
-                <div className="text-[13px] font-medium text-slate-500">{item.label}</div>
+                <div className="text-[13px] font-medium text-[var(--text-muted)]">{item.label}</div>
                 <div className={`mt-0.5 text-[26px] font-semibold leading-tight ${item.cls}`}>
                   {loading && item.value === 0
                     ? '—'
@@ -1417,7 +1417,7 @@ export default function Memberships({ onNavigate }) {
       </div>
 
       {/* 3. Toolbar */}
-      <div className="px-5 sm:px-6 py-3.5 bg-slate-50/60 border-b border-slate-200 space-y-3">
+      <div className="px-5 sm:px-6 py-3.5 bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 min-w-0">
             <div className="relative flex-1 max-w-md">
@@ -1428,14 +1428,14 @@ export default function Memberships({ onNavigate }) {
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search member, ID, phone, ref, or plan..."
                 aria-label="Search memberships"
-                className="w-full min-h-[38px] pl-9 pr-8 py-1.5 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 focus:border-[#D62E1F]"
+                className="w-full min-h-[38px] pl-9 pr-8 py-1.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 focus:border-[#D62E1F]"
               />
               {searchInput && (
                 <button
                   type="button"
                   onClick={() => setSearchInput('')}
                   aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[var(--text-secondary)] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1449,7 +1449,7 @@ export default function Memberships({ onNavigate }) {
                 setBranchFilter(e.target.value);
                 setPage(1);
               }}
-              className="min-h-[38px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-700 focus:outline-none focus:border-[#D62E1F] cursor-pointer"
+              className="min-h-[38px] px-3 py-1.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-secondary)] focus:outline-none focus:border-[#D62E1F] cursor-pointer"
             >
               <option value="ALL">All Branches</option>
               {branches.map((b) => (
@@ -1466,7 +1466,7 @@ export default function Memberships({ onNavigate }) {
                 setPlanFilter(e.target.value);
                 setPage(1);
               }}
-              className="min-h-[38px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-700 focus:outline-none focus:border-[#D62E1F] cursor-pointer"
+              className="min-h-[38px] px-3 py-1.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-secondary)] focus:outline-none focus:border-[#D62E1F] cursor-pointer"
             >
               <option value="ALL">All Membership Plans</option>
               {plans.map((p) => (
@@ -1483,8 +1483,8 @@ export default function Memberships({ onNavigate }) {
               onClick={() => setShowAdvancedFilters((v) => !v)}
               className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border cursor-pointer ${
                 showAdvancedFilters
-                  ? 'bg-slate-100 border-slate-400 text-slate-900'
-                  : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                  ? 'bg-[var(--bg-elevated)] border-slate-400 text-[var(--text-primary)]'
+                  : 'bg-[var(--bg-card)] border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -1498,15 +1498,15 @@ export default function Memberships({ onNavigate }) {
                   setOpenMenuId(null);
                   setShowColumnSettings((v) => !v);
                 }}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium bg-[var(--bg-card)] border border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 <Columns3 className="w-3.5 h-3.5" />
                 Columns
               </button>
               {showColumnSettings && (
-                <div className="absolute right-0 top-full mt-1.5 z-40 w-64 bg-white border border-slate-200 rounded-xl shadow-lg p-3 space-y-2">
+                <div className="absolute right-0 top-full mt-1.5 z-40 w-64 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl shadow-lg p-3 space-y-2">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <span className="text-[13px] font-semibold text-slate-900">Customize Columns</span>
+                    <span className="text-[13px] font-semibold text-[var(--text-primary)]">Customize Columns</span>
                     <button
                       type="button"
                       onClick={() => setColumns(DEFAULT_COLUMNS)}
@@ -1517,8 +1517,8 @@ export default function Memberships({ onNavigate }) {
                   </div>
                   <div className="max-h-60 overflow-y-auto space-y-1">
                     {columns.map((col, idx) => (
-                      <div key={col.key} className="flex items-center justify-between gap-2 py-1 px-1 rounded hover:bg-slate-50">
-                        <label className="flex items-center gap-2 text-[13px] text-slate-700 cursor-pointer flex-1">
+                      <div key={col.key} className="flex items-center justify-between gap-2 py-1 px-1 rounded hover:bg-[var(--bg-hover)]">
+                        <label className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)] cursor-pointer flex-1">
                           <input
                             type="checkbox"
                             checked={col.visible || col.locked}
@@ -1533,7 +1533,7 @@ export default function Memberships({ onNavigate }) {
                             type="button"
                             disabled={idx === 0}
                             onClick={() => moveColumn(idx, -1)}
-                            className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                            className="p-1 text-slate-400 hover:text-[var(--text-secondary)] disabled:opacity-30 cursor-pointer"
                             aria-label={`Move ${col.label} up`}
                           >
                             <ChevronUp className="w-3.5 h-3.5" />
@@ -1542,7 +1542,7 @@ export default function Memberships({ onNavigate }) {
                             type="button"
                             disabled={idx === columns.length - 1}
                             onClick={() => moveColumn(idx, 1)}
-                            className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                            className="p-1 text-slate-400 hover:text-[var(--text-secondary)] disabled:opacity-30 cursor-pointer"
                             aria-label={`Move ${col.label} down`}
                           >
                             <ChevronDown className="w-3.5 h-3.5" />
@@ -1559,19 +1559,19 @@ export default function Memberships({ onNavigate }) {
               <button
                 type="button"
                 onClick={() => setDensity((d) => (d === 'comfortable' ? 'compact' : 'comfortable'))}
-                className="min-h-[38px] hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="min-h-[38px] hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium bg-[var(--bg-card)] border border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 {density === 'comfortable' ? 'Comfortable' : 'Compact'}
               </button>
             )}
 
-            <div className="inline-flex rounded-lg border border-slate-300 bg-white overflow-hidden">
+            <div className="inline-flex rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
               <button
                 type="button"
                 aria-label="List view"
                 onClick={() => setViewMode('list')}
                 className={`min-h-[36px] px-2.5 flex items-center justify-center cursor-pointer ${
-                  viewMode === 'list' ? 'bg-slate-100 text-[#D62E1F]' : 'text-slate-500 hover:text-slate-800'
+                  viewMode === 'list' ? 'bg-[var(--bg-elevated)] text-[#D62E1F]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <LayoutList className="w-4 h-4" />
@@ -1580,8 +1580,8 @@ export default function Memberships({ onNavigate }) {
                 type="button"
                 aria-label="Grid view"
                 onClick={() => setViewMode('grid')}
-                className={`min-h-[36px] px-2.5 flex items-center justify-center border-l border-slate-300 cursor-pointer ${
-                  viewMode === 'grid' ? 'bg-slate-100 text-[#D62E1F]' : 'text-slate-500 hover:text-slate-800'
+                className={`min-h-[36px] px-2.5 flex items-center justify-center border-l border-[var(--border-primary)] cursor-pointer ${
+                  viewMode === 'grid' ? 'bg-[var(--bg-elevated)] text-[#D62E1F]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <LayoutGrid className="w-4 h-4" />
@@ -1606,7 +1606,7 @@ export default function Memberships({ onNavigate }) {
                   className={`px-3 py-1 rounded-md text-[13px] font-medium border transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#D62E1F] text-white border-[#D62E1F]'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                      : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-primary)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
                   {p.label}
@@ -1629,16 +1629,16 @@ export default function Memberships({ onNavigate }) {
 
         {/* Advanced Filters */}
         {showAdvancedFilters && (
-          <div className="p-4 rounded-lg border border-slate-200 bg-white grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-[13px]">
+          <div className="p-4 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-[13px]">
             <div>
-              <label className="block text-[12px] font-medium text-slate-600 mb-1">Payment Status</label>
+              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Payment Status</label>
               <select
                 value={paymentStatusFilter}
                 onChange={(e) => {
                   setPaymentStatusFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full min-h-[36px] px-2.5 bg-white border border-slate-300 rounded-md text-slate-800"
+                className="w-full min-h-[36px] px-2.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
               >
                 <option value="ALL">All Payment Statuses</option>
                 <option value="PAID">Paid</option>
@@ -1649,7 +1649,7 @@ export default function Memberships({ onNavigate }) {
               </select>
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-slate-600 mb-1">Start Date From</label>
+              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Start Date From</label>
               <input
                 type="date"
                 value={startDateFrom}
@@ -1657,11 +1657,11 @@ export default function Memberships({ onNavigate }) {
                   setStartDateFrom(e.target.value);
                   setPage(1);
                 }}
-                className="w-full min-h-[36px] px-2.5 bg-white border border-slate-300 rounded-md text-slate-800"
+                className="w-full min-h-[36px] px-2.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-slate-600 mb-1">Start Date To</label>
+              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Start Date To</label>
               <input
                 type="date"
                 value={startDateTo}
@@ -1669,11 +1669,11 @@ export default function Memberships({ onNavigate }) {
                   setStartDateTo(e.target.value);
                   setPage(1);
                 }}
-                className="w-full min-h-[36px] px-2.5 bg-white border border-slate-300 rounded-md text-slate-800"
+                className="w-full min-h-[36px] px-2.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-slate-600 mb-1">Expiry From</label>
+              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Expiry From</label>
               <input
                 type="date"
                 value={expiryDateFrom}
@@ -1681,11 +1681,11 @@ export default function Memberships({ onNavigate }) {
                   setExpiryDateFrom(e.target.value);
                   setPage(1);
                 }}
-                className="w-full min-h-[36px] px-2.5 bg-white border border-slate-300 rounded-md text-slate-800"
+                className="w-full min-h-[36px] px-2.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
               />
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-slate-600 mb-1">Expiry To</label>
+              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">Expiry To</label>
               <input
                 type="date"
                 value={expiryDateTo}
@@ -1693,7 +1693,7 @@ export default function Memberships({ onNavigate }) {
                   setExpiryDateTo(e.target.value);
                   setPage(1);
                 }}
-                className="w-full min-h-[36px] px-2.5 bg-white border border-slate-300 rounded-md text-slate-800"
+                className="w-full min-h-[36px] px-2.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-primary)]"
               />
             </div>
           </div>
@@ -1731,7 +1731,7 @@ export default function Memberships({ onNavigate }) {
             <button
               type="button"
               onClick={fetchMemberships}
-              className="px-3.5 py-2 rounded-lg bg-white border border-red-200 text-red-700 text-[13px] font-medium hover:bg-red-100 cursor-pointer"
+              className="px-3.5 py-2 rounded-lg bg-[var(--bg-card)] border border-red-200 text-red-700 text-[13px] font-medium hover:bg-red-100 cursor-pointer"
             >
               Retry
             </button>
@@ -1744,8 +1744,8 @@ export default function Memberships({ onNavigate }) {
           />
         ) : memberships.length === 0 ? (
           <div className="py-16 text-center space-y-3">
-            <div className="text-[16px] font-semibold text-slate-900">No memberships found</div>
-            <p className="text-[14px] text-slate-500 max-w-md mx-auto">
+            <div className="text-[16px] font-semibold text-[var(--text-primary)]">No memberships found</div>
+            <p className="text-[14px] text-[var(--text-muted)] max-w-md mx-auto">
               {hasActiveFilters
                 ? 'Try adjusting your search or clearing active filters to see all memberships.'
                 : 'Assign a membership plan to a member to get started.'}
@@ -1754,7 +1754,7 @@ export default function Memberships({ onNavigate }) {
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[14px] font-medium text-slate-700 cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[14px] font-medium text-[var(--text-secondary)] cursor-pointer"
               >
                 Clear Filters
               </button>
@@ -1772,9 +1772,9 @@ export default function Memberships({ onNavigate }) {
           <>
             {isDesktop ? (
               viewMode === 'list' ? (
-                <div className="border border-slate-200 rounded-xl overflow-x-auto">
+                <div className="border border-[var(--border-primary)] rounded-xl overflow-x-auto">
                 <table className="w-full text-left border-collapse">
-                  <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200">
+                  <thead className="sticky top-0 z-10 bg-[var(--bg-secondary)] border-b border-[var(--border-primary)]">
                     <tr>
                       <th className="py-3 px-4 w-10">
                         <input
@@ -1790,13 +1790,13 @@ export default function Memberships({ onNavigate }) {
                         return (
                           <th
                             key={col.key}
-                            className="py-3 px-4 text-[13px] font-semibold text-slate-600 whitespace-nowrap"
+                            className="py-3 px-4 text-[13px] font-semibold text-[var(--text-secondary)] whitespace-nowrap"
                           >
                             {sortable ? (
                               <button
                                 type="button"
                                 onClick={() => handleSort(col.key)}
-                                className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                                className="inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer"
                               >
                                 {col.label}
                                 <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
@@ -1807,15 +1807,15 @@ export default function Memberships({ onNavigate }) {
                           </th>
                         );
                       })}
-                      <th className="py-3 px-4 text-[13px] font-semibold text-slate-600 text-right">Actions</th>
+                      <th className="py-3 px-4 text-[13px] font-semibold text-[var(--text-secondary)] text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 bg-white">
+                  <tbody className="divide-y divide-[var(--border-secondary)] bg-[var(--bg-card)]">
                     {memberships.map((m) => (
                       <tr
                         key={m._id}
                         onClick={() => setDrawerState({ open: true, membership: m, tab: 'overview' })}
-                        className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                        className="hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
                       >
                         <td className={cellPad} onClick={(e) => e.stopPropagation()}>
                           <input
@@ -1847,7 +1847,7 @@ export default function Memberships({ onNavigate }) {
                     <div
                       key={m._id}
                       onClick={() => setDrawerState({ open: true, membership: m, tab: 'overview' })}
-                      className="border border-slate-200 rounded-xl p-4 bg-white hover:border-slate-300 transition-colors space-y-3 cursor-pointer"
+                      className="border border-[var(--border-primary)] rounded-xl p-4 bg-[var(--bg-card)] hover:border-[var(--border-primary)] transition-colors space-y-3 cursor-pointer"
                     >
                       <div className="flex items-start justify-between gap-2">
                         {renderCell('member', m)}
@@ -1855,10 +1855,10 @@ export default function Memberships({ onNavigate }) {
                       </div>
                       <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
                         <div>
-                          <div className="text-[14px] font-semibold text-slate-900">
+                          <div className="text-[14px] font-semibold text-[var(--text-primary)]">
                             {m.plan?.name || m.planId?.name || m.planName || '—'}
                           </div>
-                          <div className="text-[12px] text-slate-500">
+                          <div className="text-[12px] text-[var(--text-muted)]">
                             {branchDisplay}
                           </div>
                         </div>
@@ -1868,16 +1868,16 @@ export default function Memberships({ onNavigate }) {
                       </div>
                       <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-[13px]">
                         <div>
-                          <div className="text-[12px] text-slate-500">Start</div>
-                          <div className="font-medium text-slate-800">{formatReadableDate(m.startDate)}</div>
+                          <div className="text-[12px] text-[var(--text-muted)]">Start</div>
+                          <div className="font-medium text-[var(--text-primary)]">{formatReadableDate(m.startDate)}</div>
                         </div>
                         <div>
-                          <div className="text-[12px] text-slate-500">Expiry</div>
-                          <div className="font-medium text-slate-800">{formatReadableDate(m.expiryDate)}</div>
-                          <div className="text-[11px] text-slate-500">{computeFallbackExpiryLabel(m)}</div>
+                          <div className="text-[12px] text-[var(--text-muted)]">Expiry</div>
+                          <div className="font-medium text-[var(--text-primary)]">{formatReadableDate(m.expiryDate)}</div>
+                          <div className="text-[11px] text-[var(--text-muted)]">{computeFallbackExpiryLabel(m)}</div>
                         </div>
                         <div className="text-right">
-                          <div className="text-[12px] text-slate-500">Fee</div>
+                          <div className="text-[12px] text-[var(--text-muted)]">Fee</div>
                           <div className={`text-[15px] font-semibold ${fee.cls}`}>{fee.main}</div>
                         </div>
                       </div>
@@ -1895,28 +1895,28 @@ export default function Memberships({ onNavigate }) {
                   <div
                     key={m._id}
                     onClick={() => setDrawerState({ open: true, membership: m, tab: 'overview' })}
-                    className="border border-slate-200 rounded-xl p-4 bg-white space-y-3 cursor-pointer"
+                    className="border border-[var(--border-primary)] rounded-xl p-4 bg-[var(--bg-card)] space-y-3 cursor-pointer"
                   >
                     <div className="flex items-start justify-between gap-2">
                       {renderCell('member', m)}
                       {renderActionMenu(m)}
                     </div>
                     <div className="flex items-center justify-between text-[13px]">
-                      <span className="font-semibold text-slate-800">
+                      <span className="font-semibold text-[var(--text-primary)]">
                         {m.plan?.name || m.planId?.name || m.planName || '—'}
                       </span>
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium border ${st.cls}`}>
                         {st.label}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[13px] text-slate-600 pt-2 border-t border-slate-100">
+                    <div className="flex items-center justify-between text-[13px] text-[var(--text-secondary)] pt-2 border-t border-slate-100">
                       <div>
                         <div>Exp: {formatReadableDate(m.expiryDate)}</div>
-                        <div className="text-[12px] text-slate-500">{computeFallbackExpiryLabel(m)}</div>
+                        <div className="text-[12px] text-[var(--text-muted)]">{computeFallbackExpiryLabel(m)}</div>
                       </div>
                       <div className="text-right">
                         <div className={`text-[15px] font-semibold ${fee.cls}`}>{fee.main}</div>
-                        <div className={`text-[11px] ${fee.subCls || 'text-slate-500'}`}>{fee.sub}</div>
+                        <div className={`text-[11px] ${fee.subCls || 'text-[var(--text-muted)]'}`}>{fee.sub}</div>
                       </div>
                     </div>
                   </div>
@@ -1926,11 +1926,11 @@ export default function Memberships({ onNavigate }) {
             )}
 
             {/* Pagination */}
-            <div className="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-200 text-[13px] text-slate-600">
+            <div className="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[var(--border-primary)] text-[13px] text-[var(--text-secondary)]">
               <div className="flex items-center gap-3">
                 <span>
-                  Showing <strong className="text-slate-900">{startRow}</strong>–<strong className="text-slate-900">{endRow}</strong> of{' '}
-                  <strong className="text-slate-900">{totalCount}</strong>
+                  Showing <strong className="text-[var(--text-primary)]">{startRow}</strong>–<strong className="text-[var(--text-primary)]">{endRow}</strong> of{' '}
+                  <strong className="text-[var(--text-primary)]">{totalCount}</strong>
                 </span>
                 <select
                   aria-label="Rows per page"
@@ -1939,7 +1939,7 @@ export default function Memberships({ onNavigate }) {
                     setPageSize(Number(e.target.value));
                     setPage(1);
                   }}
-                  className="px-2.5 py-1 bg-white border border-slate-300 rounded-md text-slate-700 cursor-pointer"
+                  className="px-2.5 py-1 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[var(--text-secondary)] cursor-pointer"
                 >
                   <option value={25}>25 / page</option>
                   <option value={50}>50 / page</option>
@@ -1952,19 +1952,19 @@ export default function Memberships({ onNavigate }) {
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                   Prev
                 </button>
-                <span className="px-3 font-medium text-slate-800">
+                <span className="px-3 font-medium text-[var(--text-primary)]">
                   Page {page} of {totalPages}
                 </span>
                 <button
                   type="button"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] disabled:opacity-40 cursor-pointer"
                 >
                   Next
                   <ChevronRight className="w-4 h-4" />
@@ -2039,7 +2039,7 @@ export default function Memberships({ onNavigate }) {
               <button
                 type="button"
                 onClick={() => setAssignModal({ open: false, mode: 'ASSIGN', membership: null })}
-                className="min-h-[40px] px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[14px] font-medium text-slate-700 cursor-pointer"
+                className="min-h-[40px] px-4 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[14px] font-medium text-[var(--text-secondary)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -2060,12 +2060,12 @@ export default function Memberships({ onNavigate }) {
             )}
 
             <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1">Member</label>
+              <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Member</label>
               <select
                 value={assignForm.userId}
                 disabled={assignModal.mode === 'CHANGE_PLAN'}
                 onChange={(e) => setAssignForm((f) => ({ ...f, userId: e.target.value }))}
-                className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
               >
                 <option value="">Select a member...</option>
                 {assignModal.mode === 'CHANGE_PLAN' &&
@@ -2088,11 +2088,11 @@ export default function Memberships({ onNavigate }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[13px] font-medium text-slate-700 mb-1">Branch</label>
+                <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Branch</label>
                 <select
                   value={assignForm.branchId}
                   onChange={(e) => setAssignForm((f) => ({ ...f, branchId: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                  className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                 >
                   <option value="">Select branch...</option>
                   {branches.map((b) => (
@@ -2103,22 +2103,22 @@ export default function Memberships({ onNavigate }) {
                 </select>
               </div>
               <div>
-                <label className="block text-[13px] font-medium text-slate-700 mb-1">Start Date</label>
+                <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Start Date</label>
                 <input
                   type="date"
                   value={assignForm.startDate}
                   onChange={(e) => setAssignForm((f) => ({ ...f, startDate: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                  className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1">Membership Plan</label>
+              <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Membership Plan</label>
               <select
                 value={assignForm.planId}
                 onChange={(e) => setAssignForm((f) => ({ ...f, planId: e.target.value }))}
-                className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
               >
                 <option value="">Select membership plan...</option>
                 {plans.map((p) => (
@@ -2133,11 +2133,11 @@ export default function Memberships({ onNavigate }) {
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[13px] font-medium text-slate-700 mb-1">Discount Type</label>
+                    <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Discount Type</label>
                     <select
                       value={assignForm.discountType}
                       onChange={(e) => setAssignForm((f) => ({ ...f, discountType: e.target.value }))}
-                      className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                      className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                     >
                       <option value="NONE">No Discount</option>
                       <option value="FIXED">Fixed (₹)</option>
@@ -2146,13 +2146,13 @@ export default function Memberships({ onNavigate }) {
                   </div>
                   {assignForm.discountType !== 'NONE' && (
                     <div>
-                      <label className="block text-[13px] font-medium text-slate-700 mb-1">Discount Value</label>
+                      <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Discount Value</label>
                       <input
                         type="number"
                         min="0"
                         value={assignForm.discountValue}
                         onChange={(e) => setAssignForm((f) => ({ ...f, discountValue: e.target.value }))}
-                        className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                        className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                       />
                     </div>
                   )}
@@ -2160,11 +2160,11 @@ export default function Memberships({ onNavigate }) {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[13px] font-medium text-slate-700 mb-1">Payment Status</label>
+                    <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Payment Status</label>
                     <select
                       value={assignForm.paymentOption}
                       onChange={(e) => setAssignForm((f) => ({ ...f, paymentOption: e.target.value }))}
-                      className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                      className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                     >
                       <option value="PAID_IN_FULL">Paid in Full</option>
                       <option value="PARTIAL">Partial Payment</option>
@@ -2173,13 +2173,13 @@ export default function Memberships({ onNavigate }) {
                   </div>
                   {assignForm.paymentOption === 'PARTIAL' && (
                     <div>
-                      <label className="block text-[13px] font-medium text-slate-700 mb-1">Amount Paid (₹)</label>
+                      <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Amount Paid (₹)</label>
                       <input
                         type="number"
                         min="0"
                         value={assignForm.amountPaid}
                         onChange={(e) => setAssignForm((f) => ({ ...f, amountPaid: e.target.value }))}
-                        className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                        className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                       />
                     </div>
                   )}
@@ -2187,9 +2187,9 @@ export default function Memberships({ onNavigate }) {
               </>
             )}
 
-            <div className="p-3.5 rounded-lg bg-white border border-slate-200 flex items-center justify-between text-[14px]">
-              <span className="font-medium text-slate-600">Final Agreed Fee</span>
-              <span className="text-[16px] font-semibold text-slate-900">
+            <div className="p-3.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] flex items-center justify-between text-[14px]">
+              <span className="font-medium text-[var(--text-secondary)]">Final Agreed Fee</span>
+              <span className="text-[16px] font-semibold text-[var(--text-primary)]">
                 {assignPricing.isFree ? 'Free (₹0)' : formatINR(assignPricing.finalFee)}
               </span>
             </div>
@@ -2208,7 +2208,7 @@ export default function Memberships({ onNavigate }) {
               <button
                 type="button"
                 onClick={() => setExtendTarget(null)}
-                className="min-h-[40px] px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[14px] font-medium text-slate-700 cursor-pointer"
+                className="min-h-[40px] px-4 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[14px] font-medium text-[var(--text-secondary)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -2228,16 +2228,16 @@ export default function Memberships({ onNavigate }) {
               <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-[13px] text-red-700">{extendError}</div>
             )}
             <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1">Additional Days</label>
+              <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Additional Days</label>
               <input
                 type="number"
                 min="1"
                 value={extendForm.additionalDays}
                 onChange={(e) => setExtendForm((f) => ({ ...f, additionalDays: e.target.value }))}
-                className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
               />
               {extendTarget?.expiryDate && Number(extendForm.additionalDays) >= 1 && (
-                <p className="mt-1.5 text-[12px] text-slate-600">
+                <p className="mt-1.5 text-[12px] text-[var(--text-secondary)]">
                   Current expiry: <strong>{formatReadableDate(extendTarget.expiryDate)}</strong> → New expiry:{' '}
                   <strong className="text-emerald-700">
                     {formatReadableDate(
@@ -2251,16 +2251,16 @@ export default function Memberships({ onNavigate }) {
               )}
             </div>
             <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1">Reason</label>
+              <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Reason</label>
               <input
                 type="text"
                 value={extendForm.reason}
                 onChange={(e) => setExtendForm((f) => ({ ...f, reason: e.target.value }))}
                 placeholder="e.g., Travel compensation, gym maintenance"
-                className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
               />
             </div>
-            <label className="flex items-center gap-2 text-[14px] text-slate-700 cursor-pointer">
+            <label className="flex items-center gap-2 text-[14px] text-[var(--text-secondary)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={extendForm.isComplimentary}
@@ -2271,13 +2271,13 @@ export default function Memberships({ onNavigate }) {
             </label>
             {!extendForm.isComplimentary && (
               <div>
-                <label className="block text-[13px] font-medium text-slate-700 mb-1">Additional Charge (₹)</label>
+                <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Additional Charge (₹)</label>
                 <input
                   type="number"
                   min="0"
                   value={extendForm.additionalCharge}
                   onChange={(e) => setExtendForm((f) => ({ ...f, additionalCharge: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                  className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                 />
               </div>
             )}
@@ -2300,7 +2300,7 @@ export default function Memberships({ onNavigate }) {
               <button
                 type="button"
                 onClick={() => setFreezeTarget(null)}
-                className="min-h-[40px] px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[14px] font-medium text-slate-700 cursor-pointer"
+                className="min-h-[40px] px-4 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[14px] font-medium text-[var(--text-secondary)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -2324,13 +2324,13 @@ export default function Memberships({ onNavigate }) {
               <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-[13px] text-red-700">{freezeError}</div>
             )}
             <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1">Reason / Notes</label>
+              <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Reason / Notes</label>
               <textarea
                 rows={3}
                 value={freezeReason}
                 onChange={(e) => setFreezeReason(e.target.value)}
                 placeholder="Optional note..."
-                className="w-full p-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                className="w-full p-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
               />
             </div>
           </form>
@@ -2348,7 +2348,7 @@ export default function Memberships({ onNavigate }) {
               <button
                 type="button"
                 onClick={() => setPaymentTarget(null)}
-                className="min-h-[40px] px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[14px] font-medium text-slate-700 cursor-pointer"
+                className="min-h-[40px] px-4 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[14px] font-medium text-[var(--text-secondary)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -2369,22 +2369,22 @@ export default function Memberships({ onNavigate }) {
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[13px] font-medium text-slate-700 mb-1">Amount (₹)</label>
+                <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Amount (₹)</label>
                 <input
                   type="number"
                   min="1"
                   required
                   value={paymentForm.amount}
                   onChange={(e) => setPaymentForm((f) => ({ ...f, amount: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                  className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                 />
               </div>
               <div>
-                <label className="block text-[13px] font-medium text-slate-700 mb-1">Payment Method</label>
+                <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Payment Method</label>
                 <select
                   value={paymentForm.paymentMethod}
                   onChange={(e) => setPaymentForm((f) => ({ ...f, paymentMethod: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                  className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                 >
                   <option value="CASH">Cash</option>
                   <option value="UPI">UPI</option>
@@ -2395,32 +2395,32 @@ export default function Memberships({ onNavigate }) {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[13px] font-medium text-slate-700 mb-1">Payment Date</label>
+                <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Payment Date</label>
                 <input
                   type="date"
                   value={paymentForm.paymentDate}
                   onChange={(e) => setPaymentForm((f) => ({ ...f, paymentDate: e.target.value }))}
-                  className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                  className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                 />
               </div>
               <div>
-                <label className="block text-[13px] font-medium text-slate-700 mb-1">Reference (Optional)</label>
+                <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Reference (Optional)</label>
                 <input
                   type="text"
                   value={paymentForm.transactionReference}
                   onChange={(e) => setPaymentForm((f) => ({ ...f, transactionReference: e.target.value }))}
                   placeholder="UPI / Card ref"
-                  className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                  className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1">Notes</label>
+              <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Notes</label>
               <input
                 type="text"
                 value={paymentForm.notes}
                 onChange={(e) => setPaymentForm((f) => ({ ...f, notes: e.target.value }))}
-                className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                className="w-full min-h-[40px] px-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
               />
             </div>
           </form>
@@ -2438,7 +2438,7 @@ export default function Memberships({ onNavigate }) {
               <button
                 type="button"
                 onClick={() => setCancelTarget(null)}
-                className="min-h-[40px] px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[14px] font-medium text-slate-700 cursor-pointer"
+                className="min-h-[40px] px-4 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[14px] font-medium text-[var(--text-secondary)] cursor-pointer"
               >
                 Keep Membership
               </button>
@@ -2458,13 +2458,13 @@ export default function Memberships({ onNavigate }) {
               <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-[13px] text-red-700">{cancelError}</div>
             )}
             <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1">Cancellation Reason</label>
+              <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">Cancellation Reason</label>
               <textarea
                 rows={3}
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
                 placeholder="Reason for cancellation..."
-                className="w-full p-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                className="w-full p-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
               />
             </div>
           </form>

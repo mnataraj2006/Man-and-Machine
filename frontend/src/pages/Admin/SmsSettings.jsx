@@ -58,7 +58,7 @@ function ToggleSwitch({ checked, onChange, label, disabled = false }) {
       } ${checked ? 'bg-emerald-600 border-emerald-500' : 'bg-[var(--bg-elevated)] border-[#3A3A3A]'}`}
     >
       <span
-        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+        className={`inline-block h-4 w-4 transform rounded-full bg-[var(--bg-card)] transition-transform ${
           checked ? 'translate-x-6' : 'translate-x-1'
         }`}
       />
@@ -1440,7 +1440,7 @@ export default function SmsSettings() {
             </details>
 
             {emailPreview && (
-              <div className="border border-[#2C2C2C] rounded-xl overflow-hidden bg-white">
+              <div className="border border-[#2C2C2C] rounded-xl overflow-hidden bg-[var(--bg-card)]">
                 <div className="bg-[#1A1A1A] px-3 py-2 text-xs text-[#CCCCCC] border-b border-[#2C2C2C]">
                   Preview Subject: <span className="text-white font-semibold">{emailPreview.subject}</span>
                 </div>

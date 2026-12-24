@@ -331,7 +331,7 @@ export default function SubscriptionBilling({ onNavigate }) {
       overview?.paymentConfig?.mode === 'sandbox'
   );
 
-  const statusMeta = STATUS_BADGES[ent.status] || { label: ent.status || 'Unknown', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+  const statusMeta = STATUS_BADGES[ent.status] || { label: ent.status || 'Unknown', cls: 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-primary)]' };
 
   const usageRows = useMemo(
     () => [
@@ -468,7 +468,7 @@ export default function SubscriptionBilling({ onNavigate }) {
           <button
             type="button"
             onClick={() => loadData()}
-            className="px-3.5 py-1.5 rounded-md bg-white border border-red-200 text-xs font-semibold text-red-800 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-md bg-[var(--bg-card)] border border-red-200 text-xs font-semibold text-red-800 cursor-pointer"
           >
             Retry
           </button>
@@ -595,7 +595,7 @@ export default function SubscriptionBilling({ onNavigate }) {
                     type="button"
                     disabled={busy}
                     onClick={handleWithdrawScheduled}
-                    className="px-3 py-1 rounded-md bg-white border border-amber-300 text-xs font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                    className="px-3 py-1 rounded-md bg-[var(--bg-card)] border border-amber-300 text-xs font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
                   >
                     Withdraw Scheduled Change
                   </button>
@@ -1203,7 +1203,7 @@ export default function SubscriptionBilling({ onNavigate }) {
                       <td className="py-2.5 pr-3">
                         <span
                           className={`px-2 py-0.5 rounded text-[11px] font-medium ${
-                            isSandboxPay ? 'bg-amber-50 text-[var(--warning)]' : 'bg-slate-100 text-slate-700'
+                            isSandboxPay ? 'bg-amber-50 text-[var(--warning)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
                           }`}
                         >
                           {isSandboxPay ? 'Test (Sandbox)' : 'Live'}
@@ -1219,7 +1219,7 @@ export default function SubscriptionBilling({ onNavigate }) {
                               ? 'bg-emerald-50 text-[var(--success)]'
                               : pay.status === 'FAILED'
                                 ? 'bg-red-50 text-[var(--danger)]'
-                                : 'bg-slate-100 text-slate-700'
+                                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
                           }`}
                         >
                           {pay.status === 'CAPTURED' && <CheckCircle2 className="w-3 h-3" aria-hidden="true" />}

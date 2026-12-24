@@ -906,8 +906,8 @@ export default function MembershipPlans() {
 
     return (
       <div>
-        <div className="text-[16px] font-semibold text-slate-900 leading-tight">{displayText}</div>
-        <div className="text-[12px] text-slate-500 mt-0.5">
+        <div className="text-[16px] font-semibold text-[var(--text-primary)] leading-tight">{displayText}</div>
+        <div className="text-[12px] text-[var(--text-muted)] mt-0.5">
           {getBillingLabel(plan.billingFrequency)}
           {hasBranchVariance ? ' • Varies by branch' : ''}
         </div>
@@ -918,7 +918,7 @@ export default function MembershipPlans() {
   const renderStatusBadge = (plan) => {
     if (plan.isArchived) {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-[var(--bg-elevated)] text-[var(--text-secondary)] border border-[var(--border-primary)]">
           Archived
         </span>
       );
@@ -932,7 +932,7 @@ export default function MembershipPlans() {
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-[var(--bg-elevated)] text-[var(--text-secondary)] border border-[var(--border-primary)]">
         <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
         Inactive
       </span>
@@ -959,10 +959,10 @@ export default function MembershipPlans() {
               setOpenMenuId(isOpen ? null : plan._id);
             }}
             aria-label={`Actions for ${plan.name}`}
-            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 transition-colors cursor-pointer"
           >
             {isBusy ? (
-              <RefreshCw className="w-4 h-4 animate-spin text-slate-500" />
+              <RefreshCw className="w-4 h-4 animate-spin text-[var(--text-muted)]" />
             ) : (
               <MoreVertical className="w-4 h-4" />
             )}
@@ -973,7 +973,7 @@ export default function MembershipPlans() {
           type="button"
           role="menuitem"
           onClick={() => handleOpenDetails(plan._id)}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none text-left cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] focus:bg-[var(--bg-hover)] focus:outline-none text-left cursor-pointer"
         >
           <Eye className="w-4 h-4 text-slate-400" />
           View Plan
@@ -982,7 +982,7 @@ export default function MembershipPlans() {
           type="button"
           role="menuitem"
           onClick={() => handleOpenEditModal(plan)}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none text-left cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] focus:bg-[var(--bg-hover)] focus:outline-none text-left cursor-pointer"
         >
           <Edit className="w-4 h-4 text-slate-400" />
           Edit Plan
@@ -991,7 +991,7 @@ export default function MembershipPlans() {
           type="button"
           role="menuitem"
           onClick={() => handleOpenPricingModal(plan)}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none text-left cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] focus:bg-[var(--bg-hover)] focus:outline-none text-left cursor-pointer"
         >
           <IndianRupee className="w-4 h-4 text-slate-400" />
           Configure Branch Pricing
@@ -1000,7 +1000,7 @@ export default function MembershipPlans() {
           type="button"
           role="menuitem"
           onClick={() => handleViewMembers(plan)}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none text-left cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] focus:bg-[var(--bg-hover)] focus:outline-none text-left cursor-pointer"
         >
           <Users className="w-4 h-4 text-slate-400" />
           View Members
@@ -1009,7 +1009,7 @@ export default function MembershipPlans() {
           type="button"
           role="menuitem"
           onClick={() => handleDuplicate(plan)}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none text-left cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] focus:bg-[var(--bg-hover)] focus:outline-none text-left cursor-pointer"
         >
           <Copy className="w-4 h-4 text-slate-400" />
           Duplicate Plan
@@ -1022,7 +1022,7 @@ export default function MembershipPlans() {
             type="button"
             role="menuitem"
             onClick={() => handleToggleStatus(plan)}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none text-left cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] focus:bg-[var(--bg-hover)] focus:outline-none text-left cursor-pointer"
           >
             <Power className="w-4 h-4 text-slate-400" />
             {plan.isActive ? 'Deactivate Plan' : 'Activate Plan'}
@@ -1033,7 +1033,7 @@ export default function MembershipPlans() {
             type="button"
             role="menuitem"
             onClick={() => handleArchive(plan)}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none text-left cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] focus:bg-[var(--bg-hover)] focus:outline-none text-left cursor-pointer"
           >
             <Archive className="w-4 h-4 text-slate-400" />
             Archive Plan
@@ -1057,7 +1057,7 @@ export default function MembershipPlans() {
   const endRow = Math.min(page * pageSize, totalCount);
 
   return (
-    <div className="font-sans text-slate-900 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div className="font-sans text-[var(--text-primary)] bg-[var(--bg-card)] rounded-xl border border-[var(--border-primary)] shadow-sm overflow-hidden">
       {/* Toast Notification */}
       {toast && (
         <div
@@ -1076,7 +1076,7 @@ export default function MembershipPlans() {
           <button
             type="button"
             onClick={() => setToast(null)}
-            className="ml-2 text-slate-400 hover:text-slate-700"
+            className="ml-2 text-slate-400 hover:text-[var(--text-secondary)]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1084,18 +1084,18 @@ export default function MembershipPlans() {
       )}
 
       {/* Header */}
-      <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-slate-200">
+      <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-[var(--border-primary)]">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-[26px] sm:text-[28px] font-bold tracking-tight text-slate-900 leading-tight">
+              <h1 className="text-[26px] sm:text-[28px] font-bold tracking-tight text-[var(--text-primary)] leading-tight">
                 Membership Plans
               </h1>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] font-medium bg-slate-100 text-slate-700">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] font-medium bg-[var(--bg-elevated)] text-[var(--text-secondary)]">
                 {summary.totalPlans} {summary.totalPlans === 1 ? 'plan' : 'plans'}
               </span>
             </div>
-            <p className="mt-1 text-[14px] text-slate-600 leading-relaxed">
+            <p className="mt-1 text-[14px] text-[var(--text-secondary)] leading-relaxed">
               Create and manage membership plans, pricing, and benefits across your gym branches.
             </p>
           </div>
@@ -1192,7 +1192,7 @@ export default function MembershipPlans() {
       </div>
 
       {/* Toolbar */}
-      <div className="px-5 sm:px-6 py-3.5 bg-slate-50/60 border-b border-slate-200 space-y-3">
+      <div className="px-5 sm:px-6 py-3.5 bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Left: Search + Branch */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
@@ -1203,13 +1203,13 @@ export default function MembershipPlans() {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search plans by name or code..."
-                className="w-full pl-9 pr-8 py-2 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 focus:border-[#D62E1F]"
+                className="w-full pl-9 pr-8 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 focus:border-[#D62E1F]"
               />
               {searchInput && (
                 <button
                   type="button"
                   onClick={() => setSearchInput('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[var(--text-secondary)]"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1223,7 +1223,7 @@ export default function MembershipPlans() {
                 setPage(1);
               }}
               aria-label="Filter by branch"
-              className="px-3 py-2 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 focus:border-[#D62E1F]"
+              className="px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 focus:border-[#D62E1F]"
             >
               <option value="ALL">All Branches</option>
               {branches.map((b) => (
@@ -1242,13 +1242,13 @@ export default function MembershipPlans() {
               className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-[13px] font-medium transition-colors ${
                 showAdvancedFilters || activeAdvancedFilterCount > 0
                   ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-primary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               Filters
               {activeAdvancedFilterCount > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[11px] bg-white text-slate-900 font-semibold">
+                <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[11px] bg-[var(--bg-card)] text-[var(--text-primary)] font-semibold">
                   {activeAdvancedFilterCount}
                 </span>
               )}
@@ -1258,7 +1258,7 @@ export default function MembershipPlans() {
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Clear Filters
@@ -1271,19 +1271,19 @@ export default function MembershipPlans() {
                 setDensity((prev) => (prev === 'comfortable' ? 'compact' : 'comfortable'))
               }
               title="Toggle table row density"
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50"
+              className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
             >
               {density === 'comfortable' ? 'Comfortable' : 'Compact'}
             </button>
 
-            <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white p-0.5">
+            <div className="inline-flex items-center rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-0.5">
               <button
                 type="button"
                 onClick={() => setViewMode('list')}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[13px] font-medium transition-colors ${
                   viewMode === 'list'
                     ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <ListIcon className="w-3.5 h-3.5" />
@@ -1295,7 +1295,7 @@ export default function MembershipPlans() {
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[13px] font-medium transition-colors ${
                   viewMode === 'grid'
                     ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
@@ -1326,7 +1326,7 @@ export default function MembershipPlans() {
                 className={`px-3 py-1 rounded-full text-[13px] font-medium transition-colors ${
                   active
                     ? 'bg-slate-900 text-white'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                    : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border border-[var(--border-primary)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
                 {pill.label}
@@ -1337,9 +1337,9 @@ export default function MembershipPlans() {
 
         {/* Advanced Filters Panel */}
         {showAdvancedFilters && (
-          <div className="pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="pt-3 border-t border-[var(--border-primary)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[12px] font-medium text-slate-600 mb-1">
+              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">
                 Plan Type
               </label>
               <select
@@ -1348,7 +1348,7 @@ export default function MembershipPlans() {
                   setPlanTypeFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-800"
+                className="w-full px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-primary)]"
               >
                 <option value="ALL">All Types</option>
                 {PLAN_TYPE_OPTIONS.map((o) => (
@@ -1360,7 +1360,7 @@ export default function MembershipPlans() {
             </div>
 
             <div>
-              <label className="block text-[12px] font-medium text-slate-600 mb-1">
+              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">
                 Category
               </label>
               <select
@@ -1369,7 +1369,7 @@ export default function MembershipPlans() {
                   setCategoryFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-800"
+                className="w-full px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-primary)]"
               >
                 <option value="ALL">All Categories</option>
                 {CATEGORY_OPTIONS.map((o) => (
@@ -1381,7 +1381,7 @@ export default function MembershipPlans() {
             </div>
 
             <div>
-              <label className="block text-[12px] font-medium text-slate-600 mb-1">
+              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">
                 Billing Frequency
               </label>
               <select
@@ -1390,7 +1390,7 @@ export default function MembershipPlans() {
                   setBillingFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-800"
+                className="w-full px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-primary)]"
               >
                 <option value="ALL">All Frequencies</option>
                 {BILLING_FREQUENCY_OPTIONS.map((o) => (
@@ -1402,7 +1402,7 @@ export default function MembershipPlans() {
             </div>
 
             <div>
-              <label className="block text-[12px] font-medium text-slate-600 mb-1">
+              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">
                 Access Type
               </label>
               <select
@@ -1411,7 +1411,7 @@ export default function MembershipPlans() {
                   setAccessTypeFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-800"
+                className="w-full px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-primary)]"
               >
                 <option value="ALL">All Access Types</option>
                 {ACCESS_TYPE_OPTIONS.map((o) => (
@@ -1423,7 +1423,7 @@ export default function MembershipPlans() {
             </div>
 
             <div>
-              <label className="block text-[12px] font-medium text-slate-600 mb-1">
+              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">
                 Duration (Days)
               </label>
               <input
@@ -1435,12 +1435,12 @@ export default function MembershipPlans() {
                   setPage(1);
                 }}
                 placeholder="e.g. 30, 90, 365"
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-800"
+                className="w-full px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-primary)]"
               />
             </div>
 
             <div>
-              <label className="block text-[12px] font-medium text-slate-600 mb-1">
+              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">
                 Min Price (₹)
               </label>
               <input
@@ -1452,12 +1452,12 @@ export default function MembershipPlans() {
                   setPage(1);
                 }}
                 placeholder="0"
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-800"
+                className="w-full px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-primary)]"
               />
             </div>
 
             <div>
-              <label className="block text-[12px] font-medium text-slate-600 mb-1">
+              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">
                 Max Price (₹)
               </label>
               <input
@@ -1469,12 +1469,12 @@ export default function MembershipPlans() {
                   setPage(1);
                 }}
                 placeholder="50000"
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-800"
+                className="w-full px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-primary)]"
               />
             </div>
 
             <div>
-              <label className="block text-[12px] font-medium text-slate-600 mb-1">
+              <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">
                 Benefit Keyword
               </label>
               <input
@@ -1485,7 +1485,7 @@ export default function MembershipPlans() {
                   setPage(1);
                 }}
                 placeholder="e.g. Sauna, Trainer"
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-[13px] text-slate-800"
+                className="w-full px-3 py-2 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-primary)]"
               />
             </div>
           </div>
@@ -1502,7 +1502,7 @@ export default function MembershipPlans() {
           <button
             type="button"
             onClick={() => fetchPlans()}
-            className="px-3 py-1.5 rounded-lg bg-white border border-red-200 text-[13px] font-medium text-red-700 hover:bg-red-50"
+            className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-red-200 text-[13px] font-medium text-red-700 hover:bg-red-50"
           >
             Retry
           </button>
@@ -1512,18 +1512,18 @@ export default function MembershipPlans() {
       {loading ? (
         <div className="p-6 space-y-3">
           {Array.from({ length: 5 }).map((_, idx) => (
-            <div key={idx} className="h-14 rounded-lg bg-slate-100 animate-pulse" />
+            <div key={idx} className="h-14 rounded-lg bg-[var(--bg-elevated)] animate-pulse" />
           ))}
         </div>
       ) : plans.length === 0 ? (
         <div className="py-16 px-6 text-center">
-          <div className="mx-auto w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+          <div className="mx-auto w-12 h-12 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-slate-400 mb-3">
             <Tag className="w-6 h-6" />
           </div>
-          <h3 className="text-[16px] font-semibold text-slate-900">
+          <h3 className="text-[16px] font-semibold text-[var(--text-primary)]">
             {hasAnyFilter ? 'No matching membership plans' : 'No membership plans yet'}
           </h3>
-          <p className="mt-1 text-[14px] text-slate-500 max-w-md mx-auto">
+          <p className="mt-1 text-[14px] text-[var(--text-muted)] max-w-md mx-auto">
             {hasAnyFilter
               ? 'Try adjusting your search or filter criteria to see more plans.'
               : 'Create your first membership plan to configure durations, pricing, and branch availability.'}
@@ -1533,7 +1533,7 @@ export default function MembershipPlans() {
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-[14px] font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
               >
                 Clear Filters
               </button>
@@ -1554,7 +1554,7 @@ export default function MembershipPlans() {
           {plans.map((plan) => (
             <div
               key={plan._id}
-              className="flex flex-col justify-between bg-white border border-slate-200 rounded-xl p-5 hover:border-slate-300 transition-colors"
+              className="flex flex-col justify-between bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-5 hover:border-[var(--border-primary)] transition-colors"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
@@ -1563,17 +1563,17 @@ export default function MembershipPlans() {
                       <button
                         type="button"
                         onClick={() => handleOpenDetails(plan._id)}
-                        className="text-[16px] font-semibold text-slate-900 hover:text-[#D62E1F] text-left"
+                        className="text-[16px] font-semibold text-[var(--text-primary)] hover:text-[#D62E1F] text-left"
                       >
                         {plan.name}
                       </button>
                       {plan.code && (
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[12px] font-medium">
+                        <span className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-secondary)] text-[12px] font-medium">
                           {plan.code}
                         </span>
                       )}
                     </div>
-                    <div className="mt-1 text-[13px] text-slate-500">
+                    <div className="mt-1 text-[13px] text-[var(--text-muted)]">
                       {plan.category || 'Standard'} • {getDurationDisplay(plan)}
                     </div>
                   </div>
@@ -1590,13 +1590,13 @@ export default function MembershipPlans() {
                     {plan.benefits.slice(0, 3).map((b) => (
                       <span
                         key={b}
-                        className="px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-[12px] text-slate-600"
+                        className="px-2 py-0.5 rounded-md bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[12px] text-[var(--text-secondary)]"
                       >
                         {b}
                       </span>
                     ))}
                     {plan.benefits.length > 3 && (
-                      <span className="px-2 py-0.5 rounded-md bg-slate-50 text-[12px] text-slate-500">
+                      <span className="px-2 py-0.5 rounded-md bg-[var(--bg-secondary)] text-[12px] text-[var(--text-muted)]">
                         +{plan.benefits.length - 3} more
                       </span>
                     )}
@@ -1608,13 +1608,13 @@ export default function MembershipPlans() {
                 <button
                   type="button"
                   onClick={() => handleViewMembers(plan)}
-                  className="inline-flex items-center gap-1.5 font-medium text-slate-700 hover:text-[#D62E1F]"
+                  className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)] hover:text-[#D62E1F]"
                 >
                   <Users className="w-3.5 h-3.5 text-slate-400" />
                   {plan.activeMembersCount ?? 0} active{' '}
                   {(plan.activeMembersCount ?? 0) === 1 ? 'member' : 'members'}
                 </button>
-                <span className="text-slate-500 truncate max-w-[160px]">
+                <span className="text-[var(--text-muted)] truncate max-w-[160px]">
                   {getBranchNamesSummary(plan, branches)}
                 </span>
               </div>
@@ -1685,25 +1685,25 @@ export default function MembershipPlans() {
                         <button
                           type="button"
                           onClick={() => handleOpenDetails(plan._id)}
-                          className="text-[15px] font-semibold text-slate-900 hover:text-[#D62E1F] text-left"
+                          className="text-[15px] font-semibold text-[var(--text-primary)] hover:text-[#D62E1F] text-left"
                         >
                           {plan.name}
                         </button>
                         {plan.code && (
-                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[12px] font-medium">
+                          <span className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-secondary)] text-[12px] font-medium">
                             {plan.code}
                           </span>
                         )}
                       </div>
-                      <div className="text-[13px] text-slate-500 mt-0.5">
+                      <div className="text-[13px] text-[var(--text-muted)] mt-0.5">
                         {plan.category || 'Standard'}
                         {plan.description ? ` • ${plan.description}` : ''}
                       </div>
                     </td>
 
-                    <td className={`${cellPad} text-[14px] text-slate-700 whitespace-nowrap`}>
-                      <div className="font-medium text-slate-900">{getDurationDisplay(plan)}</div>
-                      <div className="text-[12px] text-slate-500">
+                    <td className={`${cellPad} text-[14px] text-[var(--text-secondary)] whitespace-nowrap`}>
+                      <div className="font-medium text-[var(--text-primary)]">{getDurationDisplay(plan)}</div>
+                      <div className="text-[12px] text-[var(--text-muted)]">
                         {getAccessTypeLabel(plan.accessType)}
                       </div>
                     </td>
@@ -1714,14 +1714,14 @@ export default function MembershipPlans() {
                       <button
                         type="button"
                         onClick={() => handleViewMembers(plan)}
-                        className="inline-flex items-center gap-1.5 text-[14px] font-medium text-slate-800 hover:text-[#D62E1F] hover:underline"
+                        className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[var(--text-primary)] hover:text-[#D62E1F] hover:underline"
                       >
                         <Users className="w-4 h-4 text-slate-400" />
                         <span>{plan.activeMembersCount ?? 0}</span>
                       </button>
                     </td>
 
-                    <td className={`${cellPad} text-[14px] text-slate-700`}>
+                    <td className={`${cellPad} text-[14px] text-[var(--text-secondary)]`}>
                       <div className="inline-flex items-center gap-1.5">
                         <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
                         <span>{getBranchNamesSummary(plan, branches)}</span>
@@ -1739,7 +1739,7 @@ export default function MembershipPlans() {
             </table>
           </div>
       ) : (
-          <div className="divide-y divide-slate-200">
+          <div className="divide-y divide-[var(--border-secondary)]">
             {plans.map((plan) => (
               <div key={plan._id} className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
@@ -1748,17 +1748,17 @@ export default function MembershipPlans() {
                       <button
                         type="button"
                         onClick={() => handleOpenDetails(plan._id)}
-                        className="text-[16px] font-semibold text-slate-900 text-left"
+                        className="text-[16px] font-semibold text-[var(--text-primary)] text-left"
                       >
                         {plan.name}
                       </button>
                       {plan.code && (
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[12px] font-medium">
+                        <span className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-secondary)] text-[12px] font-medium">
                           {plan.code}
                         </span>
                       )}
                     </div>
-                    <div className="text-[13px] text-slate-500 mt-0.5">
+                    <div className="text-[13px] text-[var(--text-muted)] mt-0.5">
                       {getDurationDisplay(plan)} • {plan.category || 'Standard'}
                     </div>
                   </div>
@@ -1770,11 +1770,11 @@ export default function MembershipPlans() {
                   {renderStatusBadge(plan)}
                 </div>
 
-                <div className="flex items-center justify-between text-[13px] text-slate-600 pt-1">
+                <div className="flex items-center justify-between text-[13px] text-[var(--text-secondary)] pt-1">
                   <button
                     type="button"
                     onClick={() => handleViewMembers(plan)}
-                    className="inline-flex items-center gap-1.5 font-medium text-slate-800 hover:text-[#D62E1F]"
+                    className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)] hover:text-[#D62E1F]"
                   >
                     <Users className="w-3.5 h-3.5 text-slate-400" />
                     {plan.activeMembersCount ?? 0} active members
@@ -1788,12 +1788,12 @@ export default function MembershipPlans() {
 
       {/* Pagination Footer */}
       {!loading && plans.length > 0 && (
-        <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px] text-slate-600">
+        <div className="px-5 sm:px-6 py-3.5 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px] text-[var(--text-secondary)]">
           <div className="flex items-center gap-3">
             <span>
-              Showing <strong className="text-slate-900">{startRow}</strong>–
-              <strong className="text-slate-900">{endRow}</strong> of{' '}
-              <strong className="text-slate-900">{totalCount}</strong> plans
+              Showing <strong className="text-[var(--text-primary)]">{startRow}</strong>–
+              <strong className="text-[var(--text-primary)]">{endRow}</strong> of{' '}
+              <strong className="text-[var(--text-primary)]">{totalCount}</strong> plans
             </span>
             <select
               value={pageSize}
@@ -1802,7 +1802,7 @@ export default function MembershipPlans() {
                 setPage(1);
               }}
               aria-label="Rows per page"
-              className="px-2 py-1 bg-white border border-slate-300 rounded-md text-[13px] text-slate-700"
+              className="px-2 py-1 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-md text-[13px] text-[var(--text-secondary)]"
             >
               <option value={25}>25 / page</option>
               <option value={50}>50 / page</option>
@@ -1815,19 +1815,19 @@ export default function MembershipPlans() {
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium disabled:opacity-40 hover:bg-slate-50"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-secondary)] font-medium disabled:opacity-40 hover:bg-[var(--bg-hover)]"
             >
               <ChevronLeft className="w-4 h-4" />
               Previous
             </button>
-            <span className="px-2 text-slate-700 font-medium">
+            <span className="px-2 text-[var(--text-secondary)] font-medium">
               Page {page} of {totalPages}
             </span>
             <button
               type="button"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium disabled:opacity-40 hover:bg-slate-50"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-secondary)] font-medium disabled:opacity-40 hover:bg-[var(--bg-hover)]"
             >
               Next
               <ChevronRight className="w-4 h-4" />
@@ -1839,20 +1839,20 @@ export default function MembershipPlans() {
       {/* Add / Edit Plan Modal */}
       {formModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="bg-white rounded-lg border border-slate-200 shadow-lg w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="bg-[var(--bg-card)] rounded-lg border border-[var(--border-primary)] shadow-lg w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--border-primary)] flex items-center justify-between">
               <div>
-                <h2 className="text-[19px] font-semibold text-slate-900">
+                <h2 className="text-[19px] font-semibold text-[var(--text-primary)]">
                   {editingPlan ? 'Edit Membership Plan' : 'Create Membership Plan'}
                 </h2>
-                <p className="text-[13px] text-slate-500 mt-0.5">
+                <p className="text-[13px] text-[var(--text-muted)] mt-0.5">
                   Configure plan duration, pricing, branch availability, and member benefits.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setFormModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1878,12 +1878,12 @@ export default function MembershipPlans() {
 
               {/* Section 1: Basic Information */}
               <section className="space-y-3">
-                <h3 className="text-[15px] font-semibold text-slate-900 border-b border-slate-100 pb-2">
+                <h3 className="text-[15px] font-semibold text-[var(--text-primary)] border-b border-slate-100 pb-2">
                   Basic Information
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[13px] font-medium text-slate-700 mb-1">
+                    <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">
                       Plan Name <span className="text-red-600">*</span>
                     </label>
                     <input
@@ -1892,11 +1892,11 @@ export default function MembershipPlans() {
                       value={formState.name}
                       onChange={(e) => setFormState({ ...formState, name: e.target.value })}
                       placeholder="e.g. Quarterly Strength Pass"
-                      className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-[14px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 focus:border-[#D62E1F]"
+                      className="w-full px-3.5 py-2 border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 focus:border-[#D62E1F]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[13px] font-medium text-slate-700 mb-1">
+                    <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">
                       Plan Code <span className="text-slate-400 font-normal">(optional)</span>
                     </label>
                     <input
@@ -1904,17 +1904,17 @@ export default function MembershipPlans() {
                       value={formState.code}
                       onChange={(e) => setFormState({ ...formState, code: e.target.value })}
                       placeholder="e.g. QTR-STR"
-                      className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-[14px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 focus:border-[#D62E1F]"
+                      className="w-full px-3.5 py-2 border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 focus:border-[#D62E1F]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[13px] font-medium text-slate-700 mb-1">
+                    <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">
                       Category
                     </label>
                     <select
                       value={formState.category}
                       onChange={(e) => setFormState({ ...formState, category: e.target.value })}
-                      className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-[14px] text-slate-900 bg-white"
+                      className="w-full px-3.5 py-2 border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)] bg-[var(--bg-card)]"
                     >
                       {CATEGORY_OPTIONS.map((o) => (
                         <option key={o.value} value={o.value}>
@@ -1924,7 +1924,7 @@ export default function MembershipPlans() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[13px] font-medium text-slate-700 mb-1">
+                    <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">
                       Description
                     </label>
                     <input
@@ -1932,7 +1932,7 @@ export default function MembershipPlans() {
                       value={formState.description}
                       onChange={(e) => setFormState({ ...formState, description: e.target.value })}
                       placeholder="Short summary for staff & members"
-                      className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                      className="w-full px-3.5 py-2 border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                     />
                   </div>
                 </div>
@@ -1940,18 +1940,18 @@ export default function MembershipPlans() {
 
               {/* Section 2: Duration & Billing */}
               <section className="space-y-3">
-                <h3 className="text-[15px] font-semibold text-slate-900 border-b border-slate-100 pb-2">
+                <h3 className="text-[15px] font-semibold text-[var(--text-primary)] border-b border-slate-100 pb-2">
                   Duration & Billing
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-[13px] font-medium text-slate-700 mb-1">
+                    <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">
                       Plan Type
                     </label>
                     <select
                       value={formState.planType}
                       onChange={(e) => handleFormPlanTypeChange(e.target.value)}
-                      className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-[14px] text-slate-900 bg-white"
+                      className="w-full px-3.5 py-2 border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)] bg-[var(--bg-card)]"
                     >
                       {PLAN_TYPE_OPTIONS.map((o) => (
                         <option key={o.value} value={o.value}>
@@ -1962,7 +1962,7 @@ export default function MembershipPlans() {
                   </div>
 
                   <div>
-                    <label className="block text-[13px] font-medium text-slate-700 mb-1">
+                    <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">
                       Duration (Days) <span className="text-red-600">*</span>
                     </label>
                     <input
@@ -1973,13 +1973,13 @@ export default function MembershipPlans() {
                       onChange={(e) =>
                         setFormState({ ...formState, durationDays: e.target.value })
                       }
-                      className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                      className="w-full px-3.5 py-2 border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                     />
                   </div>
 
                   {formState.planType === 'SESSION' ? (
                     <div>
-                      <label className="block text-[13px] font-medium text-slate-700 mb-1">
+                      <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">
                         Sessions Included <span className="text-red-600">*</span>
                       </label>
                       <input
@@ -1991,12 +1991,12 @@ export default function MembershipPlans() {
                           setFormState({ ...formState, sessionCount: e.target.value })
                         }
                         placeholder="e.g. 12"
-                        className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                        className="w-full px-3.5 py-2 border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                       />
                     </div>
                   ) : (
                     <div>
-                      <label className="block text-[13px] font-medium text-slate-700 mb-1">
+                      <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">
                         Billing Frequency
                       </label>
                       <select
@@ -2004,7 +2004,7 @@ export default function MembershipPlans() {
                         onChange={(e) =>
                           setFormState({ ...formState, billingFrequency: e.target.value })
                         }
-                        className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-[14px] text-slate-900 bg-white"
+                        className="w-full px-3.5 py-2 border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)] bg-[var(--bg-card)]"
                       >
                         {BILLING_FREQUENCY_OPTIONS.map((o) => (
                           <option key={o.value} value={o.value}>
@@ -2020,8 +2020,8 @@ export default function MembershipPlans() {
               {/* Section 3: Pricing */}
               <section className="space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <h3 className="text-[15px] font-semibold text-slate-900">Pricing</h3>
-                  <label className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-700 cursor-pointer">
+                  <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">Pricing</h3>
+                  <label className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--text-secondary)] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={formState.isFree}
@@ -2032,7 +2032,7 @@ export default function MembershipPlans() {
                           price: e.target.checked ? '0' : '',
                         })
                       }
-                      className="rounded border-slate-300 text-[#D62E1F] focus:ring-[#D62E1F]"
+                      className="rounded border-[var(--border-primary)] text-[#D62E1F] focus:ring-[#D62E1F]"
                     />
                     This is a Free Plan (₹0)
                   </label>
@@ -2041,7 +2041,7 @@ export default function MembershipPlans() {
                 {!formState.isFree && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-[13px] font-medium text-slate-700 mb-1">
+                      <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">
                         Common Price (₹)
                       </label>
                       <input
@@ -2050,11 +2050,11 @@ export default function MembershipPlans() {
                         value={formState.price}
                         onChange={(e) => setFormState({ ...formState, price: e.target.value })}
                         placeholder="e.g. 2500"
-                        className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                        className="w-full px-3.5 py-2 border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[13px] font-medium text-slate-700 mb-1">
+                      <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">
                         Tax Rate (%)
                       </label>
                       <input
@@ -2065,7 +2065,7 @@ export default function MembershipPlans() {
                         onChange={(e) =>
                           setFormState({ ...formState, taxRatePercent: e.target.value })
                         }
-                        className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                        className="w-full px-3.5 py-2 border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                       />
                     </div>
                   </div>
@@ -2075,7 +2075,7 @@ export default function MembershipPlans() {
               {/* Section 4: Branch Availability & Branch-Specific Pricing */}
               <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-                  <h3 className="text-[15px] font-semibold text-slate-900">
+                  <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
                     Branch-Specific Pricing & Availability
                   </h3>
                   {!formState.isFree && branches.length > 0 && (
@@ -2089,20 +2089,20 @@ export default function MembershipPlans() {
                   )}
                 </div>
 
-                <label className="inline-flex items-center gap-2 text-[14px] font-medium text-slate-700 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-[14px] font-medium text-[var(--text-secondary)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={formState.allBranches}
                     onChange={(e) =>
                       setFormState({ ...formState, allBranches: e.target.checked })
                     }
-                    className="rounded border-slate-300 text-[#D62E1F] focus:ring-[#D62E1F]"
+                    className="rounded border-[var(--border-primary)] text-[#D62E1F] focus:ring-[#D62E1F]"
                   />
                   Available across all branches
                 </label>
 
                 {branches.length > 0 && (
-                  <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                  <div className="border border-[var(--border-primary)] rounded-xl divide-y divide-[var(--border-secondary)]">
                     {branches.map((branch) => {
                       const bId = String(branch._id);
                       const isSelected =
@@ -2116,7 +2116,7 @@ export default function MembershipPlans() {
                           key={bId}
                           className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                         >
-                          <label className="inline-flex items-center gap-2.5 text-[14px] font-medium text-slate-800">
+                          <label className="inline-flex items-center gap-2.5 text-[14px] font-medium text-[var(--text-primary)]">
                             <input
                               type="checkbox"
                               disabled={formState.allBranches}
@@ -2130,14 +2130,14 @@ export default function MembershipPlans() {
                                     : prev.selectedBranchIds.filter((id) => id !== bId),
                                 }));
                               }}
-                              className="rounded border-slate-300 text-[#D62E1F] focus:ring-[#D62E1F]"
+                              className="rounded border-[var(--border-primary)] text-[#D62E1F] focus:ring-[#D62E1F]"
                             />
                             <span>{branch.city || branch.name}</span>
                           </label>
 
                           {!formState.isFree && isSelected && (
                             <div className="flex items-center gap-2">
-                              <span className="text-[13px] text-slate-500">₹</span>
+                              <span className="text-[13px] text-[var(--text-muted)]">₹</span>
                               <input
                                 type="number"
                                 min="0"
@@ -2153,7 +2153,7 @@ export default function MembershipPlans() {
                                     },
                                   }));
                                 }}
-                                className="w-32 px-2.5 py-1.5 border border-slate-300 rounded-lg text-[13px] text-slate-900"
+                                className="w-32 px-2.5 py-1.5 border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-primary)]"
                               />
                             </div>
                           )}
@@ -2166,7 +2166,7 @@ export default function MembershipPlans() {
 
               {/* Section 5: Membership Benefits */}
               <section className="space-y-3">
-                <h3 className="text-[15px] font-semibold text-slate-900 border-b border-slate-100 pb-2">
+                <h3 className="text-[15px] font-semibold text-[var(--text-primary)] border-b border-slate-100 pb-2">
                   Membership Benefits
                 </h3>
                 <div className="flex flex-wrap gap-2">
@@ -2180,7 +2180,7 @@ export default function MembershipPlans() {
                         className={`px-3 py-1.5 rounded-full text-[13px] font-medium border transition-colors ${
                           selected
                             ? 'bg-slate-900 text-white border-slate-900'
-                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                            : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-primary)] hover:bg-[var(--bg-hover)]'
                         }`}
                       >
                         {benefit}
@@ -2215,12 +2215,12 @@ export default function MembershipPlans() {
                       }
                     }}
                     placeholder="Add custom benefit..."
-                    className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-[13px] text-slate-900"
+                    className="flex-1 px-3 py-2 border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-primary)]"
                   />
                   <button
                     type="button"
                     onClick={handleAddCustomBenefit}
-                    className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50"
+                    className="px-3.5 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
                   >
                     Add
                   </button>
@@ -2229,18 +2229,18 @@ export default function MembershipPlans() {
 
               {/* Section 6: Access & Additional Settings */}
               <section className="space-y-3">
-                <h3 className="text-[15px] font-semibold text-slate-900 border-b border-slate-100 pb-2">
+                <h3 className="text-[15px] font-semibold text-[var(--text-primary)] border-b border-slate-100 pb-2">
                   Access Configuration & Additional Settings
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[13px] font-medium text-slate-700 mb-1">
+                    <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">
                       Access Type
                     </label>
                     <select
                       value={formState.accessType}
                       onChange={(e) => setFormState({ ...formState, accessType: e.target.value })}
-                      className="w-full px-3.5 py-2 border border-slate-300 rounded-lg text-[14px] text-slate-900 bg-white"
+                      className="w-full px-3.5 py-2 border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)] bg-[var(--bg-card)]"
                     >
                       {ACCESS_TYPE_OPTIONS.map((o) => (
                         <option key={o.value} value={o.value}>
@@ -2252,47 +2252,47 @@ export default function MembershipPlans() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <label className="inline-flex items-center gap-2.5 text-[14px] text-slate-700 cursor-pointer">
+                  <label className="inline-flex items-center gap-2.5 text-[14px] text-[var(--text-secondary)] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={formState.biometricAccessEligible}
                       onChange={(e) =>
                         setFormState({ ...formState, biometricAccessEligible: e.target.checked })
                       }
-                      className="rounded border-slate-300 text-[#D62E1F]"
+                      className="rounded border-[var(--border-primary)] text-[#D62E1F]"
                     />
                     Biometric Access Eligible
                   </label>
-                  <label className="inline-flex items-center gap-2.5 text-[14px] text-slate-700 cursor-pointer">
+                  <label className="inline-flex items-center gap-2.5 text-[14px] text-[var(--text-secondary)] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={formState.renewalEligible}
                       onChange={(e) =>
                         setFormState({ ...formState, renewalEligible: e.target.checked })
                       }
-                      className="rounded border-slate-300 text-[#D62E1F]"
+                      className="rounded border-[var(--border-primary)] text-[#D62E1F]"
                     />
                     Renewal Eligible
                   </label>
-                  <label className="inline-flex items-center gap-2.5 text-[14px] text-slate-700 cursor-pointer">
+                  <label className="inline-flex items-center gap-2.5 text-[14px] text-[var(--text-secondary)] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={formState.visibleToMembers}
                       onChange={(e) =>
                         setFormState({ ...formState, visibleToMembers: e.target.checked })
                       }
-                      className="rounded border-slate-300 text-[#D62E1F]"
+                      className="rounded border-[var(--border-primary)] text-[#D62E1F]"
                     />
                     Visible to Members
                   </label>
-                  <label className="inline-flex items-center gap-2.5 text-[14px] text-slate-700 cursor-pointer">
+                  <label className="inline-flex items-center gap-2.5 text-[14px] text-[var(--text-secondary)] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={formState.isActive}
                       onChange={(e) =>
                         setFormState({ ...formState, isActive: e.target.checked })
                       }
-                      className="rounded border-slate-300 text-[#D62E1F]"
+                      className="rounded border-[var(--border-primary)] text-[#D62E1F]"
                     />
                     Active for New Enrollments
                   </label>
@@ -2300,11 +2300,11 @@ export default function MembershipPlans() {
               </section>
 
               {/* Fixed Bottom Footer */}
-              <div className="sticky bottom-0 -mx-6 -mb-5 px-6 py-4 bg-white border-t border-slate-200 flex items-center justify-end gap-3">
+              <div className="sticky bottom-0 -mx-6 -mb-5 px-6 py-4 bg-[var(--bg-card)] border-t border-[var(--border-primary)] flex items-center justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setFormModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-[14px] font-medium text-slate-700 hover:bg-slate-50"
+                  className="px-4 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
                 >
                   Cancel
                 </button>
@@ -2325,18 +2325,18 @@ export default function MembershipPlans() {
       {/* Configure Branch Pricing Modal */}
       {pricingModalPlan && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="bg-white rounded-lg border border-slate-200 shadow-lg w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="bg-[var(--bg-card)] rounded-lg border border-[var(--border-primary)] shadow-lg w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--border-primary)] flex items-center justify-between">
               <div>
-                <h2 className="text-[18px] font-semibold text-slate-900">
+                <h2 className="text-[18px] font-semibold text-[var(--text-primary)]">
                   Configure Branch Pricing
                 </h2>
-                <p className="text-[13px] text-slate-500 mt-0.5">{pricingModalPlan.name}</p>
+                <p className="text-[13px] text-[var(--text-muted)] mt-0.5">{pricingModalPlan.name}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setPricingModalPlan(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2346,12 +2346,12 @@ export default function MembershipPlans() {
               onSubmit={handleSaveBranchPricing}
               className="flex-1 overflow-y-auto px-6 py-5 space-y-5"
             >
-              <label className="inline-flex items-center gap-2 text-[14px] font-medium text-slate-800 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-[14px] font-medium text-[var(--text-primary)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={pricingIsFree}
                   onChange={(e) => setPricingIsFree(e.target.checked)}
-                  className="rounded border-slate-300 text-[#D62E1F]"
+                  className="rounded border-[var(--border-primary)] text-[#D62E1F]"
                 />
                 This is a Free Plan (₹0)
               </label>
@@ -2359,7 +2359,7 @@ export default function MembershipPlans() {
               {!pricingIsFree && (
                 <>
                   <div>
-                    <label className="block text-[13px] font-medium text-slate-700 mb-1">
+                    <label className="block text-[13px] font-medium text-[var(--text-secondary)] mb-1">
                       Common Price (₹)
                     </label>
                     <div className="flex items-center gap-2">
@@ -2369,7 +2369,7 @@ export default function MembershipPlans() {
                         value={pricingCommonPrice}
                         onChange={(e) => setPricingCommonPrice(e.target.value)}
                         placeholder="e.g. 2500"
-                        className="flex-1 px-3.5 py-2 border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                        className="flex-1 px-3.5 py-2 border border-[var(--border-primary)] rounded-lg text-[14px] text-[var(--text-primary)]"
                       />
                       <button
                         type="button"
@@ -2383,7 +2383,7 @@ export default function MembershipPlans() {
                             return next;
                           });
                         }}
-                        className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50"
+                        className="px-3 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
                       >
                         Apply to all
                       </button>
@@ -2391,7 +2391,7 @@ export default function MembershipPlans() {
                   </div>
 
                   {branches.length > 0 && (
-                    <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                    <div className="border border-[var(--border-primary)] rounded-xl divide-y divide-[var(--border-secondary)]">
                       {branches.map((b) => {
                         const row = pricingBranchMap[b._id] || { price: '', isActive: true };
                         return (
@@ -2399,9 +2399,9 @@ export default function MembershipPlans() {
                             key={b._id}
                             className="px-4 py-2.5 flex items-center justify-between gap-3"
                           >
-                            <span className="text-[14px] font-medium text-slate-800">{b.city || b.name}</span>
+                            <span className="text-[14px] font-medium text-[var(--text-primary)]">{b.city || b.name}</span>
                             <div className="flex items-center gap-2">
-                              <span className="text-[13px] text-slate-500">₹</span>
+                              <span className="text-[13px] text-[var(--text-muted)]">₹</span>
                               <input
                                 type="number"
                                 min="0"
@@ -2413,7 +2413,7 @@ export default function MembershipPlans() {
                                     [b._id]: { ...row, price: e.target.value },
                                   }))
                                 }
-                                className="w-32 px-2.5 py-1.5 border border-slate-300 rounded-lg text-[13px] text-slate-900"
+                                className="w-32 px-2.5 py-1.5 border border-[var(--border-primary)] rounded-lg text-[13px] text-[var(--text-primary)]"
                               />
                             </div>
                           </div>
@@ -2424,11 +2424,11 @@ export default function MembershipPlans() {
                 </>
               )}
 
-              <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-200">
+              <div className="pt-2 flex items-center justify-end gap-3 border-t border-[var(--border-primary)]">
                 <button
                   type="button"
                   onClick={() => setPricingModalPlan(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-[14px] font-medium text-slate-700 hover:bg-slate-50"
+                  className="px-4 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
                 >
                   Cancel
                 </button>
@@ -2449,16 +2449,16 @@ export default function MembershipPlans() {
       {/* Plan Details Slide-Over Drawer */}
       {detailsPlanId && (
         <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40">
-          <div className="bg-white w-full max-w-lg h-full shadow-lg border-l border-slate-200 flex flex-col overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-[18px] font-semibold text-slate-900">Plan Details</h2>
+          <div className="bg-[var(--bg-card)] w-full max-w-lg h-full shadow-lg border-l border-[var(--border-primary)] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--border-primary)] flex items-center justify-between">
+              <h2 className="text-[18px] font-semibold text-[var(--text-primary)]">Plan Details</h2>
               <button
                 type="button"
                 onClick={() => {
                   setDetailsPlanId(null);
                   setDetailsData(null);
                 }}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2467,30 +2467,30 @@ export default function MembershipPlans() {
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
               {detailsLoading || !detailsData?.plan ? (
                 <div className="space-y-4">
-                  <div className="h-8 w-2/3 bg-slate-100 rounded animate-pulse" />
-                  <div className="h-24 bg-slate-100 rounded-xl animate-pulse" />
-                  <div className="h-32 bg-slate-100 rounded-xl animate-pulse" />
+                  <div className="h-8 w-2/3 bg-[var(--bg-elevated)] rounded animate-pulse" />
+                  <div className="h-24 bg-[var(--bg-elevated)] rounded-xl animate-pulse" />
+                  <div className="h-32 bg-[var(--bg-elevated)] rounded-xl animate-pulse" />
                 </div>
               ) : (
                 <>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-[22px] font-bold text-slate-900">
+                      <h3 className="text-[22px] font-bold text-[var(--text-primary)]">
                         {detailsData.plan.name}
                       </h3>
                       {detailsData.plan.code && (
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[12px] font-medium">
+                        <span className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-secondary)] text-[12px] font-medium">
                           {detailsData.plan.code}
                         </span>
                       )}
                       {renderStatusBadge(detailsData.plan)}
                     </div>
-                    <p className="mt-1 text-[14px] text-slate-600">
+                    <p className="mt-1 text-[14px] text-[var(--text-secondary)]">
                       {detailsData.plan.category || 'Standard'} •{' '}
                       {getDurationDisplay(detailsData.plan)}
                     </p>
                     {detailsData.plan.description && (
-                      <p className="mt-2 text-[14px] text-slate-600">
+                      <p className="mt-2 text-[14px] text-[var(--text-secondary)]">
                         {detailsData.plan.description}
                       </p>
                     )}
@@ -2498,31 +2498,31 @@ export default function MembershipPlans() {
 
                   {/* Usage & Revenue Stats */}
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                      <div className="text-[12px] font-medium text-slate-500">Active Members</div>
-                      <div className="mt-1 text-[22px] font-semibold text-slate-900">
+                    <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                      <div className="text-[12px] font-medium text-[var(--text-muted)]">Active Members</div>
+                      <div className="mt-1 text-[22px] font-semibold text-[var(--text-primary)]">
                         {detailsData.activeMembershipsCount ?? 0}
                       </div>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                      <div className="text-[12px] font-medium text-slate-500">
+                    <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                      <div className="text-[12px] font-medium text-[var(--text-muted)]">
                         Historical Memberships
                       </div>
-                      <div className="mt-1 text-[22px] font-semibold text-slate-900">
+                      <div className="mt-1 text-[22px] font-semibold text-[var(--text-primary)]">
                         {detailsData.totalMembershipsCount ?? 0}
                       </div>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                      <div className="text-[12px] font-medium text-slate-500">Recorded Revenue</div>
-                      <div className="mt-1 text-[22px] font-semibold text-slate-900">
+                    <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                      <div className="text-[12px] font-medium text-[var(--text-muted)]">Recorded Revenue</div>
+                      <div className="mt-1 text-[22px] font-semibold text-[var(--text-primary)]">
                         {formatCurrency(detailsData.revenueTotal || 0)}
                       </div>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                      <div className="text-[12px] font-medium text-slate-500">
+                    <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                      <div className="text-[12px] font-medium text-[var(--text-muted)]">
                         Expiring in 7 Days
                       </div>
-                      <div className="mt-1 text-[22px] font-semibold text-slate-900">
+                      <div className="mt-1 text-[22px] font-semibold text-[var(--text-primary)]">
                         {detailsData.upcomingExpirationsCount ?? 0}
                       </div>
                     </div>
@@ -2530,21 +2530,21 @@ export default function MembershipPlans() {
 
                   {/* Pricing Overview */}
                   <div className="space-y-2">
-                    <h4 className="text-[14px] font-semibold text-slate-900">Pricing Overview</h4>
-                    <div className="p-4 rounded-xl border border-slate-200 space-y-2">
+                    <h4 className="text-[14px] font-semibold text-[var(--text-primary)]">Pricing Overview</h4>
+                    <div className="p-4 rounded-xl border border-[var(--border-primary)] space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-[13px] text-slate-500">Base Price</span>
+                        <span className="text-[13px] text-[var(--text-muted)]">Base Price</span>
                         {renderPriceCell(detailsData.plan)}
                       </div>
                       <div className="flex items-center justify-between text-[13px]">
-                        <span className="text-slate-500">Tax Rate</span>
-                        <span className="font-medium text-slate-900">
+                        <span className="text-[var(--text-muted)]">Tax Rate</span>
+                        <span className="font-medium text-[var(--text-primary)]">
                           {detailsData.plan.taxRatePercent || 0}%
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-[13px]">
-                        <span className="text-slate-500">Branch Coverage</span>
-                        <span className="font-medium text-slate-900">
+                        <span className="text-[var(--text-muted)]">Branch Coverage</span>
+                        <span className="font-medium text-[var(--text-primary)]">
                           {getBranchNamesSummary(detailsData.plan, branches)}
                         </span>
                       </div>
@@ -2553,25 +2553,25 @@ export default function MembershipPlans() {
 
                   {/* Access & Benefits */}
                   <div className="space-y-2">
-                    <h4 className="text-[14px] font-semibold text-slate-900">
+                    <h4 className="text-[14px] font-semibold text-[var(--text-primary)]">
                       Benefits & Access Rules
                     </h4>
-                    <div className="p-4 rounded-xl border border-slate-200 space-y-3 text-[13px]">
+                    <div className="p-4 rounded-xl border border-[var(--border-primary)] space-y-3 text-[13px]">
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-500">Access Type</span>
-                        <span className="font-medium text-slate-900">
+                        <span className="text-[var(--text-muted)]">Access Type</span>
+                        <span className="font-medium text-[var(--text-primary)]">
                           {getAccessTypeLabel(detailsData.plan.accessType)}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-500">Biometric Access</span>
-                        <span className="font-medium text-slate-900">
+                        <span className="text-[var(--text-muted)]">Biometric Access</span>
+                        <span className="font-medium text-[var(--text-primary)]">
                           {detailsData.plan.biometricAccessEligible !== false ? 'Eligible' : 'No'}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-500">Last Updated</span>
-                        <span className="font-medium text-slate-900">
+                        <span className="text-[var(--text-muted)]">Last Updated</span>
+                        <span className="font-medium text-[var(--text-primary)]">
                           {formatDate(detailsData.plan.updatedAt)}
                         </span>
                       </div>
@@ -2581,9 +2581,9 @@ export default function MembershipPlans() {
                             {detailsData.plan.benefits.map((b) => (
                               <span
                                 key={b}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-[12px] font-medium"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--bg-elevated)] text-[var(--text-secondary)] text-[12px] font-medium"
                               >
-                                <Sparkles className="w-3 h-3 text-slate-500" />
+                                <Sparkles className="w-3 h-3 text-[var(--text-muted)]" />
                                 {b}
                               </span>
                             ))}
@@ -2596,11 +2596,11 @@ export default function MembershipPlans() {
             </div>
 
             {detailsData?.plan && (
-              <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+              <div className="px-6 py-4 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => handleViewMembers(detailsData.plan)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
                 >
                   <Users className="w-4 h-4" />
                   View Members
@@ -2613,7 +2613,7 @@ export default function MembershipPlans() {
                       setDetailsPlanId(null);
                       handleOpenPricingModal(target);
                     }}
-                    className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50"
+                    className="px-3.5 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
                   >
                     Configure Pricing
                   </button>
@@ -2638,9 +2638,9 @@ export default function MembershipPlans() {
       {/* Safe Delete / Archive Preview Modal */}
       {deleteTargetPlan && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="bg-white rounded-lg border border-slate-200 shadow-lg w-full max-w-md overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-[18px] font-semibold text-slate-900">
+          <div className="bg-[var(--bg-card)] rounded-lg border border-[var(--border-primary)] shadow-lg w-full max-w-md overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--border-primary)] flex items-center justify-between">
+              <h2 className="text-[18px] font-semibold text-[var(--text-primary)]">
                 {deletePreview?.canHardDelete === false ? 'Archive Membership Plan' : 'Delete Membership Plan'}
               </h2>
               <button
@@ -2649,37 +2649,37 @@ export default function MembershipPlans() {
                   setDeleteTargetPlan(null);
                   setDeletePreview(null);
                 }}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4 text-[14px] text-slate-700">
+            <div className="p-6 space-y-4 text-[14px] text-[var(--text-secondary)]">
               {deletePreviewLoading ? (
-                <div className="h-24 bg-slate-100 rounded-xl animate-pulse" />
+                <div className="h-24 bg-[var(--bg-elevated)] rounded-xl animate-pulse" />
               ) : deletePreview ? (
                 <>
                   <p>
                     Inspecting dependencies for{' '}
-                    <strong className="text-slate-900">{deleteTargetPlan.name}</strong>:
+                    <strong className="text-[var(--text-primary)]">{deleteTargetPlan.name}</strong>:
                   </p>
                   <div className="grid grid-cols-3 gap-2 text-center">
-                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                      <div className="text-[11px] font-medium text-slate-500">Active Members</div>
-                      <div className="text-[18px] font-semibold text-slate-900">
+                    <div className="p-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                      <div className="text-[11px] font-medium text-[var(--text-muted)]">Active Members</div>
+                      <div className="text-[18px] font-semibold text-[var(--text-primary)]">
                         {deletePreview.activeMembershipsCount}
                       </div>
                     </div>
-                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                      <div className="text-[11px] font-medium text-slate-500">Memberships</div>
-                      <div className="text-[18px] font-semibold text-slate-900">
+                    <div className="p-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                      <div className="text-[11px] font-medium text-[var(--text-muted)]">Memberships</div>
+                      <div className="text-[18px] font-semibold text-[var(--text-primary)]">
                         {deletePreview.totalMembershipsCount}
                       </div>
                     </div>
-                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                      <div className="text-[11px] font-medium text-slate-500">Payments</div>
-                      <div className="text-[18px] font-semibold text-slate-900">
+                    <div className="p-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)]">
+                      <div className="text-[11px] font-medium text-[var(--text-muted)]">Payments</div>
+                      <div className="text-[18px] font-semibold text-[var(--text-primary)]">
                         {deletePreview.paymentsCount}
                       </div>
                     </div>
@@ -2701,14 +2701,14 @@ export default function MembershipPlans() {
               ) : null}
             </div>
 
-            <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2.5">
+            <div className="px-6 py-4 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)] flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => {
                   setDeleteTargetPlan(null);
                   setDeletePreview(null);
                 }}
-                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-[14px] font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
               >
                 Cancel
               </button>
