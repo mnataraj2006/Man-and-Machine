@@ -235,7 +235,10 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, s
   let useOccurrence = false;
 
   if (effectiveCategory === 'PAYMENTS') {
-    if (normalized.transactionRef) {
+    const srcPayId = String(normalized.sourcePaymentId || '').trim().toUpperCase();
+    if (srcPayId) {
+      baseKey = `PAY:ID:${platformKey}:${srcPayId}`;
+    } else if (normalized.transactionRef) {
       baseKey = `PAY:REF:${platformKey}:${String(normalized.transactionRef).trim().toUpperCase()}`;
     } else {
       const dt = normalized.paymentDate ? new Date(normalized.paymentDate).toISOString().slice(0, 10) : '';
@@ -448,11 +451,33 @@ const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO'
       out.status = 'ACTIVE';
     }
   } else if (category === 'PAYMENTS') {
+    out.sourcePaymentId = String(out.sourcePaymentId || '').trim();
     out.paymentDate = parseFlexibleDate(out.paymentDate, dateFormat);
+    if (out.startDate) out.startDate = parseFlexibleDate(out.startDate, dateFormat);
+    if (out.expiryDate) out.expiryDate = parseFlexibleDate(out.expiryDate, dateFormat);
     out.amount = normalizeCurrency(out.amount);
     out.refundedAmount = normalizeCurrency(out.refundedAmount);
     out.outstandingAmount = normalizeCurrency(out.outstandingAmount);
-    out.paymentMethod = String(out.paymentMethod || 'CASH').trim().toUpperCase();
+    const rawMethod = String(out.paymentMethod || '').trim();
+    out.sourcePaymentMethodLabel = rawMethod;
+    const upperMethod = rawMethod.toUpperCase();
+    if (['GOOGLE PAY', 'GOOGLEPAY', 'GPAY', 'G-PAY', 'PHONEPE', 'PHONE PE', 'PAYTM', 'BHIM', 'UPI'].some((tok) => upperMethod.includes(tok))) {
+      out.paymentMethod = 'UPI';
+    } else if (['CREDIT CARD', 'CREDIT'].some((tok) => upperMethod.includes(tok))) {
+      out.paymentMethod = 'CREDIT_CARD';
+    } else if (['DEBIT CARD', 'DEBIT'].some((tok) => upperMethod.includes(tok))) {
+      out.paymentMethod = 'DEBIT_CARD';
+    } else if (['BANK', 'NEFT', 'RTGS', 'IMPS', 'TRANSFER'].some((tok) => upperMethod.includes(tok))) {
+      out.paymentMethod = 'BANK_TRANSFER';
+    } else if (upperMethod.includes('CHEQUE') || upperMethod.includes('CHECK')) {
+      out.paymentMethod = 'CHEQUE';
+    } else if (upperMethod.includes('CASH')) {
+      out.paymentMethod = 'CASH';
+    } else if (upperMethod.includes('ONLINE') || upperMethod.includes('RAZORPAY')) {
+      out.paymentMethod = 'ONLINE';
+    } else {
+      out.paymentMethod = upperMethod || 'OTHER';
+    }
     out.transactionRef = String(out.transactionRef || '').trim();
     const s = String(out.status || 'PAID').trim().toUpperCase();
     out.status = ['PAID', 'PENDING', 'REFUNDED', 'FAILED'].includes(s) ? s : 'PAID';

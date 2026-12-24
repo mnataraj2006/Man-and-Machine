@@ -232,21 +232,21 @@ const UNIVERSAL_MEMBER_FIELDS = [
     label: 'Plan Amount',
     group: FIELD_GROUPS.FINANCIAL,
     required: false,
-    aliases: ['amount', 'plan_amount', 'fee', 'fees', 'price', 'final_amount', 'total_amount'],
+    aliases: ['amount', 'actual_amt', 'actual_amount', 'original_amount', 'plan_amount', 'fee', 'fees', 'price', 'final_amount', 'total_amount'],
   },
   {
     key: 'discountAmount',
     label: 'Discount Amount',
     group: FIELD_GROUPS.FINANCIAL,
     required: false,
-    aliases: ['discount', 'discount_amount', 'disc'],
+    aliases: ['discount', 'discount_amount', 'discounted_amt', 'discounted_amount', 'disc'],
   },
   {
     key: 'paidAmount',
     label: 'Paid Amount',
     group: FIELD_GROUPS.FINANCIAL,
     required: false,
-    aliases: ['paid_amount', 'paid', 'received'],
+    aliases: ['paid_amount', 'paid_amt', 'paid_amp', 'paid', 'received'],
   },
   {
     key: 'outstandingAmount',
@@ -374,7 +374,7 @@ const FIELD_DEFINITIONS = {
     { key: 'staffName', label: 'Staff / Collected By', group: FIELD_GROUPS.ORGANIZATION, required: false, aliases: ['staff', 'staff_name', 'collected_by', 'employee', 'salesperson', 'user'] },
     { key: 'status', label: 'Payment Status', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['status', 'payment_status', 'txn_status'] },
     { key: 'sourceInvoiceNumber', label: 'Invoice Reference / No', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['invoice_no', 'invoice_number', 'invoice_ref', 'invoice_id', 'bill_no'] },
-    { key: 'membershipRef', label: 'Membership / Plan Reference', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['membership_ref', 'membership_id', 'plan_name', 'plan', 'service'] },
+    { key: 'membershipRef', label: 'Membership / Plan Reference', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['membership', 'membership_ref', 'membership_id', 'plan_name', 'plan', 'service'] },
     { key: 'branchName', label: 'Branch', group: FIELD_GROUPS.ORGANIZATION, required: false, aliases: ['branch', 'branch_name', 'center', 'outlet', 'location'] },
     { key: 'currency', label: 'Currency', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['currency', 'curr', 'currency_code'] },
     { key: 'refundedAmount', label: 'Refunded Amount', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['refund_amount', 'refunded_amount', 'refund'] },
@@ -574,51 +574,61 @@ const suggestColumnMappings = ({ category = 'MEMBERS', headers = [], sampleRows 
       /\d{1,2}[-\s/][A-Za-z]{3,9}[-\s/]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}/.test(String(v || ''))
     );
 
+  // Pass 1: exact / smart TXN matches across ALL headers so fuzzy matching never steals an exact target
+  const matchByHeader = new Map();
   for (const rawHeader of headers) {
     const norm = normalizeHeader(rawHeader);
     const colSamples = sampleRows
       .slice(0, 5)
       .map((r) => (r && r[rawHeader] !== undefined ? String(r[rawHeader]).trim() : ''))
       .filter(Boolean);
-    let bestField = null;
-    let confidence = 'LOW';
 
-    // Smart TXN inspection: if header is "txn"/"tx" and sample values are timestamps, map to paymentDate; otherwise transactionRef
     if (canonicalCategory === 'PAYMENTS' && ['txn', 'tx', 'transaction', 'txn_time', 'txn_datetime'].includes(norm)) {
       if (looksLikeTimestamp(colSamples) && !usedTargets.has('paymentDate')) {
-        bestField = 'paymentDate';
-        confidence = 'MEDIUM';
-      } else if (!usedTargets.has('transactionRef')) {
-        bestField = 'transactionRef';
-        confidence = 'MEDIUM';
+        usedTargets.add('paymentDate');
+        matchByHeader.set(rawHeader, { bestField: 'paymentDate', confidence: 'MEDIUM' });
+        continue;
+      }
+      if (!usedTargets.has('transactionRef')) {
+        usedTargets.add('transactionRef');
+        matchByHeader.set(rawHeader, { bestField: 'transactionRef', confidence: 'MEDIUM' });
+        continue;
       }
     }
 
-    if (!bestField) {
-      for (const def of defs) {
-        if (usedTargets.has(def.key)) continue;
-        const normKey = normalizeHeader(def.key);
-        if (norm === normKey || def.aliases.includes(norm)) {
-          bestField = def.key;
-          confidence = norm === normKey || def.aliases[0] === norm ? 'HIGH' : 'MEDIUM';
-          break;
-        }
+    for (const def of defs) {
+      if (usedTargets.has(def.key)) continue;
+      const normKey = normalizeHeader(def.key);
+      if (norm === normKey || def.aliases.includes(norm)) {
+        usedTargets.add(def.key);
+        matchByHeader.set(rawHeader, {
+          bestField: def.key,
+          confidence: norm === normKey || def.aliases[0] === norm ? 'HIGH' : 'MEDIUM',
+        });
+        break;
       }
     }
+  }
 
-    if (!bestField) {
+  // Pass 2: fuzzy token matches only for remaining unmatched headers
+  for (const rawHeader of headers) {
+    const norm = normalizeHeader(rawHeader);
+    let entry = matchByHeader.get(rawHeader) || { bestField: null, confidence: 'LOW' };
+
+    if (!entry.bestField) {
       for (const def of defs) {
         if (usedTargets.has(def.key)) continue;
         if (def.aliases.some((a) => isSafeTokenMatch(norm, a))) {
-          bestField = def.key;
-          confidence = 'LOW';
+          usedTargets.add(def.key);
+          entry = { bestField: def.key, confidence: 'LOW' };
           break;
         }
       }
     }
 
+    const bestField = entry.bestField;
+    const confidence = entry.confidence;
     if (bestField) {
-      usedTargets.add(bestField);
       suggestions[rawHeader] = bestField;
     } else {
       suggestions[rawHeader] = '__IGNORE__';
