@@ -338,19 +338,23 @@ export default function ConflictResolutionDrawer({
               type="button"
               disabled={!nav.prevId || loading}
               onClick={() => nav.prevId && onNavigate?.(nav.prevId)}
-              title="Previous conflict"
-              className="p-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
+              title="Previous Conflict"
+              aria-label="Previous Conflict"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Prev</span>
             </button>
             <button
               type="button"
               disabled={!nav.nextId || loading}
               onClick={() => nav.nextId && onNavigate?.(nav.nextId)}
-              title="Next conflict"
-              className="p-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
+              title="Next Conflict"
+              aria-label="Next Conflict"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
             >
-              <ChevronRight className="w-4 h-4" />
+              <span>Next</span>
+              <ChevronRight className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
@@ -412,11 +416,11 @@ export default function ConflictResolutionDrawer({
                           : '';
                     return (
                       <div key={cmp.key} className={`grid grid-cols-12 items-center px-3 py-2 gap-2 ${rowCls}`}>
-                        <div className="col-span-3 text-[var(--text-muted)] font-medium truncate">{cmp.label}</div>
-                        <div className={`col-span-4 font-mono truncate ${cmp.state === 'CONFLICT' ? 'text-[var(--warning)] font-semibold' : 'text-[var(--text-primary)]'}`} title={cmp.incoming}>
+                        <div className="col-span-3 text-[var(--text-muted)] font-medium break-words">{cmp.label}</div>
+                        <div className={`col-span-4 font-mono break-words whitespace-normal ${cmp.state === 'CONFLICT' ? 'text-[var(--warning)] font-semibold' : 'text-[var(--text-primary)]'}`} title={cmp.incoming}>
                           {cmp.incoming || '—'}
                         </div>
-                        <div className={`col-span-4 font-mono truncate ${cmp.state === 'CONFLICT' ? 'text-[var(--danger)] font-semibold' : 'text-[var(--text-secondary)]'}`} title={cmp.existing}>
+                        <div className={`col-span-4 font-mono break-words whitespace-normal ${cmp.state === 'CONFLICT' ? 'text-[var(--danger)] font-semibold' : 'text-[var(--text-secondary)]'}`} title={cmp.existing}>
                           {ex ? (cmp.existing || '—') : 'No match'}
                         </div>
                         <div className="col-span-1 text-right">

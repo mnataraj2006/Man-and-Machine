@@ -1014,6 +1014,7 @@ exports.listStagingRecords = async (req, res) => {
       validationStatus,
       executionStatus,
       classification,
+      conflictReason,
       search,
       sortBy = 'rowIndex',
       sortOrder = 'asc',
@@ -1155,6 +1156,21 @@ exports.listStagingRecords = async (req, res) => {
       ];
     }
 
+    if (conflictReason && String(conflictReason).trim()) {
+      const exactReason = String(conflictReason).trim();
+      const reasonOr = [
+        { validationErrors: exactReason },
+        { matchEvidence: exactReason },
+        { matchStatus: exactReason },
+      ];
+      if (filter.$or) {
+        filter.$and = [...(filter.$and || []), { $or: filter.$or }, { $or: reasonOr }];
+        delete filter.$or;
+      } else {
+        filter.$or = reasonOr;
+      }
+    }
+
     if (search && String(search).trim()) {
       const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       const searchOr = [
@@ -1184,7 +1200,19 @@ exports.listStagingRecords = async (req, res) => {
 
     const pageSize = exportType === 'issues' ? 10000 : Math.min(500, Math.max(1, Number(limit) || 25));
     const skip = exportType === 'issues' ? 0 : (Math.max(1, Number(page) || 1) - 1) * pageSize;
-    const [records, total, reconciliationSummary] = await Promise.all([
+    const needsReviewMatch = {
+      sessionId: new mongoose.Types.ObjectId(req.params.id),
+      tenantId: mongoose.Types.ObjectId.isValid(tenantId) ? new mongoose.Types.ObjectId(tenantId) : tenantId,
+      $or: [
+        { validationStatus: { $in: ['INVALID', 'DUPLICATE'] }, resolutionAction: 'PENDING' },
+        {
+          validationStatus: 'VALID',
+          matchStatus: { $in: [...BLOCKING_MATCH_STATUSES, 'SUGGESTED_MATCH'] },
+          resolutionAction: 'PENDING',
+        },
+      ],
+    };
+    const [records, total, reconciliationSummary, conflictBreakdownRaw] = await Promise.all([
       MigrationStagingRecord.find(filter)
         .sort(sortSpec)
         .skip(skip)
@@ -1194,7 +1222,57 @@ exports.listStagingRecords = async (req, res) => {
         .lean(),
       MigrationStagingRecord.countDocuments(filter),
       computeSessionReconciliationSummary(req.params.id, tenantId),
+      MigrationStagingRecord.aggregate([
+        { $match: needsReviewMatch },
+        {
+          $project: {
+            category: 1,
+            matchStatus: 1,
+            validationStatus: 1,
+            reason: {
+              $ifNull: [
+                { $arrayElemAt: ['$validationErrors', 0] },
+                {
+                  $ifNull: [
+                    { $arrayElemAt: ['$matchEvidence', 0] },
+                    '$matchStatus',
+                  ],
+                },
+              ],
+            },
+          },
+        },
+        {
+          $group: {
+            _id: {
+              reason: '$reason',
+              category: '$category',
+              matchStatus: '$matchStatus',
+              validationStatus: '$validationStatus',
+            },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { count: -1 } },
+        { $limit: 50 },
+      ]),
     ]);
+
+    const conflictBreakdown = (conflictBreakdownRaw || []).map((g) => {
+      const valSt = g._id?.validationStatus || '';
+      const mSt = g._id?.matchStatus || '';
+      return {
+        reason: String(g._id?.reason || mSt || 'Needs Review'),
+        category: String(g._id?.category || 'MEMBERS'),
+        matchStatus: mSt,
+        validationStatus: valSt,
+        count: Number(g.count || 0),
+        // Safe bulk-skip only for unambiguous duplicates or validation failures (never identity/PIN conflicts)
+        safeForBulkSkip:
+          valSt === 'DUPLICATE' ||
+          (valSt === 'INVALID' && !['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'PIN_ASSIGNED_TO_ACTIVE_MEMBER', 'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE'].includes(mSt)),
+      };
+    });
 
     res.json({
       success: true,
@@ -1204,6 +1282,7 @@ exports.listStagingRecords = async (req, res) => {
       limit: pageSize,
       totalPages: Math.max(1, Math.ceil(total / pageSize)),
       reconciliationSummary,
+      conflictBreakdown,
     });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
@@ -2105,6 +2184,21 @@ exports.listFailedRecords = async (req, res) => {
       },
     ];
     const filter = { sessionId: session._id, tenantId, $or: baseOr };
+    if (conflictReason && String(conflictReason).trim()) {
+      const exactReason = String(conflictReason).trim();
+      const reasonOr = [
+        { validationErrors: exactReason },
+        { matchEvidence: exactReason },
+        { matchStatus: exactReason },
+      ];
+      if (filter.$or) {
+        filter.$and = [...(filter.$and || []), { $or: filter.$or }, { $or: reasonOr }];
+        delete filter.$or;
+      } else {
+        filter.$or = reasonOr;
+      }
+    }
+
     if (search && String(search).trim()) {
       const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.$and = [

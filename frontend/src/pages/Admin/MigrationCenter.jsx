@@ -150,6 +150,8 @@ export default function MigrationCenter() {
   const [stagingTotal, setStagingTotal] = useState(0);
   const [stagingTotalPages, setStagingTotalPages] = useState(1);
   const [reconciliationSummary, setReconciliationSummary] = useState(null);
+  const [conflictBreakdown, setConflictBreakdown] = useState([]);
+  const [conflictReasonFilter, setConflictReasonFilter] = useState('');
   const [conflictDrawerRecordId, setConflictDrawerRecordId] = useState(null);
   const [selectedStagingIds, setSelectedStagingIds] = useState([]);
   const [bulkActionBusy, setBulkActionBusy] = useState(false);
@@ -246,6 +248,8 @@ const sessionReqSeqRef = useRef(0);
     const isSwitchingSession = String(sid) !== String(activeSession?._id || '');
     if (isSwitchingSession) {
       setReconciliationSummary(null);
+      setConflictBreakdown([]);
+      setConflictReasonFilter('');
       setBiometricSyncSummary(null);
       setStagingRecords([]);
       setStagingTotal(0);
@@ -260,6 +264,7 @@ const sessionReqSeqRef = useRef(0);
     const reqClass = overrides.classification ?? (isSwitchingSession ? 'ALL' : classificationFilter);
     const reqCat = overrides.category ?? (isSwitchingSession ? 'ALL' : previewCategoryFilter);
     const reqSrc = overrides.sourceId ?? (isSwitchingSession ? 'ALL' : previewSourceFilter);
+    const reqReason = overrides.conflictReason !== undefined ? overrides.conflictReason : (isSwitchingSession ? '' : conflictReasonFilter);
     const reqSearch = overrides.search ?? (isSwitchingSession ? '' : appliedSearch);
     const reqSortBy = overrides.sortBy ?? stagingSortBy;
     const reqSortOrder = overrides.sortOrder ?? stagingSortOrder;
@@ -275,6 +280,7 @@ const sessionReqSeqRef = useRef(0);
           ...(reqClass && reqClass !== 'ALL' ? { classification: reqClass } : {}),
           ...(reqCat && reqCat !== 'ALL' ? { category: reqCat } : {}),
           ...(reqSrc && reqSrc !== 'ALL' ? { sourceId: reqSrc } : {}),
+          ...(reqReason ? { conflictReason: reqReason } : {}),
           ...(reqSearch ? { search: reqSearch } : {}),
         }),
         migrationService.getSessionPlans(sid).catch(() => ({ extractedPlans: [], existingPlans: [], planMappings: {} })),
@@ -288,6 +294,7 @@ const sessionReqSeqRef = useRef(0);
       setStagingTotal(stgRes.total ?? (stgRes.records || []).length);
       setStagingTotalPages(stgRes.totalPages || 1);
       setReconciliationSummary(stgRes.reconciliationSummary || null);
+      setConflictBreakdown(stgRes.conflictBreakdown || []);
       setExtractedPlans(planRes.extractedPlans || []);
       setExistingPlans(planRes.existingPlans || []);
       setPlanMappings(planRes.planMappings || sess?.config?.planMappings || {});
@@ -634,8 +641,8 @@ const sessionReqSeqRef = useRef(0);
     if (!activeSession?._id) return;
     try {
       const res = await migrationService.listStagingRecords(activeSession._id, {
-        category: 'MEMBERS',
         classification: 'NEEDS_REVIEW',
+        ...(conflictReasonFilter ? { conflictReason: conflictReasonFilter } : {}),
         page: 1,
         limit: 1,
       });
@@ -1683,7 +1690,25 @@ const sessionReqSeqRef = useRef(0);
                 classificationFilter={classificationFilter}
                 onFilterChange={(key) => {
                   setClassificationFilter(key);
+                  setConflictReasonFilter('');
                   setStagingPage(1);
+                  if (key === 'NEEDS_REVIEW') {
+                    setPreviewCategoryFilter('ALL');
+                    setPreviewSourceFilter('ALL');
+                    refreshActiveSession(activeSession._id, {
+                      classification: key,
+                      category: 'ALL',
+                      sourceId: 'ALL',
+                      conflictReason: '',
+                      page: 1,
+                    });
+                  } else {
+                    refreshActiveSession(activeSession._id, {
+                      classification: key,
+                      conflictReason: '',
+                      page: 1,
+                    });
+                  }
                 }}
                 onOpenNextConflict={handleOpenNextConflict}
                 selectedCount={selectedStagingIds.length}
@@ -1691,6 +1716,115 @@ const sessionReqSeqRef = useRef(0);
                 onBulkSkipSelected={handleBulkSkipSelected}
                 onExportIssuesCsv={handleExportIssuesCsv}
               />
+
+              {classificationFilter === 'NEEDS_REVIEW' && conflictBreakdown.length > 0 && (
+                <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      Unresolved Issues Grouped by Reason ({conflictBreakdown.reduce((a, g) => a + g.count, 0).toLocaleString()} total across all categories &amp; files)
+                    </span>
+                    {conflictReasonFilter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConflictReasonFilter('');
+                          setStagingPage(1);
+                          refreshActiveSession(activeSession._id, { conflictReason: '', page: 1 });
+                        }}
+                        className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+                      >
+                        Show all reasons
+                      </button>
+                    )}
+                  </div>
+                  <div className="divide-y divide-[var(--border-secondary)] rounded-md border border-[var(--border-secondary)] bg-[var(--bg-card)]">
+                    {conflictBreakdown.map((grp, idx) => {
+                      const active = conflictReasonFilter === grp.reason;
+                      const isDateStatus = grp.category === 'MEMBERSHIPS' && grp.matchStatus === 'MANUAL_REVIEW';
+                      return (
+                        <div
+                          key={`${grp.category}-${grp.matchStatus}-${idx}`}
+                          className={`px-3 py-2 flex flex-wrap items-start justify-between gap-2 text-xs ${active ? 'bg-[var(--accent-soft)]/50' : ''}`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConflictReasonFilter(active ? '' : grp.reason);
+                              setPreviewCategoryFilter(grp.category);
+                              setStagingPage(1);
+                              refreshActiveSession(activeSession._id, {
+                                classification: 'NEEDS_REVIEW',
+                                category: active ? 'ALL' : grp.category,
+                                conflictReason: active ? '' : grp.reason,
+                                page: 1,
+                              });
+                            }}
+                            className="flex-1 min-w-0 text-left cursor-pointer space-y-0.5"
+                          >
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[10px] font-semibold text-[var(--text-secondary)]">
+                                {grp.category}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-[var(--warning)] text-[10px] font-semibold">
+                                {isDateStatus
+                                  ? 'Date / Status Conflict'
+                                  : grp.matchStatus === 'EXISTING_CONFLICT'
+                                    ? 'Member ID Conflict'
+                                    : grp.validationStatus === 'DUPLICATE'
+                                      ? 'Duplicate'
+                                      : grp.matchStatus.replace(/_/g, ' ')}
+                              </span>
+                              <span className="font-mono font-bold text-[var(--text-primary)] tabular-nums">
+                                {grp.count.toLocaleString()} record{grp.count === 1 ? '' : 's'}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-[var(--text-secondary)] break-words whitespace-normal leading-relaxed">
+                              {grp.reason}
+                            </div>
+                          </button>
+                          {grp.safeForBulkSkip && (
+                            <button
+                              type="button"
+                              disabled={bulkActionBusy}
+                              onClick={async () => {
+                                if (!window.confirm(`Skip all ${grp.count} unambiguous ${grp.validationStatus.toLowerCase()} record(s) with this exact reason?`)) return;
+                                setBulkActionBusy(true);
+                                try {
+                                  const matchRes = await migrationService.listStagingRecords(activeSession._id, {
+                                    classification: 'NEEDS_REVIEW',
+                                    category: grp.category,
+                                    conflictReason: grp.reason,
+                                    page: 1,
+                                    limit: 500,
+                                  });
+                                  const ids = (matchRes.records || []).map((r) => r._id).filter(Boolean);
+                                  if (ids.length > 0) {
+                                    await migrationService.bulkResolveConflicts(activeSession._id, {
+                                      recordIds: ids,
+                                      action: 'SKIP',
+                                      resolutionNote: `Bulk skipped identical ${grp.validationStatus} issue: ${grp.reason}`,
+                                    });
+                                    setConflictReasonFilter('');
+                                    await refreshActiveSession(activeSession._id, { classification: 'NEEDS_REVIEW', category: 'ALL', conflictReason: '', page: 1 });
+                                    setNotice(`Skipped ${ids.length} unambiguous record(s).`);
+                                  }
+                                } catch (err) {
+                                  setError(err.message || 'Bulk skip failed.');
+                                } finally {
+                                  setBulkActionBusy(false);
+                                }
+                              }}
+                              className="shrink-0 px-2.5 py-1 rounded border border-[var(--banner-warning-border)] bg-[var(--banner-warning-bg)] text-[var(--banner-warning-text)] text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                            >
+                              Skip All ({grp.count})
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {reconciliationSummary?.byCategory &&
                 (reconciliationSummary.byCategory.MEMBERSHIPS > 0 ||
@@ -2121,9 +2255,9 @@ const sessionReqSeqRef = useRef(0);
                                     : r.matchStatus === 'SHARED_CONTACT_MATCH'
                                       ? { label: 'Shared Phone Match', cls: 'bg-amber-500/20 text-[var(--warning)]' }
                                       : r.matchStatus === 'MANUAL_REVIEW'
-                                        ? { label: 'Needs Review', cls: 'bg-amber-500/20 text-[var(--warning)]' }
+                                        ? { label: rowCat === 'MEMBERSHIPS' ? 'Date / Status Conflict' : 'Needs Review', cls: 'bg-amber-500/20 text-[var(--warning)]' }
                                         : r.matchStatus === 'EXISTING_CONFLICT'
-                                          ? { label: 'ID Conflict', cls: 'bg-rose-500/20 text-[var(--danger)]' }
+                                          ? { label: 'Member ID Conflict', cls: 'bg-rose-500/20 text-[var(--danger)]' }
                                           : r.matchStatus === 'PLAN_CONFLICT'
                                             ? { label: 'Plan Conflict', cls: 'bg-violet-500/20 text-violet-300' }
                                             : r.matchStatus === 'UNMATCHED_MEMBER'
