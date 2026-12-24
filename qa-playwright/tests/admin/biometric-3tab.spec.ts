@@ -62,6 +62,40 @@ test.describe('Biometric Devices 3-Tab Simplification Verification', () => {
     await adminPage.getByRole('button', { name: /View Attendance/i }).click();
     await adminPage.waitForURL(/\/admin\/attendance/);
 
+    // Verify horizontal overflow check in Dark Mode
+    const darkOverflow = await adminPage.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2
+    );
+    expect(darkOverflow, 'Dark mode horizontal overflow').toBe(false);
+
+    // Check Mobile 390x844 (Dark)
+    await adminPage.setViewportSize({ width: 390, height: 844 });
+    await adminPage.goto('/admin/biometric', { waitUntil: 'networkidle' });
+    const mobileOverflow = await adminPage.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2
+    );
+    expect(mobileOverflow, 'Mobile horizontal overflow').toBe(false);
+    await adminPage.screenshot({ path: path.join(shotDir, '04-devices-mobile-dark.png') });
+
+    // Switch natively to Light Mode via Settings -> Appearance
+    await adminPage.setViewportSize({ width: 1440, height: 900 });
+    await adminPage.goto('/admin/settings?section=appearance', { waitUntil: 'networkidle' });
+    const lightBtn = adminPage.getByRole('radio', { name: /Clean daylight surfaces/i }).first();
+    await expect(lightBtn).toBeVisible({ timeout: 10_000 });
+    const putLight = adminPage.waitForResponse((r) => r.url().includes('/api/settings') && r.request().method() === 'PUT');
+    await lightBtn.click();
+    await putLight;
+    await adminPage.goto('/admin/biometric', { waitUntil: 'networkidle' });
+    await expect(adminPage.locator('html')).toHaveAttribute('data-theme', 'light');
+    await adminPage.screenshot({ path: path.join(shotDir, '05-devices-tab-light.png') });
+
+    // Restore Dark Mode cleanly
+    await adminPage.goto('/admin/settings?section=appearance', { waitUntil: 'networkidle' });
+    const darkBtn = adminPage.getByRole('radio', { name: /Low-light charcoal surfaces/i }).first();
+    const putDark = adminPage.waitForResponse((r) => r.url().includes('/api/settings') && r.request().method() === 'PUT');
+    await darkBtn.click();
+    await putDark;
+
     expect(pageErrors, `Unexpected page errors: ${pageErrors.join(', ')}`).toEqual([]);
   });
 });

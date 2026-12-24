@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { AdminPageHeader, AdminSummaryStrip } from '../../components/Common/AdminUI.jsx';
 import {
   Fingerprint,
   Plus,
@@ -1358,78 +1359,60 @@ export default function BiometricDevices({ onNavigate = null }) {
 
   return (
     <div className="space-y-5 min-w-0">
-      {/* 1. Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">Biometric Devices</h1>
-          <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1">
-            Manage biometric devices, member enrollment, attendance and physical access control across your gym branches.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setAutoRefresh((v) => !v)}
-            title={autoRefresh ? 'Pause automatic refresh' : 'Resume automatic refresh'}
-            className="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border-primary)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer"
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${autoRefresh ? 'bg-emerald-400' : 'bg-[#6B7280]'}`}
-              aria-hidden="true"
-            />
-            <span>{autoRefresh ? 'Auto-refresh · 10s' : 'Refresh paused'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setWizardDraftDevice(null);
-              setIsSetupWizardOpen(true);
-            }}
-            className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer"
-          >
-            <BookOpen className="w-4 h-4 text-[var(--accent-primary)]" />
-            <span>Setup Guide</span>
-          </button>
-
-          {onNavigate && (
+      {/* 1. Compact Page Header */}
+      <AdminPageHeader
+        title="Biometric Devices"
+        badge={autoRefresh ? 'Live · 10s' : 'Paused'}
+        description="Manage biometric devices, users and enrollment."
+        actions={
+          <>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate(`/admin/attendance${branchFilter && branchFilter !== 'ALL' ? `?branchId=${encodeURIComponent(branchFilter)}` : ''}`)}
+                className="h-[38px] px-3.5 rounded-[4px] text-[13px] font-medium bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>View Attendance</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => onNavigate(`/admin/attendance${branchFilter && branchFilter !== 'ALL' ? `?branchId=${encodeURIComponent(branchFilter)}` : ''}`)}
-              className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer"
+              onClick={() => {
+                setWizardDraftDevice(null);
+                setIsSetupWizardOpen(true);
+              }}
+              className="h-[38px] px-3.5 rounded-[4px] text-[13px] font-medium bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <span>View Attendance</span>
+              <BookOpen className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>Setup Guide</span>
             </button>
-          )}
-
-          {onNavigate && (
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('/admin/migration?scenario=DEVICE_ONLY')}
+                className="h-[38px] px-3.5 rounded-[4px] text-[13px] font-medium bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Import Users</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => onNavigate('/admin/migration?scenario=DEVICE_ONLY')}
-              className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] inline-flex items-center gap-2 cursor-pointer"
+              onClick={openAddModal}
+              className="h-[38px] px-4 rounded-[4px] text-[14px] font-semibold bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <span>Import existing biometric users</span>
+              <Plus className="w-4 h-4" />
+              <span>Add Device</span>
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={openAddModal}
-            className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white inline-flex items-center gap-2 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Device</span>
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Feedback Banner */}
       {feedback && (
         <div
           className={`rounded-lg p-3.5 flex items-center justify-between gap-3 text-xs border ${
             feedback.type === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200'
+              ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-400'
               : 'bg-[var(--accent-soft)] border-[var(--accent-primary)]/40 text-[#FF6A5E]'
           }`}
         >
@@ -1440,7 +1423,17 @@ export default function BiometricDevices({ onNavigate = null }) {
         </div>
       )}
 
-      {/* 2. Dedicated GymOS Connect Hub */}
+      {/* 2. Connected Summary Strip */}
+      <AdminSummaryStrip
+        items={[
+          { label: 'Total Devices', value: summary.totalDevices ?? 0 },
+          { label: 'Online Devices', value: summary.online ?? 0, tone: 'text-emerald-400' },
+          { label: 'Offline Devices', value: summary.offline ?? 0, tone: 'text-[var(--accent-primary)]' },
+          { label: "Today's Biometric Scans", value: summary.attendanceToday ?? 0 },
+        ]}
+      />
+
+      {/* 3. Compact GymOS Connect Status Panel */}
       <GymOsConnectHub
         branches={branches}
         selectedBranch={branchFilter}
@@ -1455,21 +1448,6 @@ export default function BiometricDevices({ onNavigate = null }) {
         onRefresh={fetchDevices}
         showToast={showToast}
       />
-
-      {/* 3. Compact Device & Attendance Statistics */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {[
-          { label: 'Total Devices', value: summary.totalDevices ?? 0, tone: 'text-[var(--text-primary)]' },
-          { label: 'Online Devices', value: summary.online ?? 0, tone: 'text-emerald-400' },
-          { label: 'Offline Devices', value: summary.offline ?? 0, tone: 'text-[#FF6A5E]' },
-          { label: "Today's Biometric Scans", value: summary.attendanceToday ?? 0, tone: 'text-[var(--text-primary)]' },
-        ].map((k, idx) => (
-          <div key={idx} className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl p-3.5">
-            <span className="text-xs text-[var(--text-muted)] block">{k.label}</span>
-            <span className={`text-xl font-semibold tabular-nums mt-1 block ${k.tone}`}>{k.value}</span>
-          </div>
-        ))}
-      </div>
 
       {/* 4. Simplified 3-Tab Navigation */}
       <div className="border-b border-[var(--border-primary)] overflow-x-auto">
@@ -2188,225 +2166,197 @@ export default function BiometricDevices({ onNavigate = null }) {
                 </button>
               </div>
             )}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] divide-y divide-[var(--border-secondary)] overflow-visible">
               {devices
                 .filter((d) => deviceStatusFilter === 'ALL' || d.effectiveStatus === deviceStatusFilter)
                 .map((d) => {
-              const pill = getStatusPill(d.effectiveStatus);
-              return (
-                <div
-                  key={d._id}
-                  onClick={() => openDeviceDetail(d._id)}
-                  className="bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] border border-[var(--border-primary)] hover:border-[var(--accent-primary)] rounded-xl p-5 space-y-4 transition-all cursor-pointer flex flex-col justify-between"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                          <span className="text-[11px] font-medium text-[var(--accent-primary)]">
-                            {d.branchId?.city || d.branchId?.name || 'Branch'} · ID #{d.deviceId}
-                          </span>
-                          <span
-                            className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${
-                              d.devicePurpose === 'CHECK_OUT'
-                                ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
-                                : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
-                            }`}
-                          >
-                            {d.devicePurpose === 'CHECK_OUT' ? 'Check-out' : 'Check-in'}
-                          </span>
+                  const pill = getStatusPill(d.effectiveStatus);
+                  return (
+                    <div
+                      key={d._id}
+                      onClick={() => openDeviceDetail(d._id)}
+                      className="px-4 py-3.5 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer space-y-2.5"
+                    >
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        {/* Identity */}
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
+                          <div className="w-9 h-9 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] flex items-center justify-center shrink-0 mt-0.5">
+                            <Fingerprint className="w-4 h-4 text-[var(--accent-primary)]" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-[15px] font-semibold text-[var(--text-primary)] truncate">
+                                {d.deviceName}
+                              </h3>
+                              <span
+                                className={`text-[11px] font-medium px-2 py-0.5 rounded border ${
+                                  d.devicePurpose === 'CHECK_OUT'
+                                    ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                                    : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                                }`}
+                              >
+                                {d.devicePurpose === 'CHECK_OUT' ? 'Check-out' : 'Check-in'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
+                              {d.manufacturer} {d.model} · {d.branchId?.city || d.branchId?.name || 'Branch'} · SN <span className="font-mono">{d.serialNumber}</span> · {d.communicationProtocol}:{d.admsServerPort}
+                            </p>
+                          </div>
                         </div>
-                        <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                          {d.deviceName}
-                        </h3>
-                        <p className="text-xs text-[var(--text-muted)]">
-                          {d.manufacturer} {d.model} · SN: <span className="font-mono">{d.serialNumber}</span>
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border whitespace-nowrap ${pill.cls}`}>
-                          <span className={`w-2 h-2 rounded-full ${pill.dot}`} />
-                          {pill.label}
-                        </span>
-                        <div className="relative">
+
+                        {/* Status + Metrics */}
+                        <div className="flex flex-wrap items-center gap-4 lg:gap-6 shrink-0 text-xs">
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium border whitespace-nowrap ${pill.cls}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${pill.dot}`} />
+                            {pill.label}
+                          </span>
+                          <div className="min-w-[100px]">
+                            <div className="text-[11px] text-[var(--text-muted)]">Last seen</div>
+                            <div className="text-xs font-medium text-[var(--text-primary)] tabular-nums">
+                              {formatLastSeen(d.lastSeenAt, d.lastSeenSecondsAgo)}
+                            </div>
+                          </div>
+                          <div className="min-w-[70px]">
+                            <div className="text-[11px] text-[var(--text-muted)]">Scans today</div>
+                            <div className="text-xs font-semibold text-[var(--text-primary)] tabular-nums">
+                              {d.todayAttendanceCount || 0}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="flex flex-wrap items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
-                            aria-label={`Actions for ${d.deviceName}`}
-                            aria-expanded={openActionMenuId === d._id}
-                            aria-haspopup="menu"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setOpenActionMenuId((prev) => (prev === d._id ? null : d._id));
-                            }}
-                            className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                            onClick={() => handleTestConnection(d._id)}
+                            className="h-[34px] px-3 rounded-[4px] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
                           >
-                            <MoreVertical className="w-4 h-4" />
+                            Test Connection
                           </button>
-                          {openActionMenuId === d._id && (
-                            <div
-                              role="menu"
-                              onClick={(e) => e.stopPropagation()}
-                              className="absolute right-0 top-full mt-1.5 z-30 w-52 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl shadow-lg py-1.5 overflow-hidden"
+                          <button
+                            type="button"
+                            onClick={() => handleSyncDevice(d._id)}
+                            className="h-[34px] px-3 rounded-[4px] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+                          >
+                            Sync
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openDeviceDetail(d._id)}
+                            className="h-[34px] px-3 rounded-[4px] bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-xs font-semibold text-white cursor-pointer"
+                          >
+                            Manage Device
+                          </button>
+                          <div className="relative">
+                            <button
+                              type="button"
+                              aria-label={`Actions for ${d.deviceName}`}
+                              aria-expanded={openActionMenuId === d._id}
+                              aria-haspopup="menu"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenActionMenuId((prev) => (prev === d._id ? null : d._id));
+                              }}
+                              className="w-[34px] h-[34px] flex items-center justify-center rounded-[4px] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                             >
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenActionMenuId(null);
-                                  openDeviceDetail(d._id);
-                                }}
-                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                              <MoreVertical className="w-4 h-4" />
+                            </button>
+                            {openActionMenuId === d._id && (
+                              <div
+                                role="menu"
+                                onClick={(e) => e.stopPropagation()}
+                                className="absolute right-0 top-full mt-1.5 z-30 w-52 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-lg py-1 overflow-hidden"
                               >
-                                <Eye className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                                View Device Details
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenActionMenuId(null);
-                                  openEditModal(d);
-                                }}
-                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
-                              >
-                                <Edit className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                                Edit Device
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenActionMenuId(null);
-                                  handleTestConnection(d._id);
-                                }}
-                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
-                              >
-                                <Wifi className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                                Test Connection
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenActionMenuId(null);
-                                  handleSyncDevice(d._id);
-                                }}
-                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
-                              >
-                                <RefreshCw className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                                Sync Device
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => openReplaceDialog(d)}
-                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
-                              >
-                                <ArrowRightLeft className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                                Replace Device
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenActionMenuId(null);
-                                  requestToggleDevice(d);
-                                }}
-                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
-                              >
-                                <Power className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                                {d.isActive ? 'Disconnect Device' : 'Reconnect Device'}
-                              </button>
-                              <div className="my-1 border-t border-[var(--border-primary)]" />
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => openDeleteDialog(d)}
-                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-semibold text-[#FF493B] hover:bg-[var(--accent-solid)]/15 cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5 text-[#FF493B]" />
-                                Delete Device
-                              </button>
-                            </div>
-                          )}
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => { setOpenActionMenuId(null); openDeviceDetail(d._id); }}
+                                  className="w-full min-h-[36px] px-3 py-1.5 flex items-center gap-2 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                                >
+                                  <Eye className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                                  View Device Details
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => { setOpenActionMenuId(null); openEditModal(d); }}
+                                  className="w-full min-h-[36px] px-3 py-1.5 flex items-center gap-2 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                                >
+                                  <Edit className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                                  Edit Device
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => { setOpenActionMenuId(null); handleTestConnection(d._id); }}
+                                  className="w-full min-h-[36px] px-3 py-1.5 flex items-center gap-2 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                                >
+                                  <Wifi className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                                  Test Connection
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => { setOpenActionMenuId(null); handleSyncDevice(d._id); }}
+                                  className="w-full min-h-[36px] px-3 py-1.5 flex items-center gap-2 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                                >
+                                  <RefreshCw className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                                  Sync Device
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => openReplaceDialog(d)}
+                                  className="w-full min-h-[36px] px-3 py-1.5 flex items-center gap-2 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                                >
+                                  <ArrowRightLeft className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                                  Replace Device
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => { setOpenActionMenuId(null); requestToggleDevice(d); }}
+                                  className="w-full min-h-[36px] px-3 py-1.5 flex items-center gap-2 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                                >
+                                  <Power className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                                  {d.isActive ? 'Disconnect Device' : 'Reconnect Device'}
+                                </button>
+                                <div className="my-1 border-t border-[var(--border-secondary)]" />
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => openDeleteDialog(d)}
+                                  className="w-full min-h-[36px] px-3 py-1.5 flex items-center gap-2 text-left text-xs font-semibold text-[#FF493B] hover:bg-[var(--accent-soft)] cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5 text-[#FF493B]" />
+                                  Delete Device
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="p-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-secondary)] text-xs space-y-1.5">
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-muted)]">Last Seen</span>
-                        <span className="font-mono text-[var(--text-primary)]">{formatLastSeen(d.lastSeenAt, d.lastSeenSecondsAgo)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-muted)]">Configured IP</span>
-                        <span className="font-mono text-[var(--text-primary)]">{d.configuredIp || d.localIp || 'Not set'}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-muted)]">Detected IP</span>
-                        <span className="font-mono text-[var(--text-muted)]">{d.detectedIp || d.lastKnownNetworkAddress || 'Not detected'}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-muted)]">Today Check-ins</span>
-                        <span className="font-mono font-bold text-[var(--accent-primary)]">{d.todayAttendanceCount || 0}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-muted)]">Protocol / Port</span>
-                        <span className="font-mono text-[var(--text-muted)]">
-                          {d.communicationProtocol} : {d.admsServerPort}
-                        </span>
-                      </div>
-                    </div>
+                      {d.ipMismatch && (
+                        <div className="px-3 py-2 rounded-md bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-400">
+                          <strong>IP mismatch:</strong> {d.ipMismatchWarning}
+                        </div>
+                      )}
 
-                    {d.ipMismatch && (
-                      <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300">
-                        <strong>IP Mismatch:</strong> {d.ipMismatchWarning}
-                      </div>
-                    )}
-
-                    {(d.effectiveStatus === 'OFFLINE' || d.effectiveStatus === 'ERROR') && (
-                      <div className="p-2.5 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-primary)]/30 text-[11px] text-[#FF6A5E] space-y-1">
-                        <div>
+                      {(d.effectiveStatus === 'OFFLINE' || d.effectiveStatus === 'ERROR') && (
+                        <div className="px-3 py-2 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-primary)]/30 text-[11px] text-[#FF6A5E]">
                           <strong>Device offline:</strong>{' '}
                           {d.lastAdmsError || d.errorMessage || 'Check device network / ADMS configuration.'}
+                          {!d.lastSeenAt && (
+                            <span className="text-amber-400 ml-1">
+                              No ADMS heartbeat received for SN <span className="font-mono font-semibold">{d.serialNumber}</span>.
+                            </span>
+                          )}
                         </div>
-                        {!d.lastSeenAt && (
-                          <div className="text-amber-400">
-                            No ADMS heartbeat received. Verify the device SN{' '}
-                            <span className="font-mono font-bold">{d.serialNumber}</span> matches the physical device
-                            and the ADMS Bridge is running.
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-secondary)]" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      type="button"
-                      onClick={() => handleTestConnection(d._id)}
-                      className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[11px] font-bold uppercase text-[var(--text-primary)] cursor-pointer"
-                    >
-                      Test
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSyncDevice(d._id)}
-                      className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[11px] font-bold uppercase text-[var(--text-primary)] cursor-pointer"
-                    >
-                      Sync
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openDeviceDetail(d._id)}
-                      className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[var(--accent-solid)]/15 hover:bg-[var(--accent-solid)]/25 border border-[var(--accent-primary)]/35 text-[11px] font-bold uppercase text-[var(--text-primary)] cursor-pointer"
-                    >
-                      Manage
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+                      )}
+                    </div>
+                  );
+                })}
             </div>
           </div>
         )

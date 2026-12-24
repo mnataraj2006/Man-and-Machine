@@ -321,37 +321,39 @@ export default function GymOsConnectHub({
   return (
     <section
       aria-label="GymOS Connect"
-      className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 sm:p-5 space-y-4"
+      className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3 space-y-3"
     >
-      {/* Top Row: Identity + Status + Primary Actions */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-lg bg-[#D62E1F]/15 border border-[#D62E1F]/30 flex items-center justify-center shrink-0">
-            <Computer className="w-5 h-5 text-[#F03B2E]" />
+      {/* Compact Horizontal Status Bar */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-primary)]/25 flex items-center justify-center shrink-0">
+            <Computer className="w-4 h-4 text-[var(--accent-primary)]" />
           </div>
-          <div className="space-y-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-base font-semibold text-[#F5F5F7]">GymOS Connect</h2>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">GymOS Connect</h2>
               <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium border ${statusPillClass}`}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border ${statusPillClass}`}
               >
                 {state.tone === 'emerald' ? (
-                  <Wifi className="w-3.5 h-3.5" />
+                  <Wifi className="w-3 h-3" />
                 ) : state.tone === 'red' ? (
-                  <WifiOff className="w-3.5 h-3.5" />
+                  <WifiOff className="w-3 h-3" />
                 ) : (
-                  <RefreshCw className="w-3.5 h-3.5" />
+                  <RefreshCw className="w-3 h-3" />
                 )}
                 {state.label}
               </span>
               {updateAvailable && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                  <Sparkles className="w-3 h-3" /> GymOS Connect v{latestVersion} is available. Update to access the latest migration and biometric discovery improvements.
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                  <Sparkles className="w-3 h-3" /> v{latestVersion} available
                 </span>
               )}
             </div>
-            <p className="text-xs sm:text-sm text-[#9CA0A8] max-w-2xl">
-              Securely connect your gym&apos;s biometric devices to GymOS for automated attendance, member enrollment and membership-based access control.
+            <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
+              {state.primaryBridge
+                ? `${state.primaryBridge.computerName || 'Reception PC'} · ${state.primaryBridge.branchId?.city || state.primaryBridge.branchId?.name || 'Branch'} · v${state.primaryBridge.appVersion || latestVersion || '—'}${state.primaryBridge.lastHeartbeatAt ? ` · Last seen ${formatTimestamp(state.primaryBridge.lastHeartbeatAt)}` : ''}`
+                : 'Connect your reception PC to enable automated attendance and device synchronization.'}
             </p>
           </div>
         </div>
@@ -362,19 +364,19 @@ export default function GymOsConnectHub({
               <button
                 type="button"
                 onClick={onOpenSetupWizard}
-                className="min-h-[40px] px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-xs sm:text-sm font-medium inline-flex items-center gap-2 cursor-pointer"
+                className="h-[34px] px-3 rounded-[4px] bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <KeyRound className="w-4 h-4" />
-                <span>Set Up GymOS Connect</span>
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Set Up Connect</span>
               </button>
               <button
                 type="button"
                 disabled={downloading || releaseInfo?.installerAvailable === false}
                 onClick={handleDownloadInstaller}
-                className="min-h-[40px] px-4 py-2 rounded-lg border border-[#2A2A32] bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] text-xs sm:text-sm font-medium inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="h-[34px] px-3 rounded-[4px] border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
-                <Download className="w-4 h-4" />
-                <span>{downloading ? 'Downloading...' : 'Download GymOS Connect'}</span>
+                <Download className="w-3.5 h-3.5" />
+                <span>{downloading ? 'Downloading...' : 'Download'}</span>
               </button>
             </>
           ) : (
@@ -383,24 +385,17 @@ export default function GymOsConnectHub({
                 type="button"
                 disabled={downloading || releaseInfo?.installerAvailable === false}
                 onClick={handleDownloadInstaller}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="h-[34px] px-3 rounded-[4px] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>{updateAvailable ? `Download v${latestVersion}` : 'Download GymOS Connect'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={onOpenSetupWizard}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[#2A2A32] bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] text-xs font-medium cursor-pointer"
-              >
-                Setup Guide
+                <span>{updateAvailable ? `Update v${latestVersion}` : 'Download'}</span>
               </button>
               <button
                 type="button"
                 onClick={onOpenDiagnostics}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[#2A2A32] bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] text-xs font-medium cursor-pointer"
+                className="h-[34px] px-3 rounded-[4px] border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-medium cursor-pointer"
               >
-                View Diagnostics
+                Troubleshoot
               </button>
             </>
           )}
@@ -580,19 +575,19 @@ export default function GymOsConnectHub({
 
       {/* Multi-Branch Connection Summary (All Branches view) */}
       {multiBranchSummary && (
-        <div className="rounded-lg border border-[#24242C] bg-[#111114] p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-3 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-4">
-            <span className="text-[#9CA0A8]">
-              Configured connections: <strong className="text-[#F5F5F7]">{multiBranchSummary.totalConfigured}</strong>
+            <span className="text-[var(--text-muted)]">
+              Configured connections: <strong className="text-[var(--text-primary)]">{multiBranchSummary.totalConfigured}</strong>
             </span>
-            <span className="text-emerald-400">
+            <span className="text-emerald-500">
               Connected: <strong>{multiBranchSummary.connectedCount}</strong>
             </span>
-            <span className="text-[#9CA0A8]">
-              Disconnected: <strong className="text-[#F5F5F7]">{multiBranchSummary.disconnectedCount}</strong>
+            <span className="text-[var(--text-muted)]">
+              Disconnected: <strong className="text-[var(--text-primary)]">{multiBranchSummary.disconnectedCount}</strong>
             </span>
             {multiBranchSummary.branchesNeedingSetup.length > 0 && (
-              <span className="text-amber-300">
+              <span className="text-amber-500">
                 Branches needing setup:{' '}
                 <strong>{multiBranchSummary.branchesNeedingSetup.map((b) => b.city || b.name).join(', ')}</strong>
               </span>
@@ -602,10 +597,10 @@ export default function GymOsConnectHub({
       )}
 
       {/* Installer Release Metadata & Supporting Actions Footer */}
-      <div className="pt-2 border-t border-[#24242C] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#9CA0A8]">
+      <div className="pt-2 border-t border-[var(--border-secondary)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span>
-            Latest release: <strong className="text-[#F5F5F7]">v{releaseInfo?.version || '2.0.0'}</strong>
+            Latest release: <strong className="text-[var(--text-primary)]">v{releaseInfo?.version || '2.0.0'}</strong>
           </span>
           <span>Size: {formatBytes(releaseInfo?.sizeBytes)}</span>
           <span>Released: {releaseInfo?.releaseDate || 'Not available'}</span>
