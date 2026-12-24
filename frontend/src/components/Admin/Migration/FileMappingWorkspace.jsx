@@ -14,10 +14,27 @@ import { migrationService } from '../../../services/migrationService';
 
 const fieldCache = new Map();
 
+const CATEGORY_OPTIONS = [
+  { value: 'MEMBERS', label: 'Members' },
+  { value: 'ACTIVE_MEMBERS', label: 'Active Members' },
+  { value: 'ALL_MEMBERS', label: 'All Members' },
+  { value: 'MEMBERSHIPS', label: 'Memberships' },
+  { value: 'MEMBERSHIP_PLANS', label: 'Membership Plans' },
+  { value: 'EMPLOYEES', label: 'Employees' },
+  { value: 'TRAINERS', label: 'Trainers' },
+  { value: 'PAYMENTS', label: 'Payments' },
+  { value: 'INVOICES', label: 'Invoices' },
+  { value: 'REFUNDS', label: 'Refunds' },
+  { value: 'FINANCIAL_COMBINED', label: 'Financial (Combined)' },
+  { value: 'ATTENDANCE', label: 'Attendance' },
+  { value: 'BIOMETRIC_MAPPINGS', label: 'Biometric Mappings' },
+];
+
 export default function FileMappingWorkspace({
   session,
   onAddMoreFiles,
   onRemoveSource,
+  onChangeSourceCategory,
   onSaveMappingAndRestage,
   busy = false,
 }) {
@@ -201,9 +218,25 @@ export default function FileMappingWorkspace({
                     </div>
                   </td>
                   <td className="py-2 px-3">
-                    <span className="px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[10px] font-semibold text-[var(--text-secondary)]">
-                      {String(src.category || 'MEMBERS').replace(/_/g, ' ')}
-                    </span>
+                    {onChangeSourceCategory && !['RUNNING', 'COMPLETED', 'PARTIALLY_COMPLETED', 'ROLLED_BACK'].includes(session?.status) ? (
+                      <select
+                        value={String(src.category || 'MEMBERS').toUpperCase()}
+                        disabled={busy}
+                        aria-label={`Category for ${src.fileName || src.sourceId}`}
+                        onChange={(e) => onChangeSourceCategory(src.sourceId, e.target.value, src.fileName)}
+                        className="min-h-[26px] px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[10px] font-semibold text-[var(--text-primary)] cursor-pointer disabled:opacity-60"
+                      >
+                        {CATEGORY_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[10px] font-semibold text-[var(--text-secondary)]">
+                        {String(src.category || 'MEMBERS').replace(/_/g, ' ')}
+                      </span>
+                    )}
                   </td>
                   <td className="py-2 px-3 text-right tabular-nums text-[var(--text-primary)]">
                     {Number(src.rowCount || 0).toLocaleString()}

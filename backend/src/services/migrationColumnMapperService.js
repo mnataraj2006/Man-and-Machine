@@ -688,11 +688,96 @@ const suggestColumnMappings = ({ category = 'MEMBERS', headers = [], sampleRows 
   };
 };
 
+function detectFileCategory({ headers = [], fileName = '', fallbackCategory = 'MEMBERS' } = {}) {
+  const normList = (Array.isArray(headers) ? headers : [])
+    .map((h) => normalizeHeader(h))
+    .filter(Boolean);
+  const normSet = new Set(normList);
+
+  const hasExact = (...terms) => terms.some((t) => normSet.has(normalizeHeader(t)));
+  const hasPart = (...terms) =>
+    terms.some((t) => {
+      const nt = normalizeHeader(t);
+      return nt && normList.some((h) => h === nt || h.includes(nt));
+    });
+
+  const hasMemberId = hasExact('member id', 'memberid', 'member code', 'member no', 'reg no', 'client id', 'customer id', 'id');
+  const hasMemberName = hasExact('member name', 'membername', 'full name', 'client name', 'customer name', 'name');
+  const hasPaymentId = hasExact('payment id', 'paymentid', 'receipt no', 'receipt number', 'receipt id', 'txn id', 'transaction id');
+  const hasPaymentMode = hasExact('payment mode', 'payment method', 'pay mode', 'mode of payment', 'mode');
+  const hasTxn = hasExact('txn', 'txn date', 'transaction date', 'payment date', 'paid date', 'payment datetime');
+  const hasStartDate = hasExact('start date', 'startdate', 'from date', 'membership start', 'join date');
+  const hasEndDate = hasExact('end date', 'enddate', 'expiry date', 'expiry', 'to date', 'valid till', 'valid upto', 'membership end');
+  const hasPlanCol = hasExact('membership', 'plan', 'plan name', 'membership plan', 'package', 'package name', 'program');
+  const hasEmpId = hasExact('employee id', 'emp id', 'staff id', 'employee code', 'emp code', 'staff code');
+  const hasEmpMeta = hasExact('designation', 'department', 'salary', 'joining date', 'date of joining', 'employment status');
+  const hasRefund = hasPart('refund id', 'refund amount', 'refund date', 'refund reason', 'refunded');
+  const hasInvoice = hasExact('invoice id', 'invoice no', 'invoice number', 'bill no', 'bill number');
+  const hasAttendance = hasExact('check in', 'checkin', 'in time', 'punch in', 'entry time', 'check out', 'checkout', 'out time', 'punch out', 'attendance date');
+  const hasBiometric = hasExact('biometric pin', 'pin', 'enroll no', 'device user id', 'machine pin');
+  const hasDevice = hasExact('device', 'device id', 'device name', 'device serial', 'serial number', 'serial no');
+  const hasDuration = hasExact('duration', 'duration days', 'duration months', 'validity', 'tenure');
+
+  // 1. Header-structure rules (authoritative — ignores misleading report titles like "Invoice Report")
+  if (normList.length > 0) {
+    if (hasBiometric && hasDevice && !hasMemberName && !hasEmpMeta) {
+      return 'BIOMETRIC_MAPPINGS';
+    }
+    if (hasRefund) {
+      return 'REFUNDS';
+    }
+    if (hasPaymentId || (hasPaymentMode && (hasTxn || hasExact('amount', 'paid amount')) && !hasExact('actual amt', 'discounted amt'))) {
+      return 'PAYMENTS';
+    }
+    if (hasInvoice && !hasPaymentMode) {
+      return 'INVOICES';
+    }
+    if (hasAttendance) {
+      return 'ATTENDANCE';
+    }
+    if (hasPlanCol && hasStartDate && hasEndDate && !hasPaymentId && !hasPaymentMode) {
+      return 'MEMBERSHIPS';
+    }
+    if (hasExact('plan name', 'package name') && hasDuration && hasExact('price', 'fee', 'amount', 'rate') && !hasMemberId && !hasStartDate) {
+      return 'MEMBERSHIP_PLANS';
+    }
+    if (hasExact('specialization', 'specialty', 'certifications') && hasPart('trainer', 'coach') && !hasMemberId) {
+      return 'TRAINERS';
+    }
+    if (hasEmpId || (hasEmpMeta && !hasMemberId && !hasPlanCol)) {
+      return 'EMPLOYEES';
+    }
+    if ((hasMemberId || hasMemberName) && !(hasPlanCol && hasStartDate && hasEndDate) && !hasPaymentId) {
+      return 'MEMBERS';
+    }
+  }
+
+  // 2. Secondary filename hints when headers are ambiguous
+  const name = String(fileName || '').toLowerCase();
+  if (name) {
+    if (/refund/.test(name)) return 'REFUNDS';
+    if (/payment|receipt|collection|txn/.test(name)) return 'PAYMENTS';
+    if (/invoice|bill/.test(name)) return 'INVOICES';
+    if (/membership|subscription|renewal|package/.test(name)) return 'MEMBERSHIPS';
+    if (/\bplan/.test(name)) return 'MEMBERSHIP_PLANS';
+    if (/attend|punch|check[\s_-]?in/.test(name)) return 'ATTENDANCE';
+    if (/biometric|device|pin[\s_-]?map/.test(name)) return 'BIOMETRIC_MAPPINGS';
+    if (/trainer|coach/.test(name)) return 'TRAINERS';
+    if (/employee|staff|\bhr\b|roster/.test(name)) return 'EMPLOYEES';
+    if (/active[\s_-]?member/.test(name)) return 'ACTIVE_MEMBERS';
+    if (/all[\s_-]?member/.test(name)) return 'ALL_MEMBERS';
+    if (/member|client|customer/.test(name)) return 'MEMBERS';
+  }
+
+  return fallbackCategory || 'MEMBERS';
+}
+
 module.exports = {
   FIELD_GROUPS,
   UNIVERSAL_MEMBER_FIELDS,
   FIELD_DEFINITIONS,
   suggestColumnMappings,
+  detectFileCategory,
   normalizeHeader,
   scoreHeaderCells,
 };

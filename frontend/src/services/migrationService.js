@@ -156,6 +156,15 @@ export const migrationService = {
     return handleRes(res);
   },
 
+  updateSourceCategory: async (sessionId, sourceId, category) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/sources/${encodeURIComponent(sourceId)}/category`, {
+      method: 'PATCH',
+      headers: jsonHeaders(),
+      body: JSON.stringify({ category }),
+    });
+    return handleRes(res);
+  },
+
   restageSession: async (sessionId, payload = {}) => {
     const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/restage`, {
       method: 'POST',

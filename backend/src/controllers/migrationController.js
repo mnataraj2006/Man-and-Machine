@@ -10,7 +10,7 @@ const {
   generateImportTemplate,
   neutralizeFormulaForExport,
 } = require('../services/migrationParserService');
-const { suggestColumnMappings, FIELD_DEFINITIONS } = require('../services/migrationColumnMapperService');
+const { suggestColumnMappings, detectFileCategory, FIELD_DEFINITIONS } = require('../services/migrationColumnMapperService');
 const {
   FINANCIAL_CATEGORIES,
   stageAndReconcileFinancialRows,
@@ -453,9 +453,19 @@ exports.uploadSourceFile = async (req, res) => {
       });
     }
 
+    const autoDetect = String(req.body.autoDetectCategory ?? 'true').toLowerCase() !== 'false';
+    const fileCategory =
+      autoDetect || category === 'AUTO'
+        ? detectFileCategory({
+            headers: parsed.headers,
+            fileName: req.file.originalname,
+            fallbackCategory: category === 'AUTO' ? 'MEMBERS' : category,
+          })
+        : category;
+
     const sourceId = `src-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const mappingSuggestion = suggestColumnMappings({
-      category,
+      category: fileCategory,
       scenario: session.scenario,
       headers: parsed.headers,
       sampleRows: parsed.rows.slice(0, 5),
@@ -470,7 +480,7 @@ exports.uploadSourceFile = async (req, res) => {
 
     session.sources.push({
       sourceId,
-      category,
+      category: fileCategory,
       sourceType: parsed.sourceType,
       fileName: parsed.fileName,
       fileSizeBytes: parsed.fileSizeBytes || req.file.size || req.file.buffer?.length || 0,
@@ -504,7 +514,7 @@ exports.uploadSourceFile = async (req, res) => {
       timestamp: new Date(),
       details: {
         sourceId,
-        category,
+        category: fileCategory,
         fileName: parsed.fileName,
         rowCount: parsed.rows.length,
         detectedHeaderRow: parsed.detectedHeaderRow,
@@ -520,7 +530,7 @@ exports.uploadSourceFile = async (req, res) => {
       sourceFileName: parsed.fileName,
       rowNumbers: parsed.rowNumbers || [],
       headerRowOffset: parsed.detectedHeaderRow || 1,
-      category,
+      category: fileCategory,
       rows: parsed.rows,
       mapping: mappingSuggestion.mappings,
     });
@@ -578,7 +588,8 @@ exports.uploadMultipleSourceFiles = async (req, res) => {
       });
     }
 
-    const category = String(req.body.category || (session.migrationType === 'FINANCE' ? 'FINANCIAL_COMBINED' : 'MEMBERS')).toUpperCase();
+    const requestedCategory = String(req.body.category || (session.migrationType === 'FINANCE' ? 'FINANCIAL_COMBINED' : 'MEMBERS')).toUpperCase();
+    const autoDetect = String(req.body.autoDetectCategory ?? 'true').toLowerCase() !== 'false';
     const sheetName = String(req.body.sheetName || '');
     const headerRow = req.body.headerRow ? Number(req.body.headerRow) : null;
     const allowDuplicateFile = String(req.body.allowDuplicateFile || '').toLowerCase() === 'true';
@@ -594,8 +605,18 @@ exports.uploadMultipleSourceFiles = async (req, res) => {
           originalName: file.originalname,
           sheetName,
           headerRow,
-          category,
+          category: requestedCategory,
         });
+
+        // Auto-detect each file's true category from its headers & structure so mixed uploads never misclassify!
+        const fileCategory =
+          autoDetect || requestedCategory === 'AUTO'
+            ? detectFileCategory({
+                headers: parsed.headers,
+                fileName: file.originalname,
+                fallbackCategory: requestedCategory === 'AUTO' ? 'MEMBERS' : requestedCategory,
+              })
+            : requestedCategory;
 
         const sameSessionDup = (session.sources || []).find(
           (s) => s.checksumSha256 && s.checksumSha256 === parsed.checksumSha256
@@ -624,7 +645,7 @@ exports.uploadMultipleSourceFiles = async (req, res) => {
 
         const sourceId = `src-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         const mappingSuggestion = suggestColumnMappings({
-          category,
+          category: fileCategory,
           scenario: session.scenario,
           headers: parsed.headers,
           sampleRows: parsed.rows.slice(0, 5),
@@ -640,7 +661,7 @@ exports.uploadMultipleSourceFiles = async (req, res) => {
 
         session.sources.push({
           sourceId,
-          category,
+          category: fileCategory,
           sourceType: parsed.sourceType,
           fileName: parsed.fileName,
           fileSizeBytes: parsed.fileSizeBytes || file.size || file.buffer?.length || 0,
@@ -677,7 +698,7 @@ exports.uploadMultipleSourceFiles = async (req, res) => {
           sourceFileName: parsed.fileName,
           rowNumbers: parsed.rowNumbers || [],
           headerRowOffset: parsed.detectedHeaderRow || 1,
-          category,
+          category: fileCategory,
           rows: parsed.rows,
           mapping: mappingSuggestion.mappings,
         });
@@ -686,7 +707,7 @@ exports.uploadMultipleSourceFiles = async (req, res) => {
           sourceId,
           fileName: parsed.fileName,
           sourceType: parsed.sourceType,
-          category,
+          category: fileCategory,
           selectedSheet: parsed.selectedSheet,
           detectedHeaderRow: parsed.detectedHeaderRow,
           headerConfidence: parsed.headerConfidence,
@@ -703,7 +724,7 @@ exports.uploadMultipleSourceFiles = async (req, res) => {
           timestamp: new Date(),
           details: {
             sourceId,
-            category,
+            category: fileCategory,
             fileName: parsed.fileName,
             rowCount: parsed.rows.length,
             detectedHeaderRow: parsed.detectedHeaderRow,
@@ -744,6 +765,101 @@ exports.uploadMultipleSourceFiles = async (req, res) => {
     });
   } catch (err) {
     return res.status(err.statusCode || 500).json({ success: false, message: err.message, code: err.code });
+  }
+};
+
+exports.updateSourceCategory = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const { id: sessionId, sourceId } = req.params;
+    const nextCategory = String(req.body?.category || '').trim().toUpperCase();
+    const { MIGRATION_CATEGORIES } = require('../models/MigrationSession');
+    if (!MIGRATION_CATEGORIES.includes(nextCategory)) {
+      return res.status(400).json({ success: false, message: `Unsupported migration category "${nextCategory}".` });
+    }
+
+    const session = await MigrationSession.findOne({ _id: sessionId, tenantId });
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+    if (['RUNNING', 'COMPLETED', 'PARTIALLY_COMPLETED', 'ROLLBACK_IN_PROGRESS', 'ROLLED_BACK'].includes(session.status)) {
+      return res.status(409).json({
+        success: false,
+        message: 'Cannot change file category after migration execution has started or completed.',
+      });
+    }
+
+    const src = (session.sources || []).find((s) => s.sourceId === sourceId);
+    if (!src) return res.status(404).json({ success: false, message: 'Uploaded file not found in this session.' });
+
+    const existingRows = await MigrationStagingRecord.find({
+      sessionId: session._id,
+      tenantId,
+      sourceId,
+    })
+      .sort({ rowIndex: 1 })
+      .select('rowIndex sourceRowNumber sourceFileName rawRow')
+      .lean();
+
+    src.category = nextCategory;
+    const mappingSuggestion = suggestColumnMappings({
+      category: nextCategory,
+      scenario: session.scenario,
+      headers: src.headers || (existingRows[0]?.rawRow ? Object.keys(existingRows[0].rawRow) : []),
+      sampleRows: src.sampleRows?.length ? src.sampleRows : existingRows.slice(0, 5).map((r) => r.rawRow),
+    });
+    const nextMapping = req.body?.columnMappings || mappingSuggestion.mappings;
+    session.columnMappings = { ...(session.columnMappings || {}), [sourceId]: nextMapping };
+    session.markModified('columnMappings');
+    if (['APPROVED', 'READY', 'REVIEW_REQUIRED'].includes(session.status)) {
+      session.status = 'MAPPING';
+      session.approval = { approvedBy: null, approvedAt: null, note: '', configHash: '', previewHash: '' };
+    }
+    session.auditLogs.push({
+      action: 'SOURCE_CATEGORY_CHANGED',
+      actorUserId: req.user._id,
+      timestamp: new Date(),
+      details: { sourceId, fileName: src.fileName, category: nextCategory },
+    });
+    await session.save();
+
+    await MigrationStagingRecord.deleteMany({
+      sessionId: session._id,
+      tenantId,
+      sourceId,
+      executionStatus: 'PENDING',
+    });
+
+    const staged = existingRows.length > 0
+      ? (session.migrationType === 'FINANCE' && FINANCIAL_CATEGORIES.includes(nextCategory)
+          ? await stageAndReconcileFinancialRows({
+              session,
+              sourceId,
+              category: nextCategory,
+              rows: existingRows.map((r) => r.rawRow),
+              mapping: nextMapping,
+            })
+          : await stageAndReconcileSourceRows({
+              session,
+              sourceId,
+              sourceFileName: src.fileName || existingRows[0]?.sourceFileName || '',
+              rowNumbers: existingRows.map((r) => r.sourceRowNumber || 0),
+              headerRowOffset: src.detectedHeaderRow || 1,
+              category: nextCategory,
+              rows: existingRows.map((r) => r.rawRow),
+              mapping: nextMapping,
+            }))
+      : null;
+
+    await recalculateSessionTotals(session, tenantId);
+    return res.json({
+      success: true,
+      sourceId,
+      category: nextCategory,
+      mappingSuggestion,
+      staged,
+      session,
+    });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }
 };
 

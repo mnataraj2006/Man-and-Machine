@@ -673,22 +673,26 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
     return trainerUserByName.get(tVal) || null;
   };
 
-  // Helper to resolve a memberRef (clientId, legacyMemberId, or phone) to ClientProfile
+  // Helper to resolve a member by verified MEMBER ID (legacyMemberId or clientId) ONLY — never by phone!
   const memberCache = new Map();
   const resolveMemberProfile = async (ref) => {
     const clean = String(ref || '').trim();
     if (!clean) return null;
-    if (memberCache.has(clean)) return memberCache.get(clean);
+    const key = clean.toUpperCase();
+    if (memberCache.has(key)) return memberCache.get(key);
 
     const found = await ClientProfile.findOne({
       tenantId,
       $or: [
+        { legacyMemberId: key },
         { clientId: clean },
-        { legacyMemberId: clean.toUpperCase() },
-        { phone: clean.replace(/\D/g, '').slice(-10) },
       ],
     }).lean();
-    if (found) memberCache.set(clean, found);
+    if (found) {
+      memberCache.set(key, found);
+      if (found.clientId) memberCache.set(String(found.clientId).trim().toUpperCase(), found);
+      if (found.legacyMemberId) memberCache.set(String(found.legacyMemberId).trim().toUpperCase(), found);
+    }
     return found;
   };
 
@@ -742,8 +746,9 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
       if (['MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE'].includes(category)) {
         const refsToLoad = [];
         for (const r of batch) {
-          const ref = String(r.normalizedData?.memberRef || '').trim();
-          if (ref && !memberCache.has(ref)) refsToLoad.push(ref);
+          const nd = r.normalizedData || {};
+          const ref = String(nd.legacyMemberId || nd.memberRef || '').trim();
+          if (ref && !memberCache.has(ref.toUpperCase())) refsToLoad.push(ref);
         }
         if (refsToLoad.length > 0) {
           const uniqRefs = Array.from(new Set(refsToLoad));
@@ -753,7 +758,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             $or: [{ clientId: { $in: uniqRefs } }, { legacyMemberId: { $in: upperRefs } }],
           }).lean();
           for (const p of foundProfiles) {
-            if (p.clientId) memberCache.set(String(p.clientId).trim(), p);
+            if (p.clientId) memberCache.set(String(p.clientId).trim().toUpperCase(), p);
             if (p.legacyMemberId) memberCache.set(String(p.legacyMemberId).trim().toUpperCase(), p);
           }
         }
@@ -882,14 +887,52 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
         }
 
         if (docsToInsert.length > 0) {
-          await Payment.insertMany(docsToInsert, { ordered: false }).catch(() => {});
-          for (const [docId, recId] of recByTxId.entries()) {
-            queueStagingUpdate(recId, {
-              executionStatus: 'PROCESSED',
-              createdTargetModel: 'Payment',
-              createdTargetId: new mongoose.Types.ObjectId(docId),
-            });
-            batchSucceeded += 1;
+          const failedByIndex = new Map();
+          try {
+            await Payment.insertMany(docsToInsert, { ordered: false });
+          } catch (insertErr) {
+            const writeErrors = Array.isArray(insertErr?.writeErrors)
+              ? insertErr.writeErrors
+              : Array.isArray(insertErr?.result?.writeErrors)
+                ? insertErr.result.writeErrors
+                : null;
+            if (writeErrors) {
+              for (const we of writeErrors) {
+                failedByIndex.set(we.index, we);
+              }
+            } else {
+              // Whole-batch failure — mark every doc in this chunk FAILED with the real reason
+              for (let idx = 0; idx < docsToInsert.length; idx += 1) {
+                failedByIndex.set(idx, { code: insertErr.code, errmsg: insertErr.message });
+              }
+            }
+          }
+          for (let idx = 0; idx < docsToInsert.length; idx += 1) {
+            const doc = docsToInsert[idx];
+            const recId = recByTxId.get(String(doc._id));
+            if (!recId) continue;
+            const we = failedByIndex.get(idx);
+            if (!we) {
+              queueStagingUpdate(recId, {
+                executionStatus: 'PROCESSED',
+                createdTargetModel: 'Payment',
+                createdTargetId: doc._id,
+              });
+              batchSucceeded += 1;
+            } else if (we.code === 11000) {
+              queueStagingUpdate(recId, {
+                executionStatus: 'SKIPPED',
+                executionError: `Duplicate payment skipped (${doc.sourcePaymentId || doc.transactionId}).`,
+              });
+              batchSkipped += 1;
+            } else {
+              queueStagingUpdate(recId, {
+                executionStatus: 'FAILED',
+                executionError: we.errmsg || 'Payment insert failed.',
+                retryEligible: true,
+              });
+              batchFailed += 1;
+            }
           }
         }
       } else if (category === 'ATTENDANCE' && session.config?.importHistoricalAttendance !== false) {

@@ -242,12 +242,12 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, s
       baseKey = `PAY:REF:${platformKey}:${String(normalized.transactionRef).trim().toUpperCase()}`;
     } else {
       const dt = normalized.paymentDate ? new Date(normalized.paymentDate).toISOString().slice(0, 10) : '';
-      baseKey = `PAY:CANON:${memberKey}:${dt}:${Number(normalized.amount || 0).toFixed(2)}:${normalized.paymentMethod || 'CASH'}`;
+      baseKey = `PAY:CANON:${platformKey}:${memberKey}:${dt}:${Number(normalized.amount || 0).toFixed(2)}:${normalized.paymentMethod || 'CASH'}`;
       useOccurrence = true;
     }
   } else if (effectiveCategory === 'ATTENDANCE') {
     const dt = normalized.eventTime ? new Date(normalized.eventTime).toISOString() : '';
-    baseKey = `ATT:CANON:${memberKey}:${dt}:${normalized.eventType || 'UNKNOWN'}:${normalized.deviceSerial || ''}`;
+    baseKey = `ATT:CANON:${platformKey}:${memberKey}:${dt}:${normalized.eventType || 'UNKNOWN'}:${normalized.deviceSerial || ''}`;
     useOccurrence = true;
   } else if (effectiveCategory === 'MEMBERSHIP_PLANS') {
     const srcPlanId = String(normalized.sourcePlanId || '').trim().toUpperCase();
@@ -257,7 +257,7 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, s
       const pName = String(normalized.planName || '').trim().toUpperCase();
       const dur = normalized.durationDays ?? 'NONE';
       const pr = normalized.price ?? 'NONE';
-      baseKey = `PLAN:NAME:${pName}:${dur}:${pr}`;
+      baseKey = `PLAN:NAME:${platformKey}:${pName}:${dur}:${pr}`;
     }
   } else if (effectiveCategory === 'MEMBERSHIPS') {
     const srcMemId = String(normalized.sourceMembershipId || '').trim().toUpperCase();
@@ -266,18 +266,18 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, s
     } else {
       const sDt = normalized.startDate ? new Date(normalized.startDate).toISOString().slice(0, 10) : '';
       const eDt = normalized.expiryDate ? new Date(normalized.expiryDate).toISOString().slice(0, 10) : '';
-      baseKey = `MS:CANON:${memberKey}:${String(normalized.planName || '').trim().toUpperCase()}:${sDt}:${eDt}`;
+      baseKey = `MS:CANON:${platformKey}:${memberKey}:${String(normalized.planName || '').trim().toUpperCase()}:${sDt}:${eDt}`;
     }
   } else if (effectiveCategory === 'MEMBERS') {
-    baseKey = `MEM:CANON:${memberKey}`;
+    baseKey = `MEM:CANON:${platformKey}:${memberKey}`;
   } else if (effectiveCategory === 'BIOMETRIC_MAPPINGS') {
-    baseKey = `BIO:CANON:${normalized.biometricPin || ''}:${normalized.deviceSerial || ''}`;
+    baseKey = `BIO:CANON:${platformKey}:${normalized.biometricPin || ''}:${normalized.deviceSerial || ''}`;
   } else if (effectiveCategory === 'TRAINERS') {
-    baseKey = `TRN:CANON:${normalized.email || normalized.phone || normalized.fullName || ''}`;
+    baseKey = `TRN:CANON:${platformKey}:${normalized.email || normalized.phone || normalized.fullName || ''}`;
   } else if (effectiveCategory === 'EMPLOYEES') {
-    baseKey = `EMP:CANON:${normalized.legacyEmployeeId || normalized.phone || normalized.email || normalized.fullName || ''}`;
+    baseKey = `EMP:CANON:${platformKey}:${normalized.legacyEmployeeId || normalized.phone || normalized.email || normalized.fullName || ''}`;
   } else {
-    baseKey = `${effectiveCategory}:${memberKey}`;
+    baseKey = `${effectiveCategory}:${platformKey}:${memberKey}`;
     useOccurrence = true;
   }
 
@@ -795,10 +795,13 @@ const stageAndReconcileSourceRows = async ({
     .lean();
 
   // Also preload cross-category staged identities in the same session:
-  // - staged MEMBERS for MEMBERSHIPS matching & EMPLOYEES PIN collision checks
+  // - staged MEMBERS for MEMBERSHIPS / PAYMENTS / ATTENDANCE matching & EMPLOYEES PIN collision checks
   // - staged EMPLOYEES for MEMBERS PIN collision checks
   const crossCategoryStagedMembers =
-    effectiveCategory === 'MEMBERSHIPS' || effectiveCategory === 'EMPLOYEES'
+    effectiveCategory === 'MEMBERSHIPS' ||
+    effectiveCategory === 'PAYMENTS' ||
+    effectiveCategory === 'ATTENDANCE' ||
+    effectiveCategory === 'EMPLOYEES'
       ? await MigrationStagingRecord.find({
           tenantId,
           sessionId: session._id,
@@ -1157,16 +1160,13 @@ const stageAndReconcileSourceRows = async ({
           ? clientByIdMap.get(livePinClientIds[0])
           : null;
         const normLegKey = legId ? legId.toUpperCase() : '';
-        const stripLeadingZeros = (v) => String(v || '').trim().replace(/^0+(?=\d)/, '');
+        // Preserve exact original identifiers (including leading zeros): never strip zeros to merge distinct IDs (e.g. 00101 vs 101).
         const clientByDirectId =
           (pin && byClientId.get(pin)) ||
           (legId && byClientId.get(legId)) ||
-          (pin && /^\d+$/.test(pin) && byClientId.get(stripLeadingZeros(pin))) ||
-          (legId && /^\d+$/.test(legId) && byClientId.get(stripLeadingZeros(legId))) ||
           null;
         const clientByLegacy =
           (normLegKey && byLegacyId.get(normLegKey)) ||
-          (legId && /^\d+$/.test(legId) && byLegacyId.get(stripLeadingZeros(legId))) ||
           null;
         const phoneMatches = phone ? (byPhone.get(phone) || []) : [];
         const emailMatches = email ? (byEmail.get(email) || []) : [];
@@ -1476,11 +1476,11 @@ const stageAndReconcileSourceRows = async ({
         const ref = String(normalized.memberRef || normalized.legacyMemberId || normalized.biometricPin || '').trim();
         const refUpper = ref.toUpperCase();
         const pinRef = String(normalized.biometricPin || '').trim();
-        const stripZeros = (v) => String(v || '').trim().replace(/^0+(?=\d)/, '');
 
         // Priority: 1. exact legacyMemberId -> 2. exact clientId -> 3. verified biometricPin mapping -> 4. staged member in session
-        const directByLegacy = refUpper ? (byLegacyId.get(refUpper) || (/^\d+$/.test(ref) ? byLegacyId.get(stripZeros(ref)) : null)) : null;
-        const directByClient = ref ? (byClientId.get(ref) || (/^\d+$/.test(ref) ? byClientId.get(stripZeros(ref)) : null)) : null;
+        // Preserve exact original identifiers (including leading zeros): never strip zeros to merge distinct IDs.
+        const directByLegacy = refUpper ? (byLegacyId.get(refUpper) || null) : null;
+        const directByClient = ref ? (byClientId.get(ref) || null) : null;
         const pinMappings = pinRef ? (mappingByPin.get(pinRef) || []) : [];
         const pinClientIds = Array.from(new Set(pinMappings.map((m) => (m.clientProfileId ? String(m.clientProfileId) : '')).filter((cid) => cid && clientByIdMap.has(cid))));
         const directByPin = pinClientIds.length === 1 ? clientByIdMap.get(pinClientIds[0]) : null;
@@ -1518,17 +1518,37 @@ const stageAndReconcileSourceRows = async ({
           resolutionAction = 'PENDING';
           matchEvidence.push(normalized.statusConflictReason || 'Imported membership status conflicts with dates.');
         }
-      } else if (['PAYMENTS', 'ATTENDANCE'].includes(category) && normalized.memberRef) {
-        const ref = normalized.memberRef;
-        const refPhone = normalizeIndianPhone(ref);
-        const direct = byClientId.get(ref) || byLegacyId.get(ref.toUpperCase()) || ((byPhone.get(refPhone) || []).length === 1 ? byPhone.get(refPhone)[0] : null);
+      } else if (['PAYMENTS', 'ATTENDANCE'].includes(effectiveCategory)) {
+        // Relationship-based matching: exact MEMBER ID (legacyMemberId / memberRef, preserving leading zeros) ONLY — never auto-match by phone!
+        const ref = String(normalized.legacyMemberId || normalized.memberRef || '').trim();
+        const refUpper = ref.toUpperCase();
+        const directByLegacy = refUpper ? (byLegacyId.get(refUpper) || null) : null;
+        const directByClient = ref ? (byClientId.get(ref) || null) : null;
+        const direct = directByLegacy || directByClient || null;
+        const stagedMatch = !direct && refUpper ? (stagedMemberByRef.get(refUpper) || null) : null;
+
         if (direct) {
           matchStatus = 'VERIFIED_MATCH';
           matchedClientProfileId = direct._id;
-          matchEvidence.push(`Matched existing member ${direct.clientId}`);
+          matchEvidence.push(`Matched existing member ${direct.legacyMemberId || direct.clientId} (${direct.name || ''}).`);
+        } else if (stagedMatch) {
+          matchStatus = 'VERIFIED_MATCH';
+          matchEvidence.push(`Matched master member "${stagedMatch.fullName || ref}" (ID: ${ref}) staged in this migration session.`);
+        } else if (!ref && normalized.phone) {
+          const phoneHits = byPhone.get(normalizeIndianPhone(normalized.phone)) || [];
+          if (phoneHits.length > 0) {
+            matchStatus = 'SHARED_CONTACT_MATCH';
+            resolutionAction = 'PENDING';
+            matchEvidence.push(
+              `Secondary phone match only (${normalized.phone}) — confirm member identity manually before linking ${effectiveCategory.toLowerCase()}.`
+            );
+          } else {
+            matchStatus = 'UNMATCHED_MEMBER';
+            matchEvidence.push(`No matching member found for phone "${normalized.phone}"; retained for reconciliation.`);
+          }
         } else {
           matchStatus = 'UNMATCHED_MEMBER';
-          matchEvidence.push(`Will resolve against newly staged/imported members on execution (${ref}).`);
+          matchEvidence.push(`No matching member found for MEMBER ID "${ref || 'missing'}"; retained for reconciliation (will not create a new member).`);
         }
       }
     }
