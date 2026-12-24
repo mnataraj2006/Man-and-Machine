@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import financeService from '../../../services/financeService.js';
 import { useAdmin } from '../../../components/Admin/AdminLayout.jsx';
-import { AdminPageHeader } from '../../../components/Common/AdminUI.jsx';
+import { AdminPageHeader, AdminSummaryStrip } from '../../../components/Common/AdminUI.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 import { getChartTheme } from '../../../utils/chartTheme.js';
 import { formatINR, ExportButtons, EmptyFinanceState } from '../../../components/Finance/FinanceShared.jsx';
@@ -77,20 +77,32 @@ export default function MonthlyCollections() {
 
       {/* Filters */}
       <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]">
+        <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-xs text-[var(--text-primary)]">
           {[currentYear, currentYear - 1, currentYear - 2, currentYear + 1].sort((a, b) => b - a).map((y) => (
             <option key={y} value={y}>{y}</option>
           ))}
         </select>
-        <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]">
-          <option value="ALL">All Branches</option>
+        <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-xs text-[var(--text-primary)]">
+          <option value="ALL">All branches</option>
           {branches.map((b) => <option key={b._id} value={b._id}>{b.city}</option>)}
         </select>
-        <select value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]">
-          <option value="ALL">All Payment Methods</option>
+        <select value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-xs text-[var(--text-primary)]">
+          <option value="ALL">All payment methods</option>
           {(config?.paymentMethods || []).map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}
         </select>
       </div>
+
+      {/* Annual Summary Strip */}
+      <AdminSummaryStrip
+        columnsClass="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+        items={[
+          { label: 'Invoices', value: data.totals?.invoicesCount ?? 0 },
+          { label: 'Gross sales', value: formatINR(data.totals?.grossSales) },
+          { label: 'Collected', value: formatINR(data.totals?.collected), tone: 'text-emerald-400' },
+          { label: 'Outstanding', value: formatINR(data.totals?.outstanding), tone: 'text-amber-400' },
+          { label: 'Net collection', value: formatINR(data.totals?.netCollection), tone: 'text-[var(--accent-primary)]' },
+        ]}
+      />
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -177,33 +189,35 @@ export default function MonthlyCollections() {
       {/* Monthly Table & Mobile Cards */}
       {hasAnyData && (
         <>
-          <div className="hidden md:block bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-[var(--bg-secondary)] text-[11px] font-mono uppercase text-[var(--text-muted)] border-b border-[var(--border-primary)]">
-                <tr>
-                  <th className="px-4 py-3">Month</th>
-                  <th className="px-3 py-3 text-right">Invoices</th>
-                  <th className="px-3 py-3 text-right">Gross Sales</th>
-                  <th className="px-3 py-3 text-right">Collected</th>
-                  <th className="px-3 py-3 text-right">Outstanding</th>
-                  <th className="px-3 py-3 text-right">Refunds</th>
-                  <th className="px-4 py-3 text-right">Net Collection</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-secondary)]">
-                {data.months.map((m) => (
-                  <tr key={m.monthNumber}>
-                    <td className="px-4 py-3 font-bold text-[var(--text-primary)]">{m.month}</td>
-                    <td className="px-3 py-3 text-right font-mono">{m.invoicesCount}</td>
-                    <td className="px-3 py-3 text-right font-mono tabular-nums">{formatINR(m.grossSales)}</td>
-                    <td className="px-3 py-3 text-right font-mono text-emerald-400 tabular-nums">{formatINR(m.collected)}</td>
-                    <td className="px-3 py-3 text-right font-mono text-amber-400 tabular-nums">{formatINR(m.outstanding)}</td>
-                    <td className="px-3 py-3 text-right font-mono text-blue-400 tabular-nums">{formatINR(m.refunds)}</td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-[var(--text-primary)] tabular-nums">{formatINR(m.netCollection)}</td>
+          <div className="hidden md:block bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-[var(--bg-secondary)] text-[11px] font-medium text-[var(--text-muted)] border-b border-[var(--border-primary)]">
+                  <tr>
+                    <th className="px-4 py-3">Month</th>
+                    <th className="px-3 py-3 text-right">Invoices</th>
+                    <th className="px-3 py-3 text-right">Gross sales</th>
+                    <th className="px-3 py-3 text-right">Collected</th>
+                    <th className="px-3 py-3 text-right">Outstanding</th>
+                    <th className="px-3 py-3 text-right">Refunds</th>
+                    <th className="px-4 py-3 text-right">Net collection</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-secondary)]">
+                  {data.months.map((m) => (
+                    <tr key={m.monthNumber} className="hover:bg-[var(--bg-hover)] transition-colors">
+                      <td className="px-4 py-3 font-medium text-[var(--text-primary)]">{m.month}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-[var(--text-secondary)]">{m.invoicesCount}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-[var(--text-primary)]">{formatINR(m.grossSales)}</td>
+                      <td className="px-3 py-3 text-right text-emerald-400 tabular-nums">{formatINR(m.collected)}</td>
+                      <td className="px-3 py-3 text-right text-amber-400 tabular-nums">{formatINR(m.outstanding)}</td>
+                      <td className="px-3 py-3 text-right text-blue-400 tabular-nums">{formatINR(m.refunds)}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-[var(--text-primary)] tabular-nums">{formatINR(m.netCollection)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="md:hidden space-y-2.5">

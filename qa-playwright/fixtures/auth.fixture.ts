@@ -99,7 +99,7 @@ export async function loginViaApiAndHydrate(
   const session = await getRoleSession(request, role, forceFresh);
 
   // Hydrate localStorage matching frontend/src/services/auth.js (mm_auth_token / mm_auth_user)
-  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  await page.goto('/login', { waitUntil: 'domcontentloaded', timeout: 45_000 });
   await page.evaluate(
     ({ token, user }) => {
       localStorage.setItem('mm_auth_token', token);

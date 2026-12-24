@@ -1113,19 +1113,19 @@ export default function MembershipPlans() {
         </div>
 
         {/* Compact Horizontal Summary Strip */}
-        <div className="mt-5 grid grid-cols-2 sm:grid-cols-5 border border-slate-200 rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-slate-200 bg-white overflow-hidden">
+        <div className="mt-5 grid grid-cols-2 sm:grid-cols-5 border border-[var(--border-primary)] rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] bg-[var(--bg-card)] overflow-hidden">
           <button
             type="button"
             onClick={() => {
               setStatusFilter('ALL');
               setPage(1);
             }}
-            className={`px-4 py-3 text-left transition-colors hover:bg-slate-50 ${
-              statusFilter === 'ALL' ? 'bg-slate-50/90' : ''
+            className={`px-4 py-3 text-left transition-colors hover:bg-[var(--bg-hover)] ${
+              statusFilter === 'ALL' ? 'bg-[var(--bg-elevated)]' : ''
             }`}
           >
-            <div className="text-[13px] font-medium text-slate-500">Total Plans</div>
-            <div className="mt-0.5 text-[26px] font-semibold text-slate-900 leading-tight">
+            <div className="text-[12px] font-medium text-[var(--text-muted)]">Total Plans</div>
+            <div className="mt-0.5 text-[26px] font-semibold text-[var(--text-primary)] tabular-nums leading-tight">
               {summary.totalPlans}
             </div>
           </button>
@@ -1136,12 +1136,12 @@ export default function MembershipPlans() {
               setStatusFilter('ACTIVE');
               setPage(1);
             }}
-            className={`px-4 py-3 text-left transition-colors hover:bg-slate-50 ${
-              statusFilter === 'ACTIVE' ? 'bg-emerald-50/50' : ''
+            className={`px-4 py-3 text-left transition-colors hover:bg-[var(--bg-hover)] ${
+              statusFilter === 'ACTIVE' ? 'bg-emerald-500/10' : ''
             }`}
           >
-            <div className="text-[13px] font-medium text-slate-500">Active Plans</div>
-            <div className="mt-0.5 text-[26px] font-semibold text-emerald-700 leading-tight">
+            <div className="text-[12px] font-medium text-[var(--text-muted)]">Active Plans</div>
+            <div className="mt-0.5 text-[26px] font-semibold text-emerald-400 tabular-nums leading-tight">
               {summary.activePlans}
             </div>
           </button>
@@ -1152,12 +1152,12 @@ export default function MembershipPlans() {
               setStatusFilter('INACTIVE');
               setPage(1);
             }}
-            className={`px-4 py-3 text-left transition-colors hover:bg-slate-50 ${
-              statusFilter === 'INACTIVE' ? 'bg-slate-100/70' : ''
+            className={`px-4 py-3 text-left transition-colors hover:bg-[var(--bg-hover)] ${
+              statusFilter === 'INACTIVE' ? 'bg-[var(--bg-elevated)]' : ''
             }`}
           >
-            <div className="text-[13px] font-medium text-slate-500">Inactive Plans</div>
-            <div className="mt-0.5 text-[26px] font-semibold text-slate-700 leading-tight">
+            <div className="text-[12px] font-medium text-[var(--text-muted)]">Inactive Plans</div>
+            <div className="mt-0.5 text-[26px] font-semibold text-[var(--text-secondary)] tabular-nums leading-tight">
               {summary.inactivePlans}
             </div>
           </button>
@@ -1168,23 +1168,23 @@ export default function MembershipPlans() {
               setStatusFilter('NEEDS_CONFIGURATION');
               setPage(1);
             }}
-            className={`px-4 py-3 text-left transition-colors hover:bg-slate-50 ${
-              statusFilter === 'NEEDS_CONFIGURATION' ? 'bg-amber-50/60' : ''
+            className={`px-4 py-3 text-left transition-colors hover:bg-[var(--bg-hover)] ${
+              statusFilter === 'NEEDS_CONFIGURATION' ? 'bg-amber-500/10' : ''
             }`}
           >
-            <div className="text-[13px] font-medium text-slate-500">Needs Configuration</div>
+            <div className="text-[12px] font-medium text-[var(--text-muted)]">Needs Configuration</div>
             <div
-              className={`mt-0.5 text-[26px] font-semibold leading-tight ${
-                summary.needsConfigurationPlans > 0 ? 'text-amber-700' : 'text-slate-900'
+              className={`mt-0.5 text-[26px] font-semibold tabular-nums leading-tight ${
+                summary.needsConfigurationPlans > 0 ? 'text-amber-400' : 'text-[var(--text-primary)]'
               }`}
             >
               {summary.needsConfigurationPlans}
             </div>
           </button>
 
-          <div className="col-span-2 sm:col-span-1 px-4 py-3 text-left bg-white">
-            <div className="text-[13px] font-medium text-slate-500">Branches</div>
-            <div className="mt-0.5 text-[26px] font-semibold text-slate-900 leading-tight">
+          <div className="col-span-2 sm:col-span-1 px-4 py-3 text-left bg-[var(--bg-card)]">
+            <div className="text-[12px] font-medium text-[var(--text-muted)]">Branches</div>
+            <div className="mt-0.5 text-[26px] font-semibold text-[var(--text-primary)] tabular-nums leading-tight">
               {summary.branchesCovered}
             </div>
           </div>
@@ -1624,62 +1624,62 @@ export default function MembershipPlans() {
       ) : isDesktop ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
-              <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
+              <thead className="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] sticky top-0 z-10">
                 <tr>
-                  <th className="py-3 px-4 text-[13px] font-semibold text-slate-600">
+                  <th className="py-3 px-4 text-[11px] font-medium text-[var(--text-muted)]">
                     <button
                       type="button"
                       onClick={() => handleSort('name')}
-                      className="inline-flex items-center gap-1 hover:text-slate-900"
+                      className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
                     >
                       Plan Name
-                      <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                      <ArrowUpDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                     </button>
                   </th>
-                  <th className="py-3 px-4 text-[13px] font-semibold text-slate-600">
+                  <th className="py-3 px-4 text-[11px] font-medium text-[var(--text-muted)]">
                     <button
                       type="button"
                       onClick={() => handleSort('durationDays')}
-                      className="inline-flex items-center gap-1 hover:text-slate-900"
+                      className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
                     >
                       Duration
-                      <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                      <ArrowUpDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                     </button>
                   </th>
-                  <th className="py-3 px-4 text-[13px] font-semibold text-slate-600">
+                  <th className="py-3 px-4 text-[11px] font-medium text-[var(--text-muted)]">
                     <button
                       type="button"
                       onClick={() => handleSort('price')}
-                      className="inline-flex items-center gap-1 hover:text-slate-900"
+                      className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
                     >
                       Price
-                      <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                      <ArrowUpDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                     </button>
                   </th>
-                  <th className="py-3 px-4 text-[13px] font-semibold text-slate-600">
+                  <th className="py-3 px-4 text-[11px] font-medium text-[var(--text-muted)]">
                     Active Members
                   </th>
-                  <th className="py-3 px-4 text-[13px] font-semibold text-slate-600">
+                  <th className="py-3 px-4 text-[11px] font-medium text-[var(--text-muted)]">
                     Branch Availability
                   </th>
-                  <th className="py-3 px-4 text-[13px] font-semibold text-slate-600">
+                  <th className="py-3 px-4 text-[11px] font-medium text-[var(--text-muted)]">
                     <button
                       type="button"
                       onClick={() => handleSort('status')}
-                      className="inline-flex items-center gap-1 hover:text-slate-900"
+                      className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
                     >
                       Status
-                      <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                      <ArrowUpDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                     </button>
                   </th>
-                  <th className="py-3 px-4 text-right text-[13px] font-semibold text-slate-600">
+                  <th className="py-3 px-4 text-right text-[11px] font-medium text-[var(--text-muted)]">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[var(--border-secondary)]">
                 {plans.map((plan) => (
-                  <tr key={plan._id} className="hover:bg-slate-50/70 transition-colors">
+                  <tr key={plan._id} className="hover:bg-[var(--bg-hover)] transition-colors">
                     <td className={cellPad}>
                       <div className="flex flex-wrap items-center gap-2">
                         <button

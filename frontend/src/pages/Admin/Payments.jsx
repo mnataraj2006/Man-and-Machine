@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
-import { AdminPageHeader } from '../../components/Common/AdminUI.jsx';
+import { AdminPageHeader, AdminSummaryStrip } from '../../components/Common/AdminUI.jsx';
 import authService from '../../services/auth.js';
 import { getTenantBrand } from '../../config/branding.js';
 import BrandLogo from '../../components/Brand/BrandLogo.jsx';
@@ -178,61 +178,26 @@ export default function Payments() {
         }
       />
 
-      {/* ── FINANCIAL OVERVIEW METRICS ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
-          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">TODAY'S COLLECTIONS</span>
-          <p
-            className="text-2xl font-bold text-green-400 mt-1"
-          >
-            ₹{(overview?.todayCollections ?? 0).toLocaleString()}
-          </p>
-          <span className="text-[11px] text-[var(--text-muted)]">Confirmed settlements today</span>
-        </div>
-
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
-          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">THIS MONTH REVENUE</span>
-          <p
-            className="text-2xl font-bold text-[var(--accent-primary)] mt-1"
-          >
-            ₹{(overview?.thisMonthCollections ?? 0).toLocaleString()}
-          </p>
-          <span className="text-[11px] text-[var(--text-muted)]">
-            Last Month: ₹{(overview?.lastMonthCollections ?? 0).toLocaleString()}
-          </span>
-        </div>
-
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
-          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">OUTSTANDING / PENDING</span>
-          <p
-            className="text-2xl font-bold text-amber-400 mt-1"
-          >
-            ₹{(overview?.outstandingTotal ?? 0).toLocaleString()}
-          </p>
-          <span className="text-[11px] text-amber-400/80">Pending verification</span>
-        </div>
-
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
-          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">REFUNDS PROCESSED</span>
-          <p
-            className="text-2xl font-bold text-red-400 mt-1"
-          >
-            ₹{(overview?.refundsTotal ?? 0).toLocaleString()}
-          </p>
-          <span className="text-[11px] text-[var(--text-muted)]">Strict audit record</span>
-        </div>
-      </div>
+      {/* ── FINANCIAL OVERVIEW SUMMARY STRIP ── */}
+      <AdminSummaryStrip
+        items={[
+          { label: "Today's collections", value: `₹${(overview?.todayCollections ?? 0).toLocaleString()}`, tone: 'text-emerald-400', sub: 'Confirmed settlements today' },
+          { label: 'This month revenue', value: `₹${(overview?.thisMonthCollections ?? 0).toLocaleString()}`, tone: 'text-[var(--accent-primary)]', sub: `Last month: ₹${(overview?.lastMonthCollections ?? 0).toLocaleString()}` },
+          { label: 'Outstanding / pending', value: `₹${(overview?.outstandingTotal ?? 0).toLocaleString()}`, tone: 'text-amber-400', sub: 'Pending verification' },
+          { label: 'Refunds processed', value: `₹${(overview?.refundsTotal ?? 0).toLocaleString()}`, tone: 'text-rose-400', sub: 'Strict audit record' },
+        ]}
+      />
 
       {/* ── SEARCH & FILTERS ── */}
-      <div className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
         <form onSubmit={handleSearchSubmit} className="flex-1 relative">
-          <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by client name or transaction ID..."
-            className="w-full pl-9 pr-4 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
+            className="w-full pl-9 pr-4 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg text-xs text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
           />
         </form>
 
@@ -243,9 +208,9 @@ export default function Payments() {
               setBranchFilter(e.target.value);
               setPage(1);
             }}
-            className="px-3 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
+            className="px-3 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg text-xs text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
           >
-            <option value="ALL">All Branches</option>
+            <option value="ALL">All branches</option>
             {branches.map((b) => (
               <option key={b._id} value={b._id}>
                 {b.city} Branch
@@ -259,32 +224,32 @@ export default function Payments() {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="px-3 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
+            className="px-3 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg text-xs text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
           >
-            <option value="ALL">All Payment Statuses</option>
-            <option value="PAID">PAID (Confirmed)</option>
-            <option value="PENDING">PENDING</option>
-            <option value="FAILED">FAILED</option>
-            <option value="REFUNDED">REFUNDED</option>
+            <option value="ALL">All payment statuses</option>
+            <option value="PAID">Paid (confirmed)</option>
+            <option value="PENDING">Pending</option>
+            <option value="FAILED">Failed</option>
+            <option value="REFUNDED">Refunded</option>
           </select>
         </div>
       </div>
 
       {/* ── TRANSACTIONS TABLE ── */}
-      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden shadow-md">
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                <th className="py-3 px-4 font-semibold">Transaction ID</th>
-                <th className="py-3 px-4 font-semibold">Athlete</th>
-                <th className="py-3 px-4 font-semibold">Branch</th>
-                <th className="py-3 px-4 font-semibold">Description</th>
-                <th className="py-3 px-4 font-semibold">Amount</th>
-                <th className="py-3 px-4 font-semibold">Method</th>
-                <th className="py-3 px-4 font-semibold">Date</th>
-                <th className="py-3 px-4 font-semibold">Status</th>
-                <th className="py-3 px-4 font-semibold text-right">Receipt</th>
+              <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[11px] font-medium text-[var(--text-muted)]">
+                <th className="py-3 px-4">Transaction ID</th>
+                <th className="py-3 px-3">Member</th>
+                <th className="py-3 px-3">Branch</th>
+                <th className="py-3 px-3">Description</th>
+                <th className="py-3 px-3 text-right">Amount</th>
+                <th className="py-3 px-3">Method</th>
+                <th className="py-3 px-3">Date</th>
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-4 text-right">Receipt</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-secondary)] text-xs">
@@ -302,35 +267,35 @@ export default function Payments() {
                 </tr>
               ) : (
                 payments.map((p) => (
-                  <tr key={p._id} className="hover:bg-[var(--bg-elevated)] transition-colors">
-                    <td className="py-3 px-4 font-mono font-bold text-[var(--text-primary)]">
+                  <tr key={p._id} className="hover:bg-[var(--bg-hover)] transition-colors">
+                    <td className="py-3 px-4 font-mono font-semibold text-[var(--text-primary)] whitespace-nowrap">
                       {p.transactionId}
                     </td>
-                    <td className="py-3 px-4">
-                      <span className="font-semibold text-[var(--text-primary)] block">{p.userId?.name || 'Client'}</span>
-                      <span className="text-[11px] text-[var(--text-muted)] font-mono">{p.userId?.phone}</span>
+                    <td className="py-3 px-3">
+                      <span className="font-medium text-[var(--text-primary)] block">{p.userId?.name || 'Client'}</span>
+                      <span className="text-[11px] text-[var(--text-muted)]">{p.userId?.phone}</span>
                     </td>
-                    <td className="py-3 px-4 font-mono text-[var(--accent-primary)]">
+                    <td className="py-3 px-3 text-[var(--text-secondary)]">
                       {p.branchId?.city || 'HQ'}
                     </td>
-                    <td className="py-3 px-4 text-[var(--text-muted)] max-w-[150px] truncate">{p.description}</td>
-                    <td className="py-3 px-4 font-bold text-base text-[var(--text-primary)]">
+                    <td className="py-3 px-3 text-[var(--text-muted)] max-w-[180px] truncate">{p.description}</td>
+                    <td className="py-3 px-3 text-right font-semibold tabular-nums text-[var(--text-primary)]">
                       ₹{p.amount.toLocaleString()}
                     </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-[var(--text-muted)]">
+                    <td className="py-3 px-3 text-[var(--text-secondary)]">
                       {p.paymentMethod}
                     </td>
-                    <td className="py-3 px-4 font-mono text-[var(--text-muted)]">
+                    <td className="py-3 px-3 text-[var(--text-muted)] whitespace-nowrap">
                       {new Date(p.date).toLocaleDateString()}
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-3">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold ${
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
                           p.status === 'PAID'
-                            ? 'bg-green-500/10 text-green-400 border border-green-500/30'
+                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
                             : p.status === 'PENDING'
                             ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                            : 'bg-red-500/10 text-red-400 border border-red-500/30'
+                            : 'bg-rose-500/10 text-rose-400 border border-rose-500/30'
                         }`}
                       >
                         {p.status}
@@ -340,7 +305,7 @@ export default function Payments() {
                       <button
                         type="button"
                         onClick={() => setReceiptModal(p)}
-                        className="px-2.5 py-1 rounded bg-[var(--bg-elevated)] hover:bg-[var(--accent-solid)] hover:text-white text-[var(--text-primary)] font-semibold text-[11px] transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded-md bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] font-medium text-[11px] transition-colors cursor-pointer"
                       >
                         Receipt
                       </button>

@@ -1079,8 +1079,8 @@ export default function Attendance() {
           {/* Desktop Table */}
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
-              <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
-                <tr className="text-[13px] font-semibold text-slate-600">
+              <thead className="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] sticky top-0 z-10">
+                <tr className="text-[11px] font-medium text-[var(--text-muted)]">
                   <th className="py-3 px-5">Member / Staff</th>
                   <th className="py-3 px-4">Branch</th>
                   <th className="py-3 px-4">Attendance Event</th>
@@ -1091,7 +1091,7 @@ export default function Attendance() {
                   <th className="py-3 px-5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-[14px]">
+              <tbody className="divide-y divide-[var(--border-secondary)] text-[13px]">
                 {records.map((rec) => {
                   const isUnmapped = rec.isUnmapped || rec.attendanceStatus === 'UNMAPPED_USER' || rec.subjectType === 'UNKNOWN';
                   const displayName = isUnmapped

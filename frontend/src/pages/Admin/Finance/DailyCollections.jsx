@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import financeService from '../../../services/financeService.js';
 import { useAdmin } from '../../../components/Admin/AdminLayout.jsx';
-import { AdminPageHeader } from '../../../components/Common/AdminUI.jsx';
+import { AdminPageHeader, AdminSummaryStrip } from '../../../components/Common/AdminUI.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 import { getChartTheme } from '../../../utils/chartTheme.js';
 import { formatINR, formatISTDate, ExportButtons, EmptyFinanceState } from '../../../components/Finance/FinanceShared.jsx';
@@ -79,20 +79,20 @@ export default function DailyCollections() {
       />
 
       {/* Filters */}
-      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 space-y-3">
-        <div className="flex flex-wrap gap-2">
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5 space-y-3">
+        <div className="flex flex-wrap gap-1.5">
           {[
             { id: 'today', label: 'Today' },
             { id: 'yesterday', label: 'Yesterday' },
-            { id: 'last7days', label: 'Last 7 Days' },
-            { id: 'last30days', label: 'Last 30 Days' },
-            { id: 'custom', label: 'Custom Range' },
+            { id: 'last7days', label: 'Last 7 days' },
+            { id: 'last30days', label: 'Last 30 days' },
+            { id: 'custom', label: 'Custom range' },
           ].map((opt) => (
             <button
               key={opt.id}
               type="button"
               onClick={() => setRange(opt.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold uppercase cursor-pointer transition-colors ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
                 range === opt.id
                   ? 'bg-[var(--accent-solid)] text-white'
                   : 'bg-[var(--bg-secondary)] text-[var(--text-muted)] border border-[var(--border-primary)] hover:text-[var(--text-primary)]'
@@ -103,51 +103,38 @@ export default function DailyCollections() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {range === 'custom' && (
             <>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]" />
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]" />
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-xs text-[var(--text-primary)]" />
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-xs text-[var(--text-primary)]" />
             </>
           )}
-          <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]">
-            <option value="ALL">All Branches</option>
+          <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-xs text-[var(--text-primary)]">
+            <option value="ALL">All branches</option>
             {branches.map((b) => <option key={b._id} value={b._id}>{b.city}</option>)}
           </select>
-          <select value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]">
-            <option value="ALL">All Payment Methods</option>
+          <select value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-xs text-[var(--text-primary)]">
+            <option value="ALL">All payment methods</option>
             {(config?.paymentMethods || []).map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}
           </select>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]">
-            <option value="ALL">All Invoice Statuses</option>
-            <option value="PAID">PAID</option>
-            <option value="PARTIALLY_PAID">PARTIALLY PAID</option>
-            <option value="PENDING">PENDING</option>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-xs text-[var(--text-primary)]">
+            <option value="ALL">All invoice statuses</option>
+            <option value="PAID">Paid</option>
+            <option value="PARTIALLY_PAID">Partially paid</option>
+            <option value="PENDING">Pending</option>
           </select>
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
-          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">Collected in Range</span>
-          <p className="text-2xl font-bold text-emerald-400 mt-1">
-            {formatINR(data.summary?.totalCollected)}
-          </p>
-        </div>
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
-          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">Pending in Range</span>
-          <p className="text-2xl font-bold text-[var(--accent-primary)] mt-1">
-            {formatINR(data.summary?.totalPending)}
-          </p>
-        </div>
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4">
-          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">Invoices Count</span>
-          <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">
-            {data.summary?.totalInvoices ?? 0}
-          </p>
-        </div>
-      </div>
+      {/* Summary Strip */}
+      <AdminSummaryStrip
+        items={[
+          { label: 'Collected in range', value: formatINR(data.summary?.totalCollected), tone: 'text-emerald-400' },
+          { label: 'Pending in range', value: formatINR(data.summary?.totalPending), tone: 'text-[var(--accent-primary)]' },
+          { label: 'Invoices count', value: data.summary?.totalInvoices ?? 0 },
+        ]}
+      />
 
       {/* Chart: Date -> Collection Amount */}
       <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-4">
@@ -202,33 +189,35 @@ export default function DailyCollections() {
       {/* Table & Mobile Cards */}
       {hasAnyActivity && (
         <>
-          <div className="hidden md:block bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-[var(--bg-secondary)] text-[11px] font-mono uppercase text-[var(--text-muted)] border-b border-[var(--border-primary)]">
-                <tr>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3 text-right">Invoices</th>
-                  <th className="px-4 py-3 text-right">Collected</th>
-                  <th className="px-4 py-3 text-right">Pending</th>
-                  <th className="px-4 py-3">Method Breakdown</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-secondary)]">
-                {data.daily.map((d) => (
-                  <tr key={d.date}>
-                    <td className="px-4 py-3 font-semibold text-[var(--text-primary)]">{formatISTDate(`${d.date}T12:00:00+05:30`)}</td>
-                    <td className="px-4 py-3 text-right font-mono">{d.invoicesCount}</td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-emerald-400 tabular-nums">{formatINR(d.collectedAmount)}</td>
-                    <td className="px-4 py-3 text-right font-mono text-[var(--accent-primary)] tabular-nums">{formatINR(d.pendingAmount)}</td>
-                    <td className="px-4 py-3 text-[11px] font-mono text-[var(--text-muted)]">
-                      {Object.keys(d.byMethod || {}).length
-                        ? Object.entries(d.byMethod).map(([k, v]) => `${k}: ${formatINR(v)}`).join(' • ')
-                        : '—'}
-                    </td>
+          <div className="hidden md:block bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-[var(--bg-secondary)] text-[11px] font-medium text-[var(--text-muted)] border-b border-[var(--border-primary)]">
+                  <tr>
+                    <th className="px-4 py-3">Date</th>
+                    <th className="px-4 py-3 text-right">Invoices</th>
+                    <th className="px-4 py-3 text-right">Collected</th>
+                    <th className="px-4 py-3 text-right">Pending</th>
+                    <th className="px-4 py-3">Method breakdown</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-secondary)]">
+                  {data.daily.map((d) => (
+                    <tr key={d.date} className="hover:bg-[var(--bg-hover)] transition-colors">
+                      <td className="px-4 py-3 font-medium text-[var(--text-primary)]">{formatISTDate(`${d.date}T12:00:00+05:30`)}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-[var(--text-secondary)]">{d.invoicesCount}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-emerald-400 tabular-nums">{formatINR(d.collectedAmount)}</td>
+                      <td className="px-4 py-3 text-right text-[var(--accent-primary)] tabular-nums">{formatINR(d.pendingAmount)}</td>
+                      <td className="px-4 py-3 text-[12px] text-[var(--text-muted)]">
+                        {Object.keys(d.byMethod || {}).length
+                          ? Object.entries(d.byMethod).map(([k, v]) => `${k}: ${formatINR(v)}`).join(' • ')
+                          : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="md:hidden space-y-2.5">

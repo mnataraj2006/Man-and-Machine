@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Search, Eye, Edit3, Ban, X, History } from 'lucide-react';
 import financeService from '../../../services/financeService.js';
 import { useAdmin } from '../../../components/Admin/AdminLayout.jsx';
+import { AdminPageHeader, AdminSummaryStrip } from '../../../components/Common/AdminUI.jsx';
 import { useTheme } from '../../../context/ThemeContext.jsx';
 import { getChartTheme } from '../../../utils/chartTheme.js';
 import { formatINR, formatISTDate, formatISTDateTime, ExportButtons, EmptyFinanceState } from '../../../components/Finance/FinanceShared.jsx';
@@ -167,53 +168,35 @@ export default function Expenses() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[var(--text-primary)]">
-            EXPENSES &amp; OUTGOING LEDGER
-          </h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Track facility overheads, vendor payouts, and branch expenses with audit logs.
-          </p>
-        </div>
+      <AdminPageHeader
+        title="Expenses & outgoing ledger"
+        description="Track facility overheads, vendor payouts, and branch expenses with audit logs."
+        actions={
+          <>
+            <ExportButtons
+              onCSV={() => financeService.exportToCSV(exportRows, `expenses_${Date.now()}.csv`)}
+              onExcel={() => financeService.exportToExcel(exportRows, `expenses_${Date.now()}.xls`, 'Expenses')}
+            />
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-1.5 h-[38px] px-4 rounded-[4px] bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[14px] font-semibold cursor-pointer transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Expense</span>
+            </button>
+          </>
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <ExportButtons
-            onCSV={() => financeService.exportToCSV(exportRows, `expenses_${Date.now()}.csv`)}
-            onExcel={() => financeService.exportToExcel(exportRows, `expenses_${Date.now()}.xls`, 'Expenses')}
-          />
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold uppercase cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Expense</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Expense Summary KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5">
-          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">Today&apos;s Expenses</span>
-          <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">
-            {formatINR(summary?.todayExpenses)}
-          </p>
-        </div>
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5">
-          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">This Month</span>
-          <p className="text-2xl font-bold text-[var(--accent-primary)] mt-1">
-            {formatINR(summary?.monthExpenses)}
-          </p>
-        </div>
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5">
-          <span className="text-[11px] font-mono uppercase text-[var(--text-muted)]">This Year</span>
-          <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">
-            {formatINR(summary?.yearExpenses)}
-          </p>
-        </div>
-      </div>
+      {/* Expense Summary Strip */}
+      <AdminSummaryStrip
+        items={[
+          { label: "Today's expenses", value: formatINR(summary?.todayExpenses) },
+          { label: 'This month', value: formatINR(summary?.monthExpenses), tone: 'text-[var(--accent-primary)]' },
+          { label: 'This year', value: formatINR(summary?.yearExpenses) },
+        ]}
+      />
 
       {/* 3 Charts: Expenses by Category, Branch, Monthly */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -294,7 +277,7 @@ export default function Expenses() {
           setPage(1);
           loadExpenses();
         }}
-        className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
+        className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5"
       >
         <div className="relative lg:col-span-2">
           <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -303,25 +286,25 @@ export default function Expenses() {
             placeholder="Search vendor, description, ref..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl text-xs text-[var(--text-primary)]"
+            className="w-full pl-9 pr-3 py-2 bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg text-xs text-[var(--text-primary)]"
           />
         </div>
-        <select value={branchFilter} onChange={(e) => { setBranchFilter(e.target.value); setPage(1); }} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]">
-          <option value="ALL">All Branches</option>
+        <select value={branchFilter} onChange={(e) => { setBranchFilter(e.target.value); setPage(1); }} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-xs text-[var(--text-primary)]">
+          <option value="ALL">All branches</option>
           {branches.map((b) => <option key={b._id} value={b._id}>{b.city}</option>)}
         </select>
-        <select value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]">
-          <option value="ALL">All Categories</option>
+        <select value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-xs text-[var(--text-primary)]">
+          <option value="ALL">All categories</option>
           {(config?.expenseCategories || []).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
         </select>
-        <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]">
-          <option value="ACTIVE">Active Expenses</option>
+        <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-xs text-[var(--text-primary)]">
+          <option value="ACTIVE">Active expenses</option>
           <option value="CANCELLED">Cancelled</option>
-          <option value="ALL">All Statuses</option>
+          <option value="ALL">All statuses</option>
         </select>
         <div className="flex gap-2">
-          <input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-xl px-2 py-2 text-xs text-[var(--text-primary)]" />
-          <button type="submit" className="px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-bold uppercase text-[var(--text-primary)] cursor-pointer">Go</button>
+          <input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2 py-2 text-xs text-[var(--text-primary)]" />
+          <button type="submit" className="px-3 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer shrink-0">Go</button>
         </div>
       </form>
 
@@ -332,47 +315,49 @@ export default function Expenses() {
         <EmptyFinanceState title="No expenses recorded yet." subtitle="Record branch rent, electricity, equipment, or staff payouts using Add Expense." />
       ) : (
         <>
-          <div className="hidden lg:block bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-[var(--bg-secondary)] text-[11px] font-mono uppercase text-[var(--text-muted)] border-b border-[var(--border-primary)]">
-                <tr>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-3 py-3">Branch</th>
-                  <th className="px-3 py-3">Category</th>
-                  <th className="px-3 py-3">Description</th>
-                  <th className="px-3 py-3">Vendor</th>
-                  <th className="px-3 py-3 text-right">Amount</th>
-                  <th className="px-3 py-3">Method</th>
-                  <th className="px-3 py-3">Created By</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-secondary)]">
-                {expenses.map((e) => (
-                  <tr key={e._id} className={e.status === 'CANCELLED' ? 'opacity-55' : ''}>
-                    <td className="px-4 py-3 text-[var(--text-muted)] whitespace-nowrap">{formatISTDate(e.expenseDate)}</td>
-                    <td className="px-3 py-3 font-semibold text-[var(--text-primary)]">{e.branchId?.city}</td>
-                    <td className="px-3 py-3"><span className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[11px] font-mono">{e.category}</span></td>
-                    <td className="px-3 py-3 text-[var(--text-primary)] max-w-[200px] truncate">{e.description}</td>
-                    <td className="px-3 py-3 text-[var(--text-muted)]">{e.vendor || '—'}</td>
-                    <td className="px-3 py-3 text-right font-mono font-bold text-[var(--accent-primary)] tabular-nums">{formatINR(e.amount)}</td>
-                    <td className="px-3 py-3 font-mono text-[var(--text-muted)]">{e.paymentMethod}</td>
-                    <td className="px-3 py-3 text-[var(--text-muted)]">{e.createdBy?.name || 'Admin'}</td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex gap-1">
-                        <button type="button" onClick={() => setViewExpense(e)} className="p-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] cursor-pointer"><Eye className="w-3.5 h-3.5" /></button>
-                        {e.status === 'ACTIVE' && (
-                          <>
-                            <button type="button" onClick={() => openEditModal(e)} className="p-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] cursor-pointer"><Edit3 className="w-3.5 h-3.5" /></button>
-                            <button type="button" onClick={() => handleCancelExpense(e)} className="p-1.5 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30 cursor-pointer"><Ban className="w-3.5 h-3.5" /></button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+          <div className="hidden lg:block bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-[var(--bg-secondary)] text-[11px] font-medium text-[var(--text-muted)] border-b border-[var(--border-primary)]">
+                  <tr>
+                    <th className="px-4 py-3">Date</th>
+                    <th className="px-3 py-3">Branch</th>
+                    <th className="px-3 py-3">Category</th>
+                    <th className="px-3 py-3">Description</th>
+                    <th className="px-3 py-3">Vendor</th>
+                    <th className="px-3 py-3 text-right">Amount</th>
+                    <th className="px-3 py-3">Method</th>
+                    <th className="px-3 py-3">Created by</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-secondary)]">
+                  {expenses.map((e) => (
+                    <tr key={e._id} className={`hover:bg-[var(--bg-hover)] transition-colors ${e.status === 'CANCELLED' ? 'opacity-55' : ''}`}>
+                      <td className="px-4 py-3 text-[var(--text-muted)] whitespace-nowrap">{formatISTDate(e.expenseDate)}</td>
+                      <td className="px-3 py-3 font-medium text-[var(--text-primary)]">{e.branchId?.city}</td>
+                      <td className="px-3 py-3"><span className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[11px] font-medium text-[var(--text-secondary)]">{e.category}</span></td>
+                      <td className="px-3 py-3 text-[var(--text-primary)] max-w-[200px] truncate">{e.description}</td>
+                      <td className="px-3 py-3 text-[var(--text-muted)]">{e.vendor || '—'}</td>
+                      <td className="px-3 py-3 text-right font-semibold text-[var(--accent-primary)] tabular-nums">{formatINR(e.amount)}</td>
+                      <td className="px-3 py-3 text-[var(--text-secondary)]">{e.paymentMethod}</td>
+                      <td className="px-3 py-3 text-[var(--text-muted)]">{e.createdBy?.name || 'Admin'}</td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex gap-1">
+                          <button type="button" onClick={() => setViewExpense(e)} className="p-1.5 rounded-md bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] cursor-pointer"><Eye className="w-3.5 h-3.5" /></button>
+                          {e.status === 'ACTIVE' && (
+                            <>
+                              <button type="button" onClick={() => openEditModal(e)} className="p-1.5 rounded-md bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] cursor-pointer"><Edit3 className="w-3.5 h-3.5" /></button>
+                              <button type="button" onClick={() => handleCancelExpense(e)} className="p-1.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 cursor-pointer"><Ban className="w-3.5 h-3.5" /></button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="lg:hidden space-y-3">

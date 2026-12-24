@@ -2372,13 +2372,13 @@ export default function BiometricDevices({ onNavigate = null }) {
                 <div className="hidden lg:block overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[11px] font-mono uppercase text-[var(--text-muted)]">
+                      <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[11px] font-medium text-[var(--text-muted)]">
                         <th className="py-3 px-4">Member</th>
                         <th className="py-3 px-4">Member ID</th>
                         <th className="py-3 px-4">Branch</th>
                         <th className="py-3 px-4">Device</th>
                         <th className="py-3 px-4">Verification</th>
-                        <th className="py-3 px-4">Check-in Time</th>
+                        <th className="py-3 px-4">Check-in time</th>
                         <th className="py-3 px-4">Membership</th>
                         <th className="py-3 px-4">Status</th>
                       </tr>
@@ -2551,13 +2551,13 @@ export default function BiometricDevices({ onNavigate = null }) {
                 <div className="hidden lg:block overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[11px] font-mono uppercase text-[var(--text-muted)]">
+                      <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[11px] font-medium text-[var(--text-muted)]">
                         <th className="py-3 px-4">Member</th>
                         <th className="py-3 px-4">Client ID</th>
                         <th className="py-3 px-4">Branch</th>
                         <th className="py-3 px-4">Method</th>
                         <th className="py-3 px-4">Capture</th>
-                        <th className="py-3 px-4">Device Status</th>
+                        <th className="py-3 px-4">Device status</th>
                         <th className="py-3 px-4">Overall</th>
                         <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
