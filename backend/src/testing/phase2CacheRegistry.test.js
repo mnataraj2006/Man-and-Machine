@@ -118,22 +118,32 @@ async function run() {
     assert.equal(overRes.data.length, 140 * 1024, 'Oversized response must still be returned to caller');
     assert.ok(cacheRegistry.getRegistryStats().BRANCHES.oversized >= 1, 'Oversized payload must be counted per domain');
 
-    // 8. Verify namespace generation eviction safety (never regress below localFloor)
-    await cacheRegistry.getOrSetDomain(
+    // 8. Verify namespace generation eviction + simulated backend restart safety
+    // Old cached entries must NEVER become reachable again even after nsver eviction AND local memory wipe.
+    const e1 = await cacheRegistry.getOrSetDomain(
       'MEMBER_STATS',
       { tenantId: 'tenantEvict', branchScope: 'ALL', params: {} },
       async () => ({ count: 100 })
     );
+    assert.equal(e1.count, 100);
     await cacheRegistry.invalidateDomain('MEMBER_STATS', 'tenantEvict');
-    // Simulate Redis evicting nsver:* counter while old key could still exist
     const client = redisManager.getClient();
     await client.del('gymos:phase2test:nsver:member_stats:tenantEvict');
-    const afterEvict = await cacheRegistry.getOrSetDomain(
+    // Simulate full backend process restart (local L1 + localGenerations + nsMemCache wiped)
+    distributedCache.clearLocal();
+    const afterEvictAndRestart = await cacheRegistry.getOrSetDomain(
       'MEMBER_STATS',
       { tenantId: 'tenantEvict', branchScope: 'ALL', params: {} },
       async () => ({ count: 101 })
     );
-    assert.equal(afterEvict.count, 101, 'Evicted nsver counter must never regress to stale generation');
+    assert.equal(afterEvictAndRestart.count, 101, 'Unique epoch must never re-expose stale evicted keys after restart');
+
+    // 8b. Verify concurrent invalidations always yield distinct epochs
+    const [ep1, ep2] = await Promise.all([
+      distributedCache.incrNamespaceVersion('concurrent:test'),
+      distributedCache.incrNamespaceVersion('concurrent:test'),
+    ]);
+    assert.notEqual(ep1, ep2, 'Concurrent invalidations must generate distinct epoch tokens');
 
     // 9. Verify emergency complete bypass (CACHE_BYPASS_ALL skips L1 & L2)
     process.env.CACHE_BYPASS_ALL = 'true';

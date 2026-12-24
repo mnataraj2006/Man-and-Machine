@@ -47,6 +47,10 @@ function buildKey({ schemaVersion = 'v1', tenantId = 'GLOBAL', branchScope = 'AL
   return `${cfg.keyPrefix}${schemaVersion}:${tenantId}:${branchScope}:${resource}:${hash}`;
 }
 
+function generateUniqueEpoch() {
+  return `${Date.now().toString(36)}_${crypto.randomBytes(6).toString('hex')}`;
+}
+
 async function getNamespaceVersion(namespace) {
   const cachedNs = nsMemCache.get(namespace);
   if (cachedNs && Date.now() - cachedNs.fetchedAt < 750) {
@@ -55,30 +59,42 @@ async function getNamespaceVersion(namespace) {
 
   const cfg = redisManager.getConfig();
   const client = redisManager.getClient();
-  const localFloor = localGenerations.get(namespace) || 0;
+  const nsKey = `${cfg.keyPrefix}nsver:${namespace}`;
+  const localEpoch = localGenerations.get(namespace) || null;
+
   if (cfg.cacheEnabled && client && client.status === 'ready') {
     try {
-      const redisVer = Number((await client.get(`${cfg.keyPrefix}nsver:${namespace}`)) || 0);
-      // Never regress below the highest known local generation (protects against Redis eviction of nsver:*)
-      const effectiveVer = Math.max(redisVer, localFloor);
-      if (effectiveVer > redisVer) {
-        // Re-sync evicted counter monotonically on Redis best-effort
-        client.set(`${cfg.keyPrefix}nsver:${namespace}`, String(effectiveVer)).catch(() => {});
+      const redisEpoch = await client.get(nsKey);
+      if (redisEpoch) {
+        // Only accept Redis epoch as-is; it is globally unique per rotation.
+        nsMemCache.set(namespace, { version: redisEpoch, fetchedAt: Date.now() });
+        localGenerations.set(namespace, redisEpoch);
+        return redisEpoch;
       }
-      nsMemCache.set(namespace, { version: effectiveVer, fetchedAt: Date.now() });
-      localGenerations.set(namespace, effectiveVer);
-      return effectiveVer;
+      // Key missing (first access, Redis restart, or eviction).
+      // Atomically seed with a brand-new unique epoch using SET ... NX so we never
+      // collide with previously cached keys and never overwrite a concurrent instance's epoch.
+      const seedEpoch = generateUniqueEpoch();
+      const setOk = await client.set(nsKey, seedEpoch, 'NX');
+      const finalEpoch = setOk === 'OK' ? seedEpoch : (await client.get(nsKey)) || seedEpoch;
+      nsMemCache.set(namespace, { version: finalEpoch, fetchedAt: Date.now() });
+      localGenerations.set(namespace, finalEpoch);
+      return finalEpoch;
     } catch {
       metrics.errors += 1;
     }
   }
-  return localFloor;
+
+  if (localEpoch) return localEpoch;
+  const fallbackEpoch = generateUniqueEpoch();
+  localGenerations.set(namespace, fallbackEpoch);
+  return fallbackEpoch;
 }
 
 async function incrNamespaceVersion(namespace) {
   metrics.invalidations += 1;
-  const nextLocal = (localGenerations.get(namespace) || 0) + 1;
-  localGenerations.set(namespace, nextLocal);
+  const nextEpoch = generateUniqueEpoch();
+  localGenerations.set(namespace, nextEpoch);
   nsMemCache.delete(namespace);
 
   for (const k of localStore.keys()) {
@@ -91,15 +107,14 @@ async function incrNamespaceVersion(namespace) {
   const client = redisManager.getClient();
   if (cfg.cacheEnabled && client && client.status === 'ready') {
     try {
-      const v = Number(await client.incr(`${cfg.keyPrefix}nsver:${namespace}`));
-      localGenerations.set(namespace, v);
-      nsMemCache.set(namespace, { version: v, fetchedAt: Date.now() });
-      return v;
+      await client.set(`${cfg.keyPrefix}nsver:${namespace}`, nextEpoch);
+      nsMemCache.set(namespace, { version: nextEpoch, fetchedAt: Date.now() });
+      return nextEpoch;
     } catch {
       metrics.errors += 1;
     }
   }
-  return nextLocal;
+  return nextEpoch;
 }
 
 function getLocalEntry(key, { allowStale = false } = {}) {
