@@ -1,7 +1,52 @@
 import authService from './auth.js';
 import { fetchWithStepUp } from '../utils/platformStepUp.js';
+import {
+  FRONTEND_CACHE_POLICIES,
+  cachedFetch,
+  clearRequestCache,
+  getCachedSnapshot,
+  invalidateRequestCachePrefix,
+} from '../utils/requestCache.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+function resolvePlatformCachePolicy(endpoint) {
+  if (endpoint.startsWith('/dashboard')) return 'platformOverview';
+  if (endpoint.startsWith('/tenants')) return 'directory';
+  if (endpoint.startsWith('/billing/revenue-report')) return 'reports';
+  if (endpoint.startsWith('/billing/payments') || endpoint.startsWith('/billing/invoices')) return 'finance';
+  if (endpoint === '/features' || endpoint.startsWith('/features/')) return 'staticConfig';
+  return null;
+}
+
+function invalidatePlatformMutation(endpoint) {
+  const path = String(endpoint || '').split('?')[0];
+  if (path.startsWith('/tenants')) {
+    invalidateRequestCachePrefix('platform:/tenants');
+    invalidateRequestCachePrefix('platform:/dashboard');
+    return;
+  }
+  if (path.startsWith('/features')) {
+    invalidateRequestCachePrefix('platform:/features');
+    invalidateRequestCachePrefix('platform:/dashboard');
+    return;
+  }
+  if (path.startsWith('/billing')) {
+    invalidateRequestCachePrefix('platform:/billing');
+    invalidateRequestCachePrefix('platform:/dashboard');
+    return;
+  }
+  if (path.startsWith('/announcements')) {
+    invalidateRequestCachePrefix('platform:/announcements');
+    return;
+  }
+  if (path.startsWith('/settings')) {
+    invalidateRequestCachePrefix('platform:/settings');
+    invalidateRequestCachePrefix('platform:/dashboard');
+    return;
+  }
+  clearRequestCache();
+}
 
 class PlatformService {
   getAuthHeaders() {
@@ -16,21 +61,45 @@ class PlatformService {
   }
 
   async request(endpoint, options = {}) {
-    const response = await fetchWithStepUp(`${API_BASE_URL}/platform${endpoint}`, {
-      ...options,
-      headers: { ...this.getAuthHeaders(), ...options.headers },
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      if (response.status === 401) {
-        authService.logout();
-        if (window.location.pathname !== '/login') {
-          window.location.href = '/login';
+    const method = (options.method || 'GET').toUpperCase();
+    const cachePolicy = method === 'GET' && !options.skipCache ? resolvePlatformCachePolicy(endpoint) : null;
+
+    const execute = async () => {
+      const response = await fetchWithStepUp(`${API_BASE_URL}/platform${endpoint}`, {
+        ...options,
+        headers: { ...this.getAuthHeaders(), ...options.headers },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (response.status === 401) {
+          clearRequestCache();
+          authService.logout();
+          if (window.location.pathname !== '/login') {
+            window.location.href = '/login';
+          }
         }
+        throw new Error(data.message || `Request failed (${response.status})`);
       }
-      throw new Error(data.message || `Request failed (${response.status})`);
+      if (method !== 'GET') {
+        invalidatePlatformMutation(endpoint);
+      }
+      return data;
+    };
+
+    if (cachePolicy && FRONTEND_CACHE_POLICIES[cachePolicy]) {
+      return cachedFetch(`platform:${endpoint}`, execute, {
+        policy: cachePolicy,
+        forceRefresh: Boolean(options.forceRefresh),
+        onUpdate: options.onUpdate,
+      });
     }
-    return data;
+    return execute();
+  }
+
+  getDashboardSnapshot(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return getCachedSnapshot(`platform:/dashboard${qs ? `?${qs}` : ''}`, { allowStale: true });
   }
 
   async login(email, password, mfaCode = '', recoveryCode = '') {

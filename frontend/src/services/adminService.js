@@ -1,5 +1,92 @@
 import authService from './auth.js';
-import { cachedFetch, clearRequestCache, invalidateRequestCachePrefix } from '../utils/requestCache.js';
+import {
+  FRONTEND_CACHE_POLICIES,
+  cachedFetch,
+  cachedFetchWithMeta,
+  clearRequestCache,
+  getCachedSnapshot,
+  invalidateRequestCachePrefix,
+} from '../utils/requestCache.js';
+
+function resolveAdminCachePolicy(endpoint) {
+  if (endpoint.startsWith('/dashboard')) return 'dashboard';
+  if (endpoint === '/branches' || endpoint.startsWith('/branches/')) return 'branches';
+  if (endpoint.startsWith('/membership-plans')) return 'membershipPlans';
+  if (endpoint.startsWith('/settings/value-configuration') || endpoint === '/settings') return 'staticConfig';
+  if (endpoint.startsWith('/clients/deleted') || endpoint.startsWith('/clients/bulk-delete-jobs')) return null;
+  if (endpoint.startsWith('/clients') || endpoint.startsWith('/trainers') || endpoint.startsWith('/memberships')) return 'directory';
+  if (endpoint.startsWith('/attendance')) return 'attendance';
+  if (endpoint.startsWith('/payments')) return 'finance';
+  if (endpoint.startsWith('/reports')) return 'reports';
+  if (endpoint.startsWith('/notifications')) return 15000; // strict freshness, no SWR
+  return null;
+}
+
+function invalidateAdminMutation(endpoint) {
+  const path = String(endpoint || '').split('?')[0];
+  if (path.startsWith('/clients')) {
+    invalidateRequestCachePrefix('admin:/clients');
+    invalidateRequestCachePrefix('admin:/memberships');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    invalidateRequestCachePrefix('admin:/reports');
+    return;
+  }
+  if (path.startsWith('/memberships') || path.startsWith('/membership-upgrades')) {
+    invalidateRequestCachePrefix('admin:/memberships');
+    invalidateRequestCachePrefix('admin:/clients');
+    invalidateRequestCachePrefix('admin:/payments');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    invalidateRequestCachePrefix('admin:/reports');
+    return;
+  }
+  if (path.startsWith('/membership-plans')) {
+    invalidateRequestCachePrefix('admin:/membership-plans');
+    invalidateRequestCachePrefix('admin:/memberships');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    return;
+  }
+  if (path.startsWith('/trainers') || path.startsWith('/trainer-bookings')) {
+    invalidateRequestCachePrefix('admin:/trainers');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    invalidateRequestCachePrefix('admin:/reports');
+    return;
+  }
+  if (path.startsWith('/attendance')) {
+    invalidateRequestCachePrefix('admin:/attendance');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    invalidateRequestCachePrefix('admin:/reports');
+    return;
+  }
+  if (path.startsWith('/payments') || path.startsWith('/invoices')) {
+    invalidateRequestCachePrefix('admin:/payments');
+    invalidateRequestCachePrefix('admin:/memberships');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    invalidateRequestCachePrefix('admin:/reports');
+    return;
+  }
+  if (path.startsWith('/branches')) {
+    invalidateRequestCachePrefix('admin:/branches');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    invalidateRequestCachePrefix('admin:/clients');
+    invalidateRequestCachePrefix('admin:/reports');
+    return;
+  }
+  if (path.startsWith('/settings')) {
+    invalidateRequestCachePrefix('admin:/settings');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    return;
+  }
+  if (path.startsWith('/notifications')) {
+    invalidateRequestCachePrefix('admin:/notifications');
+    return;
+  }
+  if (path.startsWith('/enquiries')) {
+    invalidateRequestCachePrefix('admin:/clients');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    return;
+  }
+  clearRequestCache();
+}
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -36,20 +123,8 @@ class AdminService {
 
   async request(endpoint, options = {}) {
     const method = (options.method || 'GET').toUpperCase();
-    const isCacheableGet =
-      method === 'GET' &&
-      !options.skipCache &&
-      (endpoint.startsWith('/dashboard') ||
-        endpoint === '/branches' ||
-        endpoint.startsWith('/clients') ||
-        endpoint.startsWith('/trainers') ||
-        endpoint.startsWith('/membership-plans') ||
-        endpoint.startsWith('/memberships') ||
-        endpoint.startsWith('/attendance') ||
-        endpoint.startsWith('/payments') ||
-        endpoint.startsWith('/notifications') ||
-        endpoint.startsWith('/settings') ||
-        endpoint.startsWith('/reports'));
+    const cachePolicy = method === 'GET' && !options.skipCache ? resolveAdminCachePolicy(endpoint) : null;
+    const isCacheableGet = Boolean(cachePolicy);
 
     const execute = async () => {
       const url = `${API_BASE_URL}/admin${endpoint}`;
@@ -83,7 +158,7 @@ class AdminService {
         }
 
         if (method !== 'GET') {
-          clearRequestCache();
+          invalidateAdminMutation(endpoint);
         }
 
         return data;
@@ -104,12 +179,45 @@ class AdminService {
     };
 
     if (isCacheableGet) {
-      return cachedFetch(`admin:${endpoint}`, execute, 30000);
+      const fn = options.withMeta ? cachedFetchWithMeta : cachedFetch;
+      if (typeof cachePolicy === 'string' && FRONTEND_CACHE_POLICIES[cachePolicy]) {
+        return fn(`admin:${endpoint}`, execute, {
+          policy: cachePolicy,
+          forceRefresh: Boolean(options.forceRefresh),
+          onUpdate: options.onUpdate,
+          onBgError: options.onBgError,
+        });
+      }
+      return fn(`admin:${endpoint}`, execute, cachePolicy);
+    }
+    if (options.withMeta) {
+      const data = await execute();
+      return {
+        data,
+        isStale: false,
+        superseded: false,
+        fetchedAt: Date.now(),
+        source: 'NETWORK',
+      };
     }
     return execute();
   }
 
   // 1. Dashboard & KPIs
+  getDashboardCacheKey(branchId = 'ALL', range = 'thisMonth', options = {}) {
+    const qs = buildQueryString({
+      branchId,
+      range,
+      startDate: options.startDate,
+      endDate: options.endDate,
+    });
+    return `admin:/dashboard?${qs}`;
+  }
+
+  getDashboardSnapshot(branchId = 'ALL', range = 'thisMonth', options = {}) {
+    return getCachedSnapshot(this.getDashboardCacheKey(branchId, range, options), { allowStale: true });
+  }
+
   async getDashboardOverview(branchId = 'ALL', range = 'thisMonth', options = {}) {
     const qs = buildQueryString({
       branchId,
@@ -120,6 +228,10 @@ class AdminService {
     return this.request(`/dashboard?${qs}`, {
       signal: options.signal,
       skipCache: options.skipCache,
+      forceRefresh: options.forceRefresh,
+      onUpdate: options.onUpdate,
+      onBgError: options.onBgError,
+      withMeta: Boolean(options.withMeta),
     });
   }
 
@@ -855,7 +967,7 @@ class AdminService {
     return res;
   }
 
-  async getConfiguredDashboardSummary(branchId = 'ALL', widgets = []) {
+  getConfiguredDashboardSummarySnapshot(branchId = 'ALL', widgets = []) {
     const params = new URLSearchParams();
     if (branchId && branchId !== 'ALL') {
       params.set('branchId', branchId);
@@ -864,7 +976,19 @@ class AdminService {
       params.set('widgets', widgets.join(','));
     }
     const qs = params.toString();
-    return this.request(`/dashboard/summary${qs ? `?${qs}` : ''}`);
+    return getCachedSnapshot(`admin:/dashboard/summary${qs ? `?${qs}` : ''}`, { allowStale: true });
+  }
+
+  async getConfiguredDashboardSummary(branchId = 'ALL', widgets = [], options = {}) {
+    const params = new URLSearchParams();
+    if (branchId && branchId !== 'ALL') {
+      params.set('branchId', branchId);
+    }
+    if (Array.isArray(widgets) && widgets.length > 0) {
+      params.set('widgets', widgets.join(','));
+    }
+    const qs = params.toString();
+    return this.request(`/dashboard/summary${qs ? `?${qs}` : ''}`, options);
   }
 
   // CSV Export utility

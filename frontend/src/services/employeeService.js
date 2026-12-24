@@ -1,6 +1,14 @@
 import authService from './auth.js';
+import { cachedFetch, clearRequestCache, invalidateRequestCachePrefix } from '../utils/requestCache.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+function resolveEmployeeCachePolicy(endpoint) {
+  if (endpoint.startsWith('/overview')) return 'directory';
+  if (endpoint === '' || endpoint.startsWith('?')) return 'directory';
+  if (endpoint.startsWith('/options')) return 'staticConfig';
+  return null;
+}
 
 class EmployeeService {
   getAuthHeaders() {
@@ -15,23 +23,43 @@ class EmployeeService {
   }
 
   async request(endpoint, options = {}) {
-    const url = `${API_BASE_URL}/admin/employees${endpoint}`;
-    const headers = { ...this.getAuthHeaders(), ...options.headers };
-    if (options.body instanceof FormData) {
-      delete headers['Content-Type'];
-    }
+    const method = (options.method || 'GET').toUpperCase();
+    const cachePolicy = method === 'GET' && !options.skipCache ? resolveEmployeeCachePolicy(endpoint) : null;
 
-    const response = await fetch(url, { ...options, headers });
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      if (response.status === 401) {
-        authService.logout();
-        window.location.href = '/login';
+    const execute = async () => {
+      const url = `${API_BASE_URL}/admin/employees${endpoint}`;
+      const headers = { ...this.getAuthHeaders(), ...options.headers };
+      if (options.body instanceof FormData) {
+        delete headers['Content-Type'];
       }
-      throw new Error(data.message || `Request failed (${response.status})`);
+
+      const response = await fetch(url, { ...options, headers });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          clearRequestCache();
+          authService.logout();
+          window.location.href = '/login';
+        }
+        throw new Error(data.message || `Request failed (${response.status})`);
+      }
+
+      if (method !== 'GET' && !endpoint.startsWith('/check-duplicate')) {
+        invalidateRequestCachePrefix('employees:');
+        invalidateRequestCachePrefix('admin:/dashboard');
+      }
+      return data;
+    };
+
+    if (cachePolicy) {
+      return cachedFetch(`employees:${endpoint}`, execute, {
+        policy: cachePolicy,
+        forceRefresh: Boolean(options.forceRefresh),
+        onUpdate: options.onUpdate,
+      });
     }
-    return data;
+    return execute();
   }
 
   getNextEmployeeId() {
@@ -63,22 +91,22 @@ class EmployeeService {
     return this.request(`/biometric-devices/${deviceId}/users${qs ? `?${qs}` : ''}`);
   }
 
-  getOverview(params = {}) {
+  getOverview(params = {}, options = {}) {
     const clean = {};
     Object.entries(params).forEach(([k, v]) => {
       if (v !== undefined && v !== null && v !== '' && v !== 'ALL') clean[k] = v;
     });
     const qs = new URLSearchParams(clean).toString();
-    return this.request(`/overview${qs ? `?${qs}` : ''}`);
+    return this.request(`/overview${qs ? `?${qs}` : ''}`, options);
   }
 
-  listEmployees(params = {}) {
+  listEmployees(params = {}, options = {}) {
     const clean = {};
     Object.entries(params).forEach(([k, v]) => {
       if (v !== undefined && v !== null && v !== '' && v !== 'ALL') clean[k] = v;
     });
     const qs = new URLSearchParams(clean).toString();
-    return this.request(`${qs ? `?${qs}` : ''}`);
+    return this.request(`${qs ? `?${qs}` : ''}`, options);
   }
 
   getEmployee(id) {
