@@ -115,10 +115,11 @@ export const migrationService = {
     return handleRes(res);
   },
 
-  uploadSourceFile: async (sessionId, { file, category = 'MEMBERS', sheetName = '', headerRow = null, importAllSheets = false, allowDuplicateFile = false }) => {
+  uploadSourceFile: async (sessionId, { file, category = 'AUTO', autoDetectCategory, sheetName = '', headerRow = null, importAllSheets = false, allowDuplicateFile = false }) => {
     const form = new FormData();
     form.append('file', file);
     form.append('category', category);
+    form.append('autoDetectCategory', String(autoDetectCategory !== undefined ? autoDetectCategory : category === 'AUTO'));
     if (sheetName) form.append('sheetName', sheetName);
     if (headerRow) form.append('headerRow', String(headerRow));
     if (importAllSheets) form.append('importAllSheets', 'true');
@@ -131,12 +132,13 @@ export const migrationService = {
     return handleRes(res);
   },
 
-  uploadSourceFiles: async (sessionId, { files = [], category = 'MEMBERS', sheetName = '', headerRow = null, allowDuplicateFile = false }) => {
+  uploadSourceFiles: async (sessionId, { files = [], category = 'AUTO', autoDetectCategory, sheetName = '', headerRow = null, allowDuplicateFile = false }) => {
     const form = new FormData();
     for (const file of files) {
       form.append('files', file);
     }
     form.append('category', category);
+    form.append('autoDetectCategory', String(autoDetectCategory !== undefined ? autoDetectCategory : category === 'AUTO'));
     if (sheetName) form.append('sheetName', sheetName);
     if (headerRow) form.append('headerRow', String(headerRow));
     if (allowDuplicateFile) form.append('allowDuplicateFile', 'true');
