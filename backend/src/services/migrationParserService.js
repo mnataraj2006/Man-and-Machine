@@ -143,39 +143,51 @@ const parseFlexibleDate = (raw, preferredFormat = 'AUTO') => {
     }
   }
 
-  // DD-MMM-YYYY or DD MMM YYYY (e.g. 04-Dec-2026, 4 Jan 2027)
-  const dMonYMatch = s.match(/^(\d{1,2})[-\s/]([A-Za-z]{3,9})[-\s/](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  // DD-MMM-YYYY or DD MMM YYYY with optional time and AM/PM (e.g. 04-Dec-2026, 19-Jun-2025 07:52 AM)
+  const dMonYMatch = s.match(/^(\d{1,2})[-\s/]([A-Za-z]{3,9})[-\s/](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?)?$/i);
   if (dMonYMatch) {
-    const [, dStr, monStr, yStr, hh = '0', mm = '0', ss = '0'] = dMonYMatch;
+    const [, dStr, monStr, yStr, hh = '0', mm = '0', ss = '0', ampm = ''] = dMonYMatch;
     const month = MONTH_MAP[monStr.toLowerCase()];
     if (month !== undefined) {
       let year = Number(yStr);
       if (yStr.length === 2) year += year >= 70 ? 1900 : 2000;
       const day = Number(dStr);
+      let hour = Number(hh);
+      const meridiem = String(ampm || '').toUpperCase();
+      if (meridiem === 'PM' && hour < 12) hour += 12;
+      if (meridiem === 'AM' && hour === 12) hour = 0;
       if (day >= 1 && day <= 31) {
-        const dt = new Date(Date.UTC(year, month, day, Number(hh), Number(mm), Number(ss)) - 330 * 60000);
+        const dt = new Date(Date.UTC(year, month, day, hour, Number(mm), Number(ss)) - 330 * 60000);
         return Number.isNaN(dt.getTime()) ? null : dt;
       }
     }
   }
 
   // ISO YYYY-MM-DD or YYYY-MM-DD HH:mm:ss
-  const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?)?/i);
   if (isoMatch) {
-    const [, y, m, d, hh = '0', mm = '0', ss = '0'] = isoMatch;
-    const dt = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss)) - 330 * 60000);
+    const [, y, m, d, hh = '0', mm = '0', ss = '0', ampm = ''] = isoMatch;
+    let hour = Number(hh);
+    const meridiem = String(ampm || '').toUpperCase();
+    if (meridiem === 'PM' && hour < 12) hour += 12;
+    if (meridiem === 'AM' && hour === 12) hour = 0;
+    const dt = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d), hour, Number(mm), Number(ss)) - 330 * 60000);
     return Number.isNaN(dt.getTime()) ? null : dt;
   }
 
-  // DD/MM/YYYY or DD-MM-YYYY (Indian / regional default) or MM/DD/YYYY
-  const dmyMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  // DD/MM/YYYY or DD-MM-YYYY (Indian / regional default) or MM/DD/YYYY with optional AM/PM
+  const dmyMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?)?/i);
   if (dmyMatch) {
-    const [, p1, p2, y, hh = '0', mm = '0', ss = '0'] = dmyMatch;
+    const [, p1, p2, y, hh = '0', mm = '0', ss = '0', ampm = ''] = dmyMatch;
     const useMdy = preferredFormat === 'MM/DD/YYYY' || (Number(p2) > 12 && Number(p1) <= 12);
     const day = useMdy ? Number(p2) : Number(p1);
     const month = useMdy ? Number(p1) : Number(p2);
+    let hour = Number(hh);
+    const meridiem = String(ampm || '').toUpperCase();
+    if (meridiem === 'PM' && hour < 12) hour += 12;
+    if (meridiem === 'AM' && hour === 12) hour = 0;
     if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      const dt = new Date(Date.UTC(Number(y), month - 1, day, Number(hh), Number(mm), Number(ss)) - 330 * 60000);
+      const dt = new Date(Date.UTC(Number(y), month - 1, day, hour, Number(mm), Number(ss)) - 330 * 60000);
       return Number.isNaN(dt.getTime()) ? null : dt;
     }
   }

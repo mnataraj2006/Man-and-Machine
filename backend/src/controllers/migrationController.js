@@ -10,7 +10,7 @@ const {
   generateImportTemplate,
   neutralizeFormulaForExport,
 } = require('../services/migrationParserService');
-const { suggestColumnMappings } = require('../services/migrationColumnMapperService');
+const { suggestColumnMappings, FIELD_DEFINITIONS } = require('../services/migrationColumnMapperService');
 const {
   FINANCIAL_CATEGORIES,
   stageAndReconcileFinancialRows,
@@ -869,11 +869,19 @@ exports.updateMappingsAndConfig = async (req, res) => {
   }
 };
 
+exports.getFieldDefinitions = (req, res) => {
+  const raw = String(req.params.category || 'MEMBERS').toUpperCase();
+  const canonical = ['ACTIVE_MEMBERS', 'ALL_MEMBERS'].includes(raw) ? 'MEMBERS' : raw;
+  const fields = FIELD_DEFINITIONS[canonical] || FIELD_DEFINITIONS.MEMBERS || [];
+  return res.json({ success: true, category: raw, canonicalCategory: canonical, fields });
+};
+
 exports.listStagingRecords = async (req, res) => {
   try {
     const tenantId = getTenantId(req);
     const {
       category,
+      sourceId,
       matchStatus,
       validationStatus,
       executionStatus,
@@ -886,7 +894,8 @@ exports.listStagingRecords = async (req, res) => {
       limit = 25,
     } = req.query;
     const filter = { sessionId: req.params.id, tenantId };
-    if (category) filter.category = category;
+    if (category && category !== 'ALL') filter.category = category;
+    if (sourceId && sourceId !== 'ALL') filter.sourceId = String(sourceId);
     if (matchStatus) filter.matchStatus = matchStatus;
     if (validationStatus) filter.validationStatus = validationStatus;
     if (executionStatus) filter.executionStatus = executionStatus;

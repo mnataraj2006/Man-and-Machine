@@ -416,6 +416,13 @@ export const migrationService = {
   downloadTemplateUrl: (category, format = 'xlsx') =>
     `${BASE_URL}/migration/templates/${encodeURIComponent(category)}?format=${encodeURIComponent(format)}`,
 
+  getFieldDefinitions: async (category = 'MEMBERS') => {
+    const res = await fetch(`${BASE_URL}/migration/field-definitions/${encodeURIComponent(category)}`, {
+      headers: jsonHeaders(),
+    });
+    return handleRes(res);
+  },
+
   diagnoseStaleReferences: async () => {
     const res = await fetch(`${BASE_URL}/migration/stale-references/diagnose`, {
       headers: jsonHeaders(),

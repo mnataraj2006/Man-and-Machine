@@ -60,6 +60,7 @@ router.post('/reconcile-employee-pins/apply', migrationController.applyEmployeeP
 router.get('/stale-references/diagnose', migrationController.diagnoseStaleReferences);
 router.post('/stale-references/repair', migrationController.repairStaleReferences);
 router.get('/templates/:category', migrationController.downloadTemplate);
+router.get('/field-definitions/:category', migrationController.getFieldDefinitions);
 router.get('/presets', migrationController.listPresets);
 router.post('/presets', migrationController.savePreset);
 

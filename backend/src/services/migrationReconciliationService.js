@@ -235,7 +235,10 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, s
   let useOccurrence = false;
 
   if (effectiveCategory === 'PAYMENTS') {
-    if (normalized.transactionRef) {
+    const srcPayId = String(normalized.sourcePaymentId || '').trim().toUpperCase();
+    if (srcPayId) {
+      baseKey = `PAY:ID:${platformKey}:${srcPayId}`;
+    } else if (normalized.transactionRef) {
       baseKey = `PAY:REF:${platformKey}:${String(normalized.transactionRef).trim().toUpperCase()}`;
     } else {
       const dt = normalized.paymentDate ? new Date(normalized.paymentDate).toISOString().slice(0, 10) : '';
@@ -286,9 +289,11 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, s
   }
 
   const identityHash = crypto.createHash('sha256').update(canonical).digest('hex');
+  // Strictly source-row identity so mapping edits, overlapping files, and retries never collide on fingerprint.
+  // Logical cross-file deduplication uses sourceIdentityKey separately.
   const rowFingerprint = crypto
     .createHash('sha256')
-    .update(`${sourceId}:${rowIndex}:${canonical}`)
+    .update(`ROW:${sourceId}:${rowIndex}`)
     .digest('hex');
   return { sourceIdentityKey: identityHash, fingerprint: rowFingerprint };
 };
@@ -418,6 +423,23 @@ const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO'
     if (out.discountAmount !== undefined) out.discountAmount = normalizeCurrency(out.discountAmount);
     if (out.paidAmount !== undefined) out.paidAmount = normalizeCurrency(out.paidAmount);
     if (out.outstandingAmount !== undefined) out.outstandingAmount = normalizeCurrency(out.outstandingAmount);
+    // Reconcile DISCOUNTED AMT semantics: when exports store the final discounted price in DISCOUNTED AMT
+    // (i.e. paid + balance ≈ discountedAmount, while actual > discountedAmount), derive true discount = actual - discountedPrice.
+    if (
+      category === 'MEMBERSHIPS' &&
+      Number.isFinite(out.amount) &&
+      out.amount > 0 &&
+      Number.isFinite(out.discountAmount) &&
+      out.discountAmount > 0 &&
+      out.discountAmount <= out.amount &&
+      Number.isFinite(out.paidAmount) &&
+      Number.isFinite(out.outstandingAmount) &&
+      Math.abs(out.paidAmount + out.outstandingAmount - out.discountAmount) <= 1 &&
+      Math.abs(out.paidAmount + out.outstandingAmount - (out.amount - out.discountAmount)) > 1
+    ) {
+      out.finalDiscountedPrice = out.discountAmount;
+      out.discountAmount = Math.round((out.amount - out.discountAmount) * 100) / 100;
+    }
     if (out.paymentMethod !== undefined) out.paymentMethod = String(out.paymentMethod || '').trim().toUpperCase();
     if (out.transactionRef !== undefined) out.transactionRef = String(out.transactionRef || '').trim();
     if (out.membershipStatus) {
@@ -446,11 +468,33 @@ const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO'
       out.status = 'ACTIVE';
     }
   } else if (category === 'PAYMENTS') {
+    out.sourcePaymentId = String(out.sourcePaymentId || '').trim();
     out.paymentDate = parseFlexibleDate(out.paymentDate, dateFormat);
+    if (out.startDate) out.startDate = parseFlexibleDate(out.startDate, dateFormat);
+    if (out.expiryDate) out.expiryDate = parseFlexibleDate(out.expiryDate, dateFormat);
     out.amount = normalizeCurrency(out.amount);
     out.refundedAmount = normalizeCurrency(out.refundedAmount);
     out.outstandingAmount = normalizeCurrency(out.outstandingAmount);
-    out.paymentMethod = String(out.paymentMethod || 'CASH').trim().toUpperCase();
+    const rawMethod = String(out.paymentMethod || '').trim();
+    out.sourcePaymentMethodLabel = rawMethod;
+    const upperMethod = rawMethod.toUpperCase();
+    if (['GOOGLE PAY', 'GOOGLEPAY', 'GPAY', 'G-PAY', 'PHONEPE', 'PHONE PE', 'PAYTM', 'BHIM', 'UPI'].some((tok) => upperMethod.includes(tok))) {
+      out.paymentMethod = 'UPI';
+    } else if (['CREDIT CARD', 'CREDIT'].some((tok) => upperMethod.includes(tok))) {
+      out.paymentMethod = 'CREDIT_CARD';
+    } else if (['DEBIT CARD', 'DEBIT'].some((tok) => upperMethod.includes(tok))) {
+      out.paymentMethod = 'DEBIT_CARD';
+    } else if (['BANK', 'NEFT', 'RTGS', 'IMPS', 'TRANSFER'].some((tok) => upperMethod.includes(tok))) {
+      out.paymentMethod = 'BANK_TRANSFER';
+    } else if (upperMethod.includes('CHEQUE') || upperMethod.includes('CHECK')) {
+      out.paymentMethod = 'CHEQUE';
+    } else if (upperMethod.includes('CASH')) {
+      out.paymentMethod = 'CASH';
+    } else if (upperMethod.includes('ONLINE') || upperMethod.includes('RAZORPAY')) {
+      out.paymentMethod = 'ONLINE';
+    } else {
+      out.paymentMethod = upperMethod || 'OTHER';
+    }
     out.transactionRef = String(out.transactionRef || '').trim();
     const s = String(out.status || 'PAID').trim().toUpperCase();
     out.status = ['PAID', 'PENDING', 'REFUNDED', 'FAILED'].includes(s) ? s : 'PAID';
@@ -1534,7 +1578,7 @@ const stageAndReconcileSourceRows = async ({
     });
   }
 
-  // Idempotent bulk upsert by (tenantId, sessionId, fingerprint)
+  // Idempotent bulk upsert by (tenantId, sessionId, fingerprint) with safe E11000 handling on concurrent retries
   if (stagingDocs.length > 0) {
     const CHUNK = 1000;
     for (let start = 0; start < stagingDocs.length; start += CHUNK) {
@@ -1546,7 +1590,16 @@ const stageAndReconcileSourceRows = async ({
           upsert: true,
         },
       }));
-      await MigrationStagingRecord.bulkWrite(ops, { ordered: false });
+      try {
+        await MigrationStagingRecord.bulkWrite(ops, { ordered: false });
+      } catch (bulkErr) {
+        const writeErrors = bulkErr?.writeErrors || [];
+        const nonDupErrors = writeErrors.filter((we) => we?.code !== 11000);
+        if (nonDupErrors.length > 0 || (writeErrors.length === 0 && bulkErr?.code !== 11000)) {
+          throw bulkErr;
+        }
+        // Concurrent E11000 on identical source-row fingerprint is safely idempotent; proceed.
+      }
     }
   }
 
@@ -2647,6 +2700,8 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
     blockedRecords: 0,
     recordsToMigrate: 0,
     recordsToSkip: 0,
+    autoExcluded: 0,
+    manuallySkipped: 0,
     migratedCount: 0,
     failedCount: 0,
     byCategory: {},
@@ -2683,6 +2738,11 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
 
     if (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER') {
       summary.recordsToSkip += 1;
+      if (r.resolvedAt) {
+        summary.manuallySkipped += 1;
+      } else {
+        summary.autoExcluded += 1;
+      }
     }
 
     const wasConflict = Boolean(
@@ -2692,7 +2752,8 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
 
     if (r.validationStatus === 'INVALID') {
       summary.invalidRecords += 1;
-      if (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER') {
+      // Only count as resolved if an admin deliberately reviewed it (resolvedAt set) — NEVER auto-count INVALID as resolved!
+      if (r.resolvedAt && (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER')) {
         summary.resolvedConflicts += 1;
       } else {
         summary.blockedRecords += 1;
@@ -2702,7 +2763,7 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
     }
     if (r.validationStatus === 'DUPLICATE') {
       summary.duplicateRows += 1;
-      if (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER') {
+      if (r.resolvedAt && (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER')) {
         summary.resolvedConflicts += 1;
       } else if (r.resolutionAction === 'PENDING') {
         summary.needsReview += 1;
