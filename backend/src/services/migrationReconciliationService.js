@@ -222,8 +222,9 @@ const getLogicalCategoryFilter = (category = 'MEMBERS') => {
   return logical === 'MEMBERS' ? { $in: MEMBER_CATEGORY_GROUP } : logical;
 };
 
-const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, sourceId = '', rowIndex = 0 }) => {
+const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, sourceId = '', sourcePlatform = 'GENERIC_SPREADSHEET', rowIndex = 0 }) => {
   const effectiveCategory = getLogicalCategory(category);
+  const platformKey = String(sourcePlatform || 'GENERIC_SPREADSHEET').trim().toUpperCase();
   const memberKey = String(
     normalized.legacyMemberId || normalized.biometricPin || normalized.memberRef || normalized.phone || normalized.email || normalized.fullName || ''
   )
@@ -235,7 +236,7 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, s
 
   if (effectiveCategory === 'PAYMENTS') {
     if (normalized.transactionRef) {
-      baseKey = `PAY:REF:${String(normalized.transactionRef).trim().toUpperCase()}`;
+      baseKey = `PAY:REF:${platformKey}:${String(normalized.transactionRef).trim().toUpperCase()}`;
     } else {
       const dt = normalized.paymentDate ? new Date(normalized.paymentDate).toISOString().slice(0, 10) : '';
       baseKey = `PAY:CANON:${memberKey}:${dt}:${Number(normalized.amount || 0).toFixed(2)}:${normalized.paymentMethod || 'CASH'}`;
@@ -248,7 +249,7 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, s
   } else if (effectiveCategory === 'MEMBERSHIPS') {
     const srcMemId = String(normalized.sourceMembershipId || '').trim().toUpperCase();
     if (srcMemId) {
-      baseKey = `MS:ID:${srcMemId}`;
+      baseKey = `MS:ID:${platformKey}:${srcMemId}`;
     } else {
       const sDt = normalized.startDate ? new Date(normalized.startDate).toISOString().slice(0, 10) : '';
       const eDt = normalized.expiryDate ? new Date(normalized.expiryDate).toISOString().slice(0, 10) : '';
@@ -775,6 +776,7 @@ const stageAndReconcileSourceRows = async ({
       normalized,
       occurrenceMap,
       sourceId,
+      sourcePlatform: session.sourcePlatform || session.config?.sourcePlatform || 'GENERIC_SPREADSHEET',
       rowIndex: rowIdx,
     });
     return { rawRow, normalized, validationErrors, sourceIdentityKey, fingerprint, sourceRowNumber };

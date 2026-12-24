@@ -690,6 +690,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
   let maxNumericImported = 0;
 
   let totalCommittedOutboxEvents = 0;
+  const affectedMembershipClientIds = new Set();
 
   for (const category of CATEGORY_ORDER) {
     let hasMore = true;
@@ -1501,9 +1502,10 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             const status = evalStatus.status;
             const resolvedPlanName = plan?.name || d.planName;
             const sourceMembershipId = String(d.sourceMembershipId || '').trim();
+            const sourcePlatformKey = String(session.sourcePlatform || session.config?.sourcePlatform || 'GENERIC_SPREADSHEET').trim().toUpperCase();
             const memCanonicalKey = rec.sourceIdentityKey || rec.fingerprint;
             const memIdempotencyKey = sourceMembershipId
-              ? `mig-mem-id:${sourceMembershipId.toUpperCase()}`
+              ? `mig-mem-id:${sourcePlatformKey}:${sourceMembershipId.toUpperCase()}`
               : memCanonicalKey
                 ? `mig-mem:${memCanonicalKey}`
                 : undefined;
@@ -1512,7 +1514,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               tenantId,
               $or: [
                 ...(memIdempotencyKey ? [{ idempotencyKey: memIdempotencyKey }] : []),
-                ...(sourceMembershipId ? [{ sourceMembershipId }] : []),
+                ...(sourceMembershipId ? [{ sourceMembershipId, sourcePlatform: session.sourcePlatform || session.config?.sourcePlatform || '' }] : []),
                 {
                   clientProfileId: profile._id,
                   planName: resolvedPlanName,
@@ -1572,6 +1574,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             });
             rec.createdTargetModel = 'Membership';
             rec.createdTargetId = m._id;
+            affectedMembershipClientIds.add(String(profile._id));
           } else if (category === 'PAYMENTS') {
             if (session.config?.importHistoricalFinancials === false) {
               queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
@@ -2607,7 +2610,57 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
     }
   }
 
-  // Trigger durable background biometric provisioning ONCE after all DB batches finish
+  // Post-reconciliation biometric access evaluation:
+  // Enqueue durable MEMBER_BIOMETRIC_ACCESS_SYNC events for every member affected by imported MEMBERSHIPS
+  // (covers incremental membership imports & prevents premature VALID assignment before reconciliation completes).
+  if (affectedMembershipClientIds.size > 0 && session.config?.syncBiometricsAfterMigration !== false) {
+    const nowTs = new Date();
+    const accessSyncOps = Array.from(affectedMembershipClientIds).map((clientIdStr) => {
+      const idempotencyKey = `mig-bio-access:${String(session._id)}:${clientIdStr}`;
+      return {
+        updateOne: {
+          filter: {
+            tenantId,
+            eventType: 'MEMBER_BIOMETRIC_ACCESS_SYNC',
+            idempotencyKey,
+          },
+          update: {
+            $setOnInsert: {
+              tenantId,
+              eventType: 'MEMBER_BIOMETRIC_ACCESS_SYNC',
+              entityType: 'ClientProfile',
+              entityId: new mongoose.Types.ObjectId(clientIdStr),
+              idempotencyKey,
+              payload: {
+                sessionId: String(session._id),
+                clientId: clientIdStr,
+                branchId: destBranchId ? String(destBranchId) : null,
+                reason: 'MIGRATION_MEMBERSHIP_RECONCILED',
+                triggeredBy: actorUserId ? String(actorUserId) : null,
+              },
+              status: 'PENDING',
+              attemptCount: 0,
+              maxAttempts: 5,
+              nextRetryAt: nowTs,
+              leaseExpiresAt: null,
+              lockedBy: '',
+              lastError: '',
+              completedAt: null,
+              createdAt: nowTs,
+              updatedAt: nowTs,
+            },
+          },
+          upsert: true,
+        },
+      };
+    });
+    if (accessSyncOps.length > 0) {
+      await OutboxEvent.collection.bulkWrite(accessSyncOps, { ordered: false }).catch(() => {});
+      totalCommittedOutboxEvents += accessSyncOps.length;
+    }
+  }
+
+  // Trigger durable background biometric provisioning & access sync ONCE after all DB batches finish
   // so outbox writes never compete with bulk migration inserts.
   if (totalCommittedOutboxEvents > 0) {
     scheduleMigrationBiometricOutboxDispatch({
@@ -2943,7 +2996,7 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
       .select('deviceId biometricUserId subjectType clientProfileId employeeId')
       .lean(),
     BiometricDeviceSyncJob.find({ tenantId, $or: orTargetFilter })
-      .select('deviceId biometricUserId status responseStatus createdAt updatedAt')
+      .select('deviceId biometricUserId status responseStatus attemptCount createdAt updatedAt')
       .sort({ updatedAt: -1, createdAt: -1 })
       .lean(),
     BiometricEnrollment.find({ tenantId, $or: orTargetFilter })
@@ -2994,10 +3047,16 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
       });
     }
   }
-  const queued = syncJobs.filter((j) => j.status === 'PENDING').length;
+  const queued = syncJobs.filter((j) => j.status === 'PENDING' && Number(j.attemptCount || 0) === 0).length;
+  const retrying = syncJobs.filter((j) => j.status === 'PENDING' && Number(j.attemptCount || 0) > 0).length;
   const processing = syncJobs.filter((j) => j.status === 'SENT').length;
-  const acknowledged = syncJobs.filter((j) => ['ACKNOWLEDGED', 'VERIFIED'].includes(j.status)).length;
+  const acknowledgedOnly = syncJobs.filter((j) => j.status === 'ACKNOWLEDGED').length;
+  const verified = syncJobs.filter((j) => j.status === 'VERIFIED').length;
+  const acknowledged = acknowledgedOnly + verified;
   const failed = syncJobs.filter((j) => j.status === 'FAILED').length;
+  const blocked = syncJobs.filter((j) =>
+    ['IDENTITY_UNVERIFIED', 'IDENTITY_CONFLICT', 'PIN_MAPPING_CONFLICT'].includes(j.responseStatus)
+  ).length;
   // Individual subject-device association reconciliation (replaces aggregate count subtraction)
   const unprocessed = missingJobAssociations.length;
   const isEnrolledPhysical = (e) =>
@@ -3043,10 +3102,14 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
   return {
     totalAssociations: mappings,
     queued,
+    retrying,
     processing,
     synchronizing: processing,
     acknowledged,
+    acknowledgedOnly,
+    verified,
     failed,
+    blocked,
     unprocessed,
     missingJobAssociations: missingJobAssociations.slice(0, 25),
     outboxPending,
