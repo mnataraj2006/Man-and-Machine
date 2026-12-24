@@ -197,16 +197,24 @@ app.get('/api/health/ready', async (req, res) => {
   const mongoose = require('mongoose');
   const redisManager = require('./config/redis');
   const queueRegistry = require('./jobs/queueRegistry');
+  const { getQueueRedisHealth } = require('./jobs/queueRedis');
+  const distributedCache = require('./services/distributedCacheService');
   const { getAdapterStatus } = require('./services/socketService');
   const dbReady = mongoose.connection.readyState === 1;
   const redisHealth = await redisManager.getHealthSummary();
-  const queueHealth = typeof queueRegistry.getHealthSummary === 'function'
-    ? await Promise.resolve(queueRegistry.getHealthSummary()).catch(() => null)
-    : null;
-  const degraded = redisHealth.enabled && redisHealth.status !== redisManager.STATES.READY;
+  const [queueHealth, queueRedisHealth] = await Promise.all([
+    typeof queueRegistry.getHealthSummary === 'function'
+      ? Promise.resolve(queueRegistry.getHealthSummary()).catch(() => null)
+      : Promise.resolve(null),
+    getQueueRedisHealth().catch(() => null),
+  ]);
+  const cacheStats = distributedCache.getStats();
+  const degraded =
+    (redisHealth.enabled && redisHealth.status !== redisManager.STATES.READY) ||
+    (queueHealth?.enabled && !queueHealth.healthy);
   res.status(dbReady ? 200 : 503).json({
     success: dbReady,
-    degraded,
+    degraded: Boolean(degraded),
     database: dbReady ? 'CONNECTED' : 'DISCONNECTED',
     redis: {
       status: redisHealth.status,
@@ -214,8 +222,25 @@ app.get('/api/health/ready', async (req, res) => {
       flags: redisHealth.flags,
       lastLatencyMs: redisHealth.lastLatencyMs,
       socketAdapter: getAdapterStatus(),
+      cache: {
+        hitRatePct: cacheStats.hitRatePct,
+        hits: cacheStats.hits,
+        misses: cacheStats.misses,
+        localSize: cacheStats.localSize,
+      },
     },
     ...(queueHealth ? { bullmq: queueHealth } : {}),
+    ...(queueRedisHealth
+      ? {
+          queueRedis: {
+            enabled: queueRedisHealth.enabled,
+            status: queueRedisHealth.status,
+            sharedInstance: Boolean(queueRedisHealth.sharedInstance),
+            evictionSafe:
+              queueRedisHealth.evictionSafe !== undefined ? queueRedisHealth.evictionSafe : null,
+          },
+        }
+      : {}),
     release: getReleaseMetadata(),
   });
 });
@@ -408,26 +433,50 @@ app.get('/api/public/stats', async (req, res, next) => {
   }
 });
 
-// Invalidate scoped dashboard caches automatically after successful mutations
+// Domain-specific, tenant-scoped dashboard cache invalidation after successful mutations.
+// Never triggers global cross-tenant invalidation when tenantId is absent.
 app.use('/api', (req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
     res.on('finish', () => {
-      if (res.statusCode >= 200 && res.statusCode < 400) {
-        const p = req.originalUrl || '';
-        const tId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId || null;
-        if (p.startsWith('/api/admin') || p.startsWith('/api/biometric') || p.startsWith('/api/branches')) {
-          if (tId) {
-            dashboardCache.invalidateOnAttendance(tId);
-          } else {
-            dashboardCache.clearAllDashboardCache();
-          }
-        } else if (p.startsWith('/api/trainer')) {
-          dashboardCache.invalidateAdminDashboards(tId);
-          dashboardCache.invalidateTrainerDashboard(req.user?._id, tId);
+      if (res.statusCode < 200 || res.statusCode >= 400) return;
+      const p = String(req.originalUrl || '').split('?')[0];
+      const tId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId || null;
+      if (!tId) return; // Never wipe all tenants' caches on tenantless or public routes
+
+      // Skip mutations that do not alter dashboard business KPIs
+      if (
+        p.startsWith('/api/biometric/gymos-connect') ||
+        p.startsWith('/api/biometric/bridges/pairing-codes') ||
+        p.startsWith('/api/admin/dashboard/config') ||
+        p.startsWith('/api/admin/settings/invoice-print') ||
+        p.startsWith('/api/admin/settings/sms') ||
+        p.startsWith('/api/admin/settings/whatsapp')
+      ) {
+        return;
+      }
+
+      if (p.startsWith('/api/admin/attendance') || p.startsWith('/api/biometric/')) {
+        // Attendance & biometric device mutations affect admin, trainer, and client dashboards
+        dashboardCache.invalidateOnAttendance(tId);
+      } else if (
+        p.startsWith('/api/admin/clients') ||
+        p.startsWith('/api/admin/memberships') ||
+        p.startsWith('/api/admin/payments') ||
+        p.startsWith('/api/admin/finance') ||
+        p.startsWith('/api/admin/employees') ||
+        p.startsWith('/api/admin/trainers') ||
+        p.startsWith('/api/branches')
+      ) {
+        dashboardCache.invalidateAdminDashboards(tId);
+        if (p.startsWith('/api/admin/memberships') || p.startsWith('/api/admin/clients')) {
           dashboardCache.invalidateClientDashboard(null, tId);
-        } else if (p.startsWith('/api/client')) {
+        }
+      } else if (p.startsWith('/api/trainer')) {
+        dashboardCache.invalidateTrainerDashboard(req.user?._id, tId);
+      } else if (p.startsWith('/api/client')) {
+        dashboardCache.invalidateClientDashboard(req.user?._id, tId);
+        if (p.includes('attendance') || p.includes('check')) {
           dashboardCache.invalidateAdminDashboards(tId);
-          dashboardCache.invalidateClientDashboard(req.user?._id, tId);
         }
       }
     });

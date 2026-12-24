@@ -8,6 +8,8 @@ const redisManager = require('../config/redis');
 
 let io = null;
 let adapterStatus = 'IN_MEMORY';
+let adapterInitialized = false;
+let adapterReadyPromise = null;
 const ALLOWED_SOCKET_ROLES = ['GYM_OWNER', 'GYM_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'RECEPTIONIST'];
 const MAX_TOTAL_CONNECTIONS = Math.max(100, parseInt(process.env.SOCKET_MAX_TOTAL_CONNECTIONS, 10) || 5000);
 const MAX_TENANT_CONNECTIONS = Math.max(20, parseInt(process.env.SOCKET_MAX_CONNECTIONS_PER_TENANT, 10) || 500);
@@ -25,22 +27,29 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
     connectTimeout: 10000,
   });
 
-  // Attach Redis pub/sub adapter asynchronously when enabled (falls back safely to in-memory)
+  // Attach Redis pub/sub adapter asynchronously when enabled (guarded against duplicates)
   const redisCfg = redisManager.getConfig();
-  if (redisCfg.socketAdapterEnabled && redisCfg.url) {
-    redisManager
+  if (redisCfg.socketAdapterEnabled && redisCfg.url && !adapterInitialized) {
+    adapterInitialized = true;
+    adapterStatus = 'CONNECTING_REDIS';
+    adapterReadyPromise = redisManager
       .getPubSubClients()
       .then((clients) => {
         if (clients && io) {
           io.adapter(createAdapter(clients.pubClient, clients.subClient));
           adapterStatus = 'REDIS_ADAPTER';
+        } else {
+          adapterStatus = 'IN_MEMORY_FALLBACK';
         }
+        return adapterStatus;
       })
       .catch(() => {
         adapterStatus = 'IN_MEMORY_FALLBACK';
+        return adapterStatus;
       });
-  } else {
+  } else if (!adapterInitialized) {
     adapterStatus = 'IN_MEMORY';
+    adapterReadyPromise = Promise.resolve(adapterStatus);
   }
 
   // Authenticate every socket connection; enforce token revocation, active user, active tenant, and authorized role
@@ -164,8 +173,27 @@ const disconnectTenantSockets = (tenantId) => {
 const getIO = () => io;
 const getAdapterStatus = () => adapterStatus;
 
+const waitForAdapterReady = async (timeoutMs = 3500) => {
+  if (!adapterReadyPromise) return adapterStatus;
+  let timer;
+  try {
+    return await Promise.race([
+      adapterReadyPromise,
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(adapterStatus), timeoutMs);
+        if (timer.unref) timer.unref();
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 const closeSocketServer = async () => {
   tenantConnectionCounts.clear();
+  adapterInitialized = false;
+  adapterReadyPromise = null;
+  adapterStatus = 'IN_MEMORY';
   if (io) {
     await io.close();
     io = null;
@@ -222,6 +250,7 @@ module.exports = {
   initSocketServer,
   getIO,
   getAdapterStatus,
+  waitForAdapterReady,
   closeSocketServer,
   disconnectUserSockets,
   disconnectTenantSockets,

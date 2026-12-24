@@ -370,11 +370,40 @@ async function flushAll() {
   clearLocal();
   const cfg = redisManager.getConfig();
   const client = redisManager.getClient();
-  if (client && client.status === 'ready') {
-    const keys = await client.keys(`${cfg.keyPrefix}*`).catch(() => []);
-    if (keys.length > 0) {
-      await client.del(...keys).catch(() => {});
-    }
+  if (!client || client.status !== 'ready') return;
+
+  // Strictly scope deletion to application cache keys using non-blocking SCAN + UNLINK.
+  // Never deletes BullMQ queue keys, auth revocation keys (auth:minver:*), or rate-limit keys (rl:*).
+  const prefix = cfg.keyPrefix;
+  const protectedPrefixes = [`${prefix}rl:`, `${prefix}auth:`, `${prefix}platform:settings:`];
+  const pattern = `${prefix}*`;
+  let cursor = '0';
+  let iterations = 0;
+  const MAX_ITERATIONS = 500;
+
+  try {
+    do {
+      const [nextCursor, keys] = await client.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+      cursor = nextCursor;
+      iterations += 1;
+
+      const safeKeys = (keys || []).filter(
+        (k) =>
+          k.startsWith(prefix) &&
+          !protectedPrefixes.some((p) => k.startsWith(p)) &&
+          (k.includes(':dash:') || k.includes(':nsver:') || k.includes(':v1:') || k.includes(':v2:'))
+      );
+
+      if (safeKeys.length > 0) {
+        if (typeof client.unlink === 'function') {
+          await client.unlink(...safeKeys).catch(() => client.del(...safeKeys).catch(() => {}));
+        } else {
+          await client.del(...safeKeys).catch(() => {});
+        }
+      }
+    } while (cursor !== '0' && iterations < MAX_ITERATIONS);
+  } catch {
+    metrics.errors += 1;
   }
 }
 
