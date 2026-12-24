@@ -423,6 +423,23 @@ const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO'
     if (out.discountAmount !== undefined) out.discountAmount = normalizeCurrency(out.discountAmount);
     if (out.paidAmount !== undefined) out.paidAmount = normalizeCurrency(out.paidAmount);
     if (out.outstandingAmount !== undefined) out.outstandingAmount = normalizeCurrency(out.outstandingAmount);
+    // Reconcile DISCOUNTED AMT semantics: when exports store the final discounted price in DISCOUNTED AMT
+    // (i.e. paid + balance ≈ discountedAmount, while actual > discountedAmount), derive true discount = actual - discountedPrice.
+    if (
+      category === 'MEMBERSHIPS' &&
+      Number.isFinite(out.amount) &&
+      out.amount > 0 &&
+      Number.isFinite(out.discountAmount) &&
+      out.discountAmount > 0 &&
+      out.discountAmount <= out.amount &&
+      Number.isFinite(out.paidAmount) &&
+      Number.isFinite(out.outstandingAmount) &&
+      Math.abs(out.paidAmount + out.outstandingAmount - out.discountAmount) <= 1 &&
+      Math.abs(out.paidAmount + out.outstandingAmount - (out.amount - out.discountAmount)) > 1
+    ) {
+      out.finalDiscountedPrice = out.discountAmount;
+      out.discountAmount = Math.round((out.amount - out.discountAmount) * 100) / 100;
+    }
     if (out.paymentMethod !== undefined) out.paymentMethod = String(out.paymentMethod || '').trim().toUpperCase();
     if (out.transactionRef !== undefined) out.transactionRef = String(out.transactionRef || '').trim();
     if (out.membershipStatus) {

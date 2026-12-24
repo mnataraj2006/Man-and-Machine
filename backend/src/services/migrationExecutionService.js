@@ -822,14 +822,15 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           if (rec.resolutionAction === 'SKIP' || rec.resolutionAction === 'DEFER') {
             queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
             batchSkipped += 1;
-            return;
+            continue;
           }
           const d = rec.normalizedData || {};
+          const payMemberRef = d.legacyMemberId || d.memberRef || '';
           const profile = rec.matchedClientProfileId
             ? await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId }).lean()
-            : await resolveMemberProfile(d.memberRef);
+            : await resolveMemberProfile(payMemberRef);
           if (!profile) {
-            const payErr = `Member not found for payment reference "${d.memberRef}".`;
+            const payErr = `Member not found for payment reference "${payMemberRef}".`;
             const classified = classifyStagingFailure({ errorMessage: payErr, record: rec });
             queueStagingUpdate(rec._id, {
               executionStatus: 'FAILED',
@@ -849,9 +850,12 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             continue;
           }
           existingPaySet.add(idempotencyKey);
-          const txId = d.transactionRef
-            ? `MIG-${String(d.transactionRef).trim().toUpperCase()}`
-            : `MIG-${canonicalKey.slice(0, 24)}`;
+          const sourcePayId = String(d.sourcePaymentId || '').trim();
+          const txId = sourcePayId
+            ? `MIG-${sourcePayId.toUpperCase()}`
+            : d.transactionRef
+              ? `MIG-${String(d.transactionRef).trim().toUpperCase()}`
+              : `MIG-${canonicalKey.slice(0, 24)}`;
           const docId = new mongoose.Types.ObjectId();
           docsToInsert.push({
             _id: docId,
@@ -860,6 +864,11 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             clientProfileId: profile._id,
             userId: profile.userId || null,
             transactionId: txId,
+            sourcePaymentId: sourcePayId,
+            sourcePlatform: String(session.sourcePlatform || session.config?.sourcePlatform || '').trim(),
+            sourceOrigin: 'MIGRATED',
+            migrationSessionId: session._id,
+            sourcePaymentMethodLabel: String(d.sourcePaymentMethodLabel || '').trim(),
             idempotencyKey,
             description: `[Migrated] ${d.description || 'Historical payment'}`,
             amount: Number(d.amount || 0),
@@ -1687,20 +1696,28 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               batchSkipped += 1;
               return;
             }
+            const payMemberRef = d.legacyMemberId || d.memberRef || '';
             const profile = rec.matchedClientProfileId
               ? await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId }).lean()
-              : await resolveMemberProfile(d.memberRef);
-            if (!profile) throw new Error(`Member not found for payment reference "${d.memberRef}".`);
+              : await resolveMemberProfile(payMemberRef);
+            if (!profile) throw new Error(`Member not found for payment reference "${payMemberRef}".`);
 
             const canonicalKey = rec.sourceIdentityKey || rec.fingerprint;
             const idempotencyKey = `mig:${canonicalKey}`;
-            const txId = d.transactionRef
-              ? `MIG-${String(d.transactionRef).trim().toUpperCase()}`
-              : `MIG-${canonicalKey.slice(0, 24)}`;
+            const sourcePayId = String(d.sourcePaymentId || '').trim();
+            const txId = sourcePayId
+              ? `MIG-${sourcePayId.toUpperCase()}`
+              : d.transactionRef
+                ? `MIG-${String(d.transactionRef).trim().toUpperCase()}`
+                : `MIG-${canonicalKey.slice(0, 24)}`;
 
             const existingPay = await Payment.findOne({
               tenantId,
-              $or: [{ idempotencyKey }, { transactionId: txId }],
+              $or: [
+                { idempotencyKey },
+                { transactionId: txId },
+                ...(sourcePayId ? [{ sourcePaymentId: sourcePayId, sourcePlatform: String(session.sourcePlatform || session.config?.sourcePlatform || '').trim() }] : []),
+              ],
             }).lean();
             if (existingPay) {
               queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
@@ -1714,6 +1731,11 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               clientProfileId: profile._id,
               userId: profile.userId || null,
               transactionId: txId,
+              sourcePaymentId: sourcePayId,
+              sourcePlatform: String(session.sourcePlatform || session.config?.sourcePlatform || '').trim(),
+              sourceOrigin: 'MIGRATED',
+              migrationSessionId: session._id,
+              sourcePaymentMethodLabel: String(d.sourcePaymentMethodLabel || '').trim(),
               idempotencyKey,
               description: `[Migrated] ${d.description || 'Historical payment'}`,
               amount: Number(d.amount || 0),
