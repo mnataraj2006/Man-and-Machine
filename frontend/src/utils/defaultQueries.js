@@ -1,14 +1,50 @@
 /**
  * Centralized default query builders shared between destination pages and routePrefetch.js.
- * Ensures prefetch cache keys match destination page requests exactly.
+ * Reads saved sort preferences from sessionStorage so prefetch cache keys match
+ * destination page requests even after a user changes table sorting.
  */
 
+function readClientsSort() {
+  try {
+    const saved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('mm_members_sort_state') : null;
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      return {
+        sortBy: typeof parsed.sortBy === 'string' && parsed.sortBy ? parsed.sortBy : 'createdAt',
+        sortOrder: parsed.sortOrder === 'asc' || parsed.sortOrder === 'desc' ? parsed.sortOrder : 'desc',
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { sortBy: 'createdAt', sortOrder: 'desc' };
+}
+
+function readEmployeesSort() {
+  try {
+    const saved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('mm_employees_sort_state') : null;
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed?.active?.sortBy) {
+        return {
+          sortBy: parsed.active.sortBy,
+          sortOrder: parsed.active.sortOrder === 'asc' || parsed.active.sortOrder === 'desc' ? parsed.active.sortOrder : 'desc',
+        };
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { sortBy: 'createdAt', sortOrder: 'desc' };
+}
+
 export function buildDefaultClientsParams(branchId = 'ALL') {
+  const sort = readClientsSort();
   return {
     page: 1,
     limit: 25,
-    sortBy: 'createdAt',
-    sortOrder: 'desc',
+    sortBy: sort.sortBy,
+    sortOrder: sort.sortOrder,
     search: '',
     branchId: branchId || 'ALL',
     membershipStatus: 'ALL',
@@ -21,10 +57,11 @@ export function buildDefaultClientsParams(branchId = 'ALL') {
 }
 
 export function buildDefaultEmployeesParams(branchId = 'ALL') {
+  const sort = readEmployeesSort();
   return {
     branchId: branchId || 'ALL',
-    sortBy: 'createdAt',
-    sortOrder: 'desc',
+    sortBy: sort.sortBy,
+    sortOrder: sort.sortOrder,
     page: 1,
     limit: 15,
   };

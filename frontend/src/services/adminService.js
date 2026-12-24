@@ -190,6 +190,16 @@ class AdminService {
       }
       return fn(`admin:${endpoint}`, execute, cachePolicy);
     }
+    if (options.withMeta) {
+      const data = await execute();
+      return {
+        data,
+        isStale: false,
+        superseded: false,
+        fetchedAt: Date.now(),
+        source: 'NETWORK',
+      };
+    }
     return execute();
   }
 

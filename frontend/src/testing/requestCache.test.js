@@ -112,14 +112,21 @@ async function run() {
   assert.equal(slowRes.superseded, true, 'Older slow request must be marked superseded after forceRefresh');
   assert.equal(getCachedSnapshot('admin:/force')?.data?.v, 'FORCE_FRESH', 'forceRefresh value must not be overwritten by slower earlier request');
 
-  // 8. Promise ownership cleanup
+  // 8. Promise ownership cleanup + ordinary cachedFetch rejects superseded response
   let finishOld;
   const oldReq = cachedFetch('admin:/owner', () => new Promise((res) => { finishOld = res; }), { ttlMs: 5000 });
   invalidateRequestCachePrefix('admin:/owner');
   let finishNew;
   const newReq = cachedFetch('admin:/owner', () => new Promise((res) => { finishNew = res; }), { ttlMs: 5000 });
   finishOld({ v: 'OLD' });
-  await oldReq;
+  let oldSupersededErr = null;
+  try {
+    await oldReq;
+  } catch (err) {
+    oldSupersededErr = err;
+  }
+  assert.equal(oldSupersededErr?.code, 'REQUEST_SUPERSEDED', 'Ordinary cachedFetch must reject superseded response so caller cannot overwrite state');
+  assert.equal(oldSupersededErr?.name, 'AbortError');
   assert.equal(getRequestCacheStats().inFlight, 1, 'Old invalidated fetch cleanup must not remove newer in-flight promise');
   finishNew({ v: 'NEW' });
   await newReq;

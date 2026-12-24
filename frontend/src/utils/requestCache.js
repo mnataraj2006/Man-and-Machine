@@ -410,6 +410,13 @@ export async function cachedFetchWithMeta(key, fetcher, ttlOrOptions = 15000) {
 
 export async function cachedFetch(key, fetcher, ttlOrOptions = 15000) {
   const result = await cachedFetchWithMeta(key, fetcher, ttlOrOptions);
+  if (result.superseded) {
+    const err = new Error('Request was superseded by a newer request or cache invalidation.');
+    err.name = 'AbortError';
+    err.code = 'REQUEST_SUPERSEDED';
+    err.superseded = true;
+    throw err;
+  }
   return result.data;
 }
 
