@@ -55,23 +55,35 @@ export function formatBiometricSyncStatus(syncSummary) {
   if (!syncSummary || !syncSummary.status || syncSummary.status === 'NOT_STARTED') {
     return { label: 'Not started', tone: 'neutral' };
   }
-  const { status, acknowledged = 0, existingRetained = 0, failed = 0, queued = 0, processing = 0 } = syncSummary;
-  if (status === 'PARTIAL_FAILURE' || (failed > 0 && queued === 0 && processing === 0)) {
+  const {
+    status,
+    acknowledged = 0,
+    existingRetained = 0,
+    failed = 0,
+    queued = 0,
+    processing = 0,
+    outboxPending = 0,
+    outboxProcessing = 0,
+  } = syncSummary;
+  if (status === 'PARTIAL_FAILURE' || (failed > 0 && queued === 0 && processing === 0 && outboxPending === 0 && outboxProcessing === 0)) {
     if (acknowledged > 0 || existingRetained > 0) {
-      return { label: 'Partially synchronized', tone: 'warning' };
+      return { label: 'Some records require attention', tone: 'warning' };
     }
     return { label: 'Synchronization failed', tone: 'danger' };
   }
   if (status === 'FAILED') {
     return { label: 'Synchronization failed', tone: 'danger' };
   }
-  if (status === 'PENDING_SYNC' || queued > 0 || processing > 0) {
-    return { label: 'Synchronizing', tone: 'info' };
+  if (status === 'PENDING_SYNC' || queued > 0 || processing > 0 || outboxPending > 0 || outboxProcessing > 0) {
+    return { label: 'Synchronization pending', tone: 'info' };
+  }
+  if (status === 'SYNC_INCOMPLETE') {
+    return { label: 'Synchronization incomplete', tone: 'warning' };
   }
   if (status === 'COMPLETED') {
     return { label: 'Synchronized', tone: 'success' };
   }
-  return { label: status, tone: 'neutral' };
+  return { label: String(status).replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()), tone: 'neutral' };
 }
 
 export function toneClasses(tone) {

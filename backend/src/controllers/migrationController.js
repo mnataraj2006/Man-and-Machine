@@ -58,7 +58,7 @@ const {
 
 const getTenantId = (req) => req.user?.tenantId?._id || req.user?.tenantId || null;
 
-function computeReconciledCounts(session) {
+function computeReconciledCounts(session, excludedOverride = null) {
   const prog = session?.progress || {};
   const sourceTotal = Array.isArray(session?.sources)
     ? session.sources.reduce((sum, src) => sum + Number(src.rowCount || 0), 0)
@@ -67,9 +67,40 @@ function computeReconciledCounts(session) {
   const imported = Math.max(0, Number(prog.succeeded || 0));
   const failed = Math.max(0, Number(prog.failed || 0));
   const skipped = Math.max(0, Number(prog.skipped || 0));
-  const excluded = Math.max(0, Number(session?.previewSummary?.excludedCount || 0));
+  const rawExcluded =
+    excludedOverride !== null && excludedOverride !== undefined
+      ? Number(excludedOverride)
+      : Number(session?.previewSummary?.excludedCount || 0);
+  const excluded = Math.max(0, rawExcluded);
   const pending = Math.max(0, total - imported - failed - skipped - excluded);
-  return { total, imported, failed, skipped, excluded, pending };
+  const accounted = imported + failed + skipped + excluded;
+  const processingPct = total > 0 ? Math.round((Math.min(total, accounted) / total) * 10000) / 100 : 0;
+  const importSuccessRate = total > 0 ? Math.round((imported / total) * 10000) / 100 : 0;
+  return { total, imported, failed, skipped, excluded, pending, processingPct, importSuccessRate };
+}
+
+async function computeHistoricalExcludedCountsMap(sessions = []) {
+  const eligible = sessions.filter((s) => {
+    const isFinished = ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(s.status);
+    const missingExcluded = s?.previewSummary?.excludedCount === undefined || s?.previewSummary?.excludedCount === null;
+    if (!isFinished || !missingExcluded) return false;
+    const base = computeReconciledCounts(s);
+    return base.pending > 0;
+  });
+  const map = new Map();
+  if (eligible.length === 0) return map;
+  const rows = await MigrationStagingRecord.aggregate([
+    {
+      $match: {
+        sessionId: { $in: eligible.map((s) => s._id) },
+        executionStatus: 'PENDING',
+        validationStatus: { $in: ['DUPLICATE', 'INVALID', 'SKIPPED'] },
+      },
+    },
+    { $group: { _id: '$sessionId', count: { $sum: 1 } } },
+  ]);
+  for (const r of rows) map.set(String(r._id), r.count);
+  return map;
 }
 
 exports.getOverview = async (req, res) => {
@@ -81,9 +112,13 @@ exports.getOverview = async (req, res) => {
       .populate('createdBy', 'name email')
       .populate('branchId', 'name city')
       .lean();
+    const excludedMap = await computeHistoricalExcludedCountsMap(sessionsRaw);
     const sessions = sessionsRaw.map((s) => ({
       ...s,
-      reconciledCounts: computeReconciledCounts(s),
+      reconciledCounts: computeReconciledCounts(
+        s,
+        excludedMap.has(String(s._id)) ? excludedMap.get(String(s._id)) : null
+      ),
     }));
 
     const Employee = require('../models/Employee');
@@ -224,7 +259,14 @@ exports.getSession = async (req, res) => {
       .populate('branchId', 'name city')
       .lean();
     if (!sessionDoc) return res.status(404).json({ success: false, message: 'Migration session not found.' });
-    const session = { ...sessionDoc, reconciledCounts: computeReconciledCounts(sessionDoc) };
+    const excludedMap = await computeHistoricalExcludedCountsMap([sessionDoc]);
+    const session = {
+      ...sessionDoc,
+      reconciledCounts: computeReconciledCounts(
+        sessionDoc,
+        excludedMap.has(String(sessionDoc._id)) ? excludedMap.get(String(sessionDoc._id)) : null
+      ),
+    };
     res.json({ success: true, session });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });

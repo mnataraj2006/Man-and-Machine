@@ -351,16 +351,22 @@ export default function MigrationResultsPanel({
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
               <div className="p-2.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
                 <div className="text-[var(--text-muted)]">Total records</div>
-                <div className="text-base font-semibold text-[var(--text-primary)] mt-0.5">{totalCount || processedCount}</div>
+                <div className="text-base font-semibold tabular-nums text-[var(--text-primary)] mt-0.5">
+                  {session?.reconciledCounts?.total ?? (totalCount || processedCount)}
+                </div>
               </div>
-              <div className="p-2.5 rounded-md bg-emerald-50/60 border border-emerald-200/80">
-                <div className="text-emerald-700">Imported / Reconciled</div>
-                <div className="text-base font-semibold text-emerald-800 mt-0.5">{succeededCount}</div>
+              <div className="p-2.5 rounded-md bg-emerald-500/10 border border-emerald-500/30">
+                <div className="text-[var(--success)]">Imported / Reconciled</div>
+                <div className="text-base font-semibold tabular-nums text-[var(--success)] mt-0.5">
+                  {session?.reconciledCounts?.imported ?? succeededCount}
+                </div>
               </div>
               <div className="p-2.5 rounded-md bg-[var(--banner-warning-bg)] border border-[var(--banner-warning-border)]">
                 <div className="text-[var(--banner-warning-text)]">Skipped / Excluded</div>
                 <div className="text-base font-semibold tabular-nums text-[var(--banner-warning-text)] mt-0.5">
-                  {skippedCount + Number(session?.previewSummary?.excludedCount || 0)}
+                  {session?.reconciledCounts
+                    ? (session.reconciledCounts.skipped || 0) + (session.reconciledCounts.excluded || 0)
+                    : skippedCount + Number(session?.previewSummary?.excludedCount || 0)}
                 </div>
               </div>
               <button
@@ -376,25 +382,33 @@ export default function MigrationResultsPanel({
                   Failed records {failedCount > 0 ? '→' : ''}
                 </div>
                 <div className={`text-base font-semibold tabular-nums mt-0.5 ${failedCount > 0 ? 'text-[var(--danger)]' : 'text-[var(--text-primary)]'}`}>
-                  {failedCount}
+                  {session?.reconciledCounts?.failed ?? failedCount}
                 </div>
               </button>
               <div className="p-2.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
                 <div className="text-[var(--text-muted)]">Pending / Unprocessed</div>
-                <div className="text-base font-semibold text-[var(--text-primary)] mt-0.5">
-                  {Math.max(
-                    0,
-                    (totalCount || processedCount) -
-                      succeededCount -
-                      skippedCount -
-                      failedCount -
-                      Number(session?.previewSummary?.excludedCount || 0)
-                  )}
+                <div className="text-base font-semibold tabular-nums text-[var(--text-primary)] mt-0.5">
+                  {session?.reconciledCounts?.pending ??
+                    Math.max(
+                      0,
+                      (totalCount || processedCount) -
+                        succeededCount -
+                        skippedCount -
+                        failedCount -
+                        Number(session?.previewSummary?.excludedCount || 0)
+                    )}
                 </div>
               </div>
               <div className="p-2.5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
-                <div className="text-[var(--text-muted)]">Import progress</div>
-                <div className="text-base font-semibold text-[var(--text-primary)] mt-0.5">{pct}%</div>
+                <div className="text-[var(--text-muted)]">Processing / Success</div>
+                <div className="text-sm font-semibold tabular-nums text-[var(--text-primary)] mt-0.5">
+                  {session?.reconciledCounts?.processingPct ?? pct}%
+                  {session?.reconciledCounts?.importSuccessRate !== undefined && (
+                    <span className="text-[11px] font-normal text-[var(--text-muted)] ml-1.5">
+                      ({session.reconciledCounts.importSuccessRate}% imported)
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -426,14 +440,16 @@ export default function MigrationResultsPanel({
                 </button>
               </>
             ) : (() => {
-              const pendingOrUnprocessed = Math.max(
-                0,
-                (totalCount || processedCount) -
-                  succeededCount -
-                  skippedCount -
-                  failedCount -
-                  Number(session?.previewSummary?.excludedCount || 0)
-              );
+              const pendingOrUnprocessed =
+                session?.reconciledCounts?.pending ??
+                Math.max(
+                  0,
+                  (totalCount || processedCount) -
+                    succeededCount -
+                    skippedCount -
+                    failedCount -
+                    Number(session?.previewSummary?.excludedCount || 0)
+                );
               if (pendingOrUnprocessed > 0) {
                 return (
                   <span className="text-xs text-[var(--warning)] font-medium">

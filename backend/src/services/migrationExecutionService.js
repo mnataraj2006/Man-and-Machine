@@ -2839,8 +2839,10 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
     ...(employeeIds.length > 0 ? [{ employeeId: { $in: employeeIds } }] : []),
   ];
 
-  const [mappings, rawSyncJobs, enrollments, outboxCounts] = await Promise.all([
-    BiometricUserMapping.countDocuments({ tenantId, status: 'ACTIVE', $or: orTargetFilter }),
+  const [mappingDocs, rawSyncJobs, enrollments, outboxCounts] = await Promise.all([
+    BiometricUserMapping.find({ tenantId, status: 'ACTIVE', $or: orTargetFilter })
+      .select('deviceId biometricUserId subjectType clientProfileId employeeId')
+      .lean(),
     BiometricDeviceSyncJob.find({ tenantId, $or: orTargetFilter })
       .select('deviceId biometricUserId status responseStatus createdAt updatedAt')
       .sort({ updatedAt: -1, createdAt: -1 })
@@ -2879,11 +2881,26 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
   }
   const syncJobs = Array.from(syncJobsByAssoc.values());
 
+  const mappings = mappingDocs.length;
+  const missingJobAssociations = [];
+  for (const m of mappingDocs) {
+    const key = `${String(m.deviceId || '')}:${String(m.biometricUserId || '').trim()}`;
+    if (!syncJobsByAssoc.has(key)) {
+      missingJobAssociations.push({
+        deviceId: m.deviceId,
+        biometricUserId: m.biometricUserId,
+        subjectType: m.subjectType || 'CLIENT',
+        clientProfileId: m.clientProfileId || null,
+        employeeId: m.employeeId || null,
+      });
+    }
+  }
   const queued = syncJobs.filter((j) => j.status === 'PENDING').length;
   const processing = syncJobs.filter((j) => j.status === 'SENT').length;
   const acknowledged = syncJobs.filter((j) => ['ACKNOWLEDGED', 'VERIFIED'].includes(j.status)).length;
   const failed = syncJobs.filter((j) => j.status === 'FAILED').length;
-  const unprocessed = Math.max(0, mappings - syncJobs.length);
+  // Individual subject-device association reconciliation (replaces aggregate count subtraction)
+  const unprocessed = missingJobAssociations.length;
   const isEnrolledPhysical = (e) =>
     e.faceEnrollmentStatus === 'ENROLLED' || e.fingerprintEnrollmentStatus === 'ENROLLED';
   const existingRetained = enrollments.filter(
@@ -2932,6 +2949,7 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
     acknowledged,
     failed,
     unprocessed,
+    missingJobAssociations: missingJobAssociations.slice(0, 25),
     outboxPending,
     outboxProcessing,
     outboxCompleted,
