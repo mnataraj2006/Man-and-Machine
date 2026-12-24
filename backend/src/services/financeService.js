@@ -1276,7 +1276,7 @@ const approveCashPayment = async (paymentId, adminUser, { notes = '' } = {}) => 
         },
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!updatedPayment) {
@@ -1387,7 +1387,7 @@ const rejectCashPayment = async (paymentId, adminUser, { reason = '' } = {}) => 
         },
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!updatedPayment) {

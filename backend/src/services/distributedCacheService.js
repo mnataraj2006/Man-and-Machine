@@ -55,17 +55,24 @@ async function getNamespaceVersion(namespace) {
 
   const cfg = redisManager.getConfig();
   const client = redisManager.getClient();
+  const localFloor = localGenerations.get(namespace) || 0;
   if (cfg.cacheEnabled && client && client.status === 'ready') {
     try {
-      const v = Number((await client.get(`${cfg.keyPrefix}nsver:${namespace}`)) || 0);
-      nsMemCache.set(namespace, { version: v, fetchedAt: Date.now() });
-      localGenerations.set(namespace, v);
-      return v;
+      const redisVer = Number((await client.get(`${cfg.keyPrefix}nsver:${namespace}`)) || 0);
+      // Never regress below the highest known local generation (protects against Redis eviction of nsver:*)
+      const effectiveVer = Math.max(redisVer, localFloor);
+      if (effectiveVer > redisVer) {
+        // Re-sync evicted counter monotonically on Redis best-effort
+        client.set(`${cfg.keyPrefix}nsver:${namespace}`, String(effectiveVer)).catch(() => {});
+      }
+      nsMemCache.set(namespace, { version: effectiveVer, fetchedAt: Date.now() });
+      localGenerations.set(namespace, effectiveVer);
+      return effectiveVer;
     } catch {
       metrics.errors += 1;
     }
   }
-  return localGenerations.get(namespace) || 0;
+  return localFloor;
 }
 
 async function incrNamespaceVersion(namespace) {
@@ -169,14 +176,25 @@ async function get(key, { useL1 = false, swrMs = 0 } = {}) {
   return null;
 }
 
-async function set(key, value, ttlMs = 30000, { l1TtlMs = 2500, swrMs = 0 } = {}) {
+async function set(
+  key,
+  value,
+  ttlMs = 30000,
+  { l1TtlMs = 2500, swrMs = 0, maxPayloadBytes = MAX_PAYLOAD_BYTES } = {}
+) {
   let serialized;
   try {
     serialized = JSON.stringify(value);
   } catch {
     return false;
   }
-  if (Buffer.byteLength(serialized, 'utf8') > MAX_PAYLOAD_BYTES) {
+  const effectiveMaxBytes = Math.min(
+    MAX_PAYLOAD_BYTES,
+    Number.isFinite(Number(maxPayloadBytes)) && Number(maxPayloadBytes) > 0
+      ? Number(maxPayloadBytes)
+      : MAX_PAYLOAD_BYTES
+  );
+  if (Buffer.byteLength(serialized, 'utf8') > effectiveMaxBytes) {
     metrics.evictedOrOversized += 1;
     return false;
   }
@@ -264,18 +282,34 @@ async function getOrSet(
     distributedLock = false,
     lockTtlMs = 8000,
     lockWaitMs = 450,
+    maxPayloadBytes = MAX_PAYLOAD_BYTES,
+    onOutcome = null,
   } = {}
 ) {
+  const report = (outcome) => {
+    if (typeof onOutcome === 'function') {
+      try { onOutcome(outcome); } catch {}
+    }
+  };
+
+  // Emergency complete cache bypass (skips both L1 and Redis L2)
+  if (process.env.CACHE_BYPASS_ALL === 'true') {
+    report('BYPASS');
+    return fetcher();
+  }
+
   if (useL1) {
     const l1 = getLocalEntry(key, { allowStale: swrMs > 0 });
     if (l1 && !l1.isStale) {
       metrics.hits += 1;
       metrics.localHits += 1;
+      report('L1_HIT');
       return l1.value;
     }
     if (l1 && l1.isStale) {
       metrics.hits += 1;
       metrics.swrHits += 1;
+      report('SWR_HIT');
       // Trigger non-blocking background refresh
       if (!inFlight.has(key)) {
         const bg = (async () => {
@@ -284,7 +318,7 @@ async function getOrSet(
           if (fresh !== undefined && fresh !== null) {
             const endGen = namespace ? await getNamespaceVersion(namespace) : null;
             if (startGen === endGen) {
-              await set(key, fresh, ttlMs, { l1TtlMs, swrMs });
+              await set(key, fresh, ttlMs, { l1TtlMs, swrMs, maxPayloadBytes });
             }
           }
         })()
@@ -299,11 +333,13 @@ async function getOrSet(
   const existing = await get(key, { useL1: false });
   if (existing !== null) {
     if (useL1) setLocal(key, existing, ttlMs, { l1TtlMs, swrMs });
+    report('L2_HIT');
     return existing;
   }
 
   if (inFlight.has(key)) {
     metrics.stampedeCoalesced += 1;
+    report('COALESCED');
     return inFlight.get(key);
   }
 
@@ -320,6 +356,7 @@ async function getOrSet(
           const populated = await get(key, { useL1: false });
           if (populated !== null) {
             if (useL1) setLocal(key, populated, ttlMs, { l1TtlMs, swrMs });
+            report('L2_HIT');
             return populated;
           }
         }
@@ -332,8 +369,13 @@ async function getOrSet(
       if (val !== undefined && val !== null) {
         const endGen = namespace ? await getNamespaceVersion(namespace) : null;
         if (startGen === endGen) {
-          await set(key, val, ttlMs, { l1TtlMs, swrMs });
+          const stored = await set(key, val, ttlMs, { l1TtlMs, swrMs, maxPayloadBytes });
+          report(stored ? 'MISS' : 'OVERSIZED');
+        } else {
+          report('MISS');
         }
+      } else {
+        report('MISS');
       }
       return val;
     } finally {

@@ -2606,7 +2606,7 @@ const recordBridgeHeartbeat = async (payload = {}) => {
   return AdmsBridgeState.findOneAndUpdate(
     { tenantId: cleanTenantId, bridgeId: String(bridgeId || 'default').trim() },
     { $set: update },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 };
 
@@ -2632,7 +2632,7 @@ const recordUnregisteredAdmsAttempt = async ({
         lastError: `Unregistered device serial "${cleanSn}" (${requestPath || 'ADMS'}) rejected with 404.`,
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 };
 

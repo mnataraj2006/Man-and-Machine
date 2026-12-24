@@ -190,15 +190,19 @@ async function closeAll() {
   status = STATES.DISABLED;
   await Promise.allSettled(
     clients.map((c) => {
+      // Remove listeners that might re-emit during forced teardown
       if (c.status === 'ready') {
         return c.quit().catch(() => {
-          if (c.status !== 'end') {
+          if (c.status !== 'end' && c.status !== 'close') {
             try { c.disconnect(false); } catch {}
           }
         });
       }
-      if (c.status !== 'end') {
-        try { c.disconnect(false); } catch {}
+      if (c.status !== 'end' && c.status !== 'close') {
+        try {
+          c.removeAllListeners('reconnecting');
+          c.disconnect(false);
+        } catch {}
       }
       return Promise.resolve();
     })

@@ -500,9 +500,14 @@ app.use('/api', (req, res, next) => {
       } else if (p.startsWith('/api/admin/employees') || p.startsWith('/api/admin/trainers')) {
         invalidateDomains(['EMPLOYEE_STATS'], tId);
         dashboardCache.invalidateAdminDashboards(tId);
-      } else if (p.startsWith('/api/admin/migration')) {
+      } else if (
+        p.startsWith('/api/migration') &&
+        !p.includes('/preview') &&
+        !p.includes('/validate') &&
+        !p.includes('/analyze')
+      ) {
         invalidateDomains(
-          ['MEMBER_STATS', 'EMPLOYEE_STATS', 'MEMBERSHIP_SUMMARY', 'FINANCE_SUMMARY', 'ATTENDANCE_SUMMARY'],
+          ['MEMBER_STATS', 'EMPLOYEE_STATS', 'MEMBERSHIP_SUMMARY', 'FINANCE_SUMMARY', 'ATTENDANCE_SUMMARY', 'BRANCHES'],
           tId
         );
         dashboardCache.invalidateAdminDashboards(tId);

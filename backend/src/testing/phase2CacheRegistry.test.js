@@ -108,8 +108,44 @@ async function run() {
     assert.ok(stats.MEMBERSHIP_PLANS.hits >= 2, 'Expected hits recorded for MEMBERSHIP_PLANS');
     assert.ok(stats.MEMBERSHIP_PLANS.invalidations >= 1, 'Expected invalidation recorded');
 
-    // 7. Verify safe flushAll (positive allowlist, preserves nsver & non-cache keys)
+    // 7. Verify per-domain maxPayloadBytes enforcement (128KB for BRANCHES)
+    const oversizedBlob = 'x'.repeat(140 * 1024);
+    const overRes = await cacheRegistry.getOrSetDomain(
+      'BRANCHES',
+      { tenantId: 'tenantBig', branchScope: 'ALL', params: { size: 'big' } },
+      async () => ({ data: oversizedBlob })
+    );
+    assert.equal(overRes.data.length, 140 * 1024, 'Oversized response must still be returned to caller');
+    assert.ok(cacheRegistry.getRegistryStats().BRANCHES.oversized >= 1, 'Oversized payload must be counted per domain');
+
+    // 8. Verify namespace generation eviction safety (never regress below localFloor)
+    await cacheRegistry.getOrSetDomain(
+      'MEMBER_STATS',
+      { tenantId: 'tenantEvict', branchScope: 'ALL', params: {} },
+      async () => ({ count: 100 })
+    );
+    await cacheRegistry.invalidateDomain('MEMBER_STATS', 'tenantEvict');
+    // Simulate Redis evicting nsver:* counter while old key could still exist
     const client = redisManager.getClient();
+    await client.del('gymos:phase2test:nsver:member_stats:tenantEvict');
+    const afterEvict = await cacheRegistry.getOrSetDomain(
+      'MEMBER_STATS',
+      { tenantId: 'tenantEvict', branchScope: 'ALL', params: {} },
+      async () => ({ count: 101 })
+    );
+    assert.equal(afterEvict.count, 101, 'Evicted nsver counter must never regress to stale generation');
+
+    // 9. Verify emergency complete bypass (CACHE_BYPASS_ALL skips L1 & L2)
+    process.env.CACHE_BYPASS_ALL = 'true';
+    const bypassRes = await cacheRegistry.getOrSetDomain(
+      'FINANCE_SUMMARY',
+      { tenantId: 'tenantA', branchScope: 'ALL', params: { range: 'month' } },
+      async () => ({ collected: 77777 })
+    );
+    assert.equal(bypassRes.collected, 77777, 'CACHE_BYPASS_ALL must skip both L1 and L2');
+    delete process.env.CACHE_BYPASS_ALL;
+
+    // 10. Verify safe flushAll (positive allowlist, preserves nsver & non-cache keys)
     await client.set('gymos:phase2test:rl:login:1.2.3.4', '3', 'EX', 60);
     await client.set('gymos:phase2test:auth:minver:u1', '2', 'EX', 60);
     const flushRes = await distributedCache.flushAll();

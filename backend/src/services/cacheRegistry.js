@@ -101,8 +101,24 @@ const CACHE_POLICIES = {
 // Fixed-cardinality per-resource observability counters (no tenant/user/PII labels)
 const resourceStats = {};
 for (const key of Object.keys(CACHE_POLICIES)) {
-  resourceStats[key] = { hits: 0, misses: 0, invalidations: 0 };
+  resourceStats[key] = {
+    hits: 0,
+    l1Hits: 0,
+    l2Hits: 0,
+    swrHits: 0,
+    misses: 0,
+    coalesced: 0,
+    bypasses: 0,
+    oversized: 0,
+    invalidations: 0,
+  };
 }
+
+const PUBLIC_OR_PLATFORM_POLICIES = new Set([
+  'BIOMETRIC_CATALOG',
+  'PLATFORM_OVERVIEW',
+  'PLATFORM_ANALYTICS',
+]);
 
 function getPolicy(policyKey) {
   const policy = CACHE_POLICIES[policyKey];
@@ -122,12 +138,29 @@ function getNamespace(policyKey, tenantId = null) {
 
 async function getOrSetDomain(
   policyKey,
-  { tenantId = 'GLOBAL', branchScope = 'ALL', roleScope = null, params = {} } = {},
+  { tenantId = null, branchScope = 'ALL', roleScope = null, params = {} } = {},
   fetcher
 ) {
   const policy = getPolicy(policyKey);
-  // Enforce strict isolation: Platform policies can never share tenant namespaces
-  const effectiveTenant = policyKey.startsWith('PLATFORM_') ? 'PLATFORM' : String(tenantId || 'GLOBAL');
+  const stat = resourceStats[policyKey];
+
+  // Emergency complete bypass (skips both L1 and Redis L2)
+  if (process.env.CACHE_BYPASS_ALL === 'true') {
+    if (stat) stat.bypasses += 1;
+    return fetcher();
+  }
+
+  // Never allow tenant-scoped policies to silently fall back to GLOBAL when tenantId is missing
+  if (!PUBLIC_OR_PLATFORM_POLICIES.has(policyKey) && (!tenantId || String(tenantId) === 'GLOBAL')) {
+    if (stat) stat.bypasses += 1;
+    return fetcher();
+  }
+
+  const effectiveTenant = policyKey.startsWith('PLATFORM_')
+    ? 'PLATFORM'
+    : policyKey === 'BIOMETRIC_CATALOG'
+      ? 'GLOBAL'
+      : String(tenantId);
   const ns = getNamespace(policyKey, effectiveTenant);
   const ver = await distributedCache.getNamespaceVersion(ns);
 
@@ -140,22 +173,36 @@ async function getOrSetDomain(
     params: keyParams,
   });
 
-  const beforeHits = distributedCache.getStats().hits;
-  const result = await distributedCache.getOrSet(fullKey, policy.ttlMs, fetcher, {
+  return distributedCache.getOrSet(fullKey, policy.ttlMs, fetcher, {
     namespace: ns,
     useL1: true,
     l1TtlMs: policy.l1TtlMs,
     swrMs: policy.swrMs,
     distributedLock: policy.distributedLock,
+    maxPayloadBytes: policy.maxPayloadBytes,
+    onOutcome: (outcome) => {
+      if (!stat) return;
+      if (outcome === 'L1_HIT') {
+        stat.hits += 1;
+        stat.l1Hits += 1;
+      } else if (outcome === 'L2_HIT') {
+        stat.hits += 1;
+        stat.l2Hits += 1;
+      } else if (outcome === 'SWR_HIT') {
+        stat.hits += 1;
+        stat.swrHits += 1;
+      } else if (outcome === 'COALESCED') {
+        stat.coalesced += 1;
+      } else if (outcome === 'OVERSIZED') {
+        stat.misses += 1;
+        stat.oversized += 1;
+      } else if (outcome === 'BYPASS') {
+        stat.bypasses += 1;
+      } else {
+        stat.misses += 1;
+      }
+    },
   });
-  const afterHits = distributedCache.getStats().hits;
-
-  if (resourceStats[policyKey]) {
-    if (afterHits > beforeHits) resourceStats[policyKey].hits += 1;
-    else resourceStats[policyKey].misses += 1;
-  }
-
-  return result;
 }
 
 function invalidateDomain(policyKey, tenantId = null) {
