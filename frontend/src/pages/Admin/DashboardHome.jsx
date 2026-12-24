@@ -192,16 +192,38 @@ export default function DashboardHome({ onNavigate }) {
   const hasFinanceFeature = hasFeature ? hasFeature('FINANCIAL_ANALYTICS') : true;
   const hasWhatsappFeature = hasFeature ? hasFeature('WHATSAPP_NOTIFICATIONS') : false;
 
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [range, setRange] = useState('thisMonth');
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
-  const [data, setData] = useState(null);
-  const [configuredSummary, setConfiguredSummary] = useState(null);
+
+  const initialOverviewSnap = useMemo(
+    () => adminService.getDashboardSnapshot(selectedBranch, 'thisMonth'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const initialSummarySnap = useMemo(
+    () => adminService.getConfiguredDashboardSummarySnapshot(selectedBranch),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  const [loading, setLoading] = useState(!initialOverviewSnap?.data);
+  const [refreshing, setRefreshing] = useState(Boolean(initialOverviewSnap?.isStale));
+  const [data, setData] = useState(initialOverviewSnap?.data || null);
+  const [configuredSummary, setConfiguredSummary] = useState(initialSummarySnap?.data || null);
   const [error, setError] = useState(null);
   const [whatsappSummary, setWhatsappSummary] = useState(null);
-  const [lastUpdated, setLastUpdated] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(initialOverviewSnap?.data ? new Date() : null);
+  const [isStaleSnapshot, setIsStaleSnapshot] = useState(Boolean(initialOverviewSnap?.isStale));
+  const activeScopeRef = useRef({ branch: selectedBranch, range: 'thisMonth', customStart: '', customEnd: '' });
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Dashboard Customization popover
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -233,34 +255,87 @@ export default function DashboardHome({ onNavigate }) {
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
-      if (isBackground) setRefreshing(true);
-      else setLoading(true);
-      setError(null);
+      const scopeToken = { branch: selectedBranch, range, customStart, customEnd };
+      activeScopeRef.current = scopeToken;
+      const isSameActiveScope = () =>
+        isMountedRef.current &&
+        !controller.signal.aborted &&
+        activeScopeRef.current.branch === scopeToken.branch &&
+        activeScopeRef.current.range === scopeToken.range &&
+        activeScopeRef.current.customStart === scopeToken.customStart &&
+        activeScopeRef.current.customEnd === scopeToken.customEnd;
 
-      try {
-        const [res, summaryRes, waRes] = await Promise.all([
-          adminService.getDashboardOverview(selectedBranch, range, {
+      const existingSnap = !skipCache
+        ? adminService.getDashboardSnapshot(selectedBranch, range, {
             startDate: range === 'custom' ? customStart : undefined,
             endDate: range === 'custom' ? customEnd : undefined,
-            signal: controller.signal,
-            skipCache,
-          }),
-          adminService.getConfiguredDashboardSummary(selectedBranch).catch(() => null),
-          hasWhatsappFeature
-            ? whatsappService.summary().catch(() => ({ summary: null }))
-            : Promise.resolve({ summary: null }),
-        ]);
+          })
+        : null;
 
-        if (controller.signal.aborted) return;
+      if (existingSnap?.data && !isBackground) {
+        setData(existingSnap.data);
+        setIsStaleSnapshot(Boolean(existingSnap.isStale));
+        setLoading(false);
+        setRefreshing(Boolean(existingSnap.isStale));
+      } else if (isBackground || existingSnap?.data) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setError(null);
+
+      // Independent secondary fetches: never block primary overview paint
+      adminService
+        .getConfiguredDashboardSummary(selectedBranch, [], {
+          skipCache,
+          onUpdate: (freshSummary) => {
+            if (isSameActiveScope()) setConfiguredSummary(freshSummary);
+          },
+        })
+        .then((summaryRes) => {
+          if (isSameActiveScope() && summaryRes) setConfiguredSummary(summaryRes);
+        })
+        .catch(() => {});
+
+      if (hasWhatsappFeature) {
+        whatsappService
+          .summary()
+          .then((waRes) => {
+            if (isSameActiveScope()) setWhatsappSummary(waRes?.summary || null);
+          })
+          .catch(() => {});
+      } else {
+        setWhatsappSummary(null);
+      }
+
+      try {
+        const res = await adminService.getDashboardOverview(selectedBranch, range, {
+          startDate: range === 'custom' ? customStart : undefined,
+          endDate: range === 'custom' ? customEnd : undefined,
+          signal: controller.signal,
+          skipCache,
+          forceRefresh: skipCache,
+          onUpdate: (freshOverview) => {
+            if (isSameActiveScope()) {
+              setData(freshOverview);
+              setIsStaleSnapshot(false);
+              setLastUpdated(new Date());
+              setRefreshing(false);
+            }
+          },
+        });
+
+        if (!isSameActiveScope()) return;
         setData(res);
-        setConfiguredSummary(summaryRes);
-        setWhatsappSummary(waRes?.summary || null);
+        setIsStaleSnapshot(false);
         setLastUpdated(new Date());
       } catch (err) {
         if (err?.name === 'AbortError' || controller.signal.aborted) return;
-        setError(err.message || 'Failed to load dashboard metrics');
+        if (isSameActiveScope()) {
+          setError(err.message || 'Failed to load dashboard metrics');
+        }
       } finally {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && isMountedRef.current) {
           setLoading(false);
           setRefreshing(false);
         }
@@ -269,17 +344,30 @@ export default function DashboardHome({ onNavigate }) {
     [selectedBranch, range, customStart, customEnd, hasWhatsappFeature]
   );
 
-  // Clear stale scope immediately on branch switch
+  // Swap immediately to target branch's cached snapshot (or clear if absent) on branch switch
   useEffect(() => {
-    setData(null);
+    const branchSnap = adminService.getDashboardSnapshot(selectedBranch, range, {
+      startDate: range === 'custom' ? customStart : undefined,
+      endDate: range === 'custom' ? customEnd : undefined,
+    });
+    const summarySnap = adminService.getConfiguredDashboardSummarySnapshot(selectedBranch);
+    setData(branchSnap?.data || null);
+    setConfiguredSummary(summarySnap?.data || null);
+    setIsStaleSnapshot(Boolean(branchSnap?.isStale));
   }, [selectedBranch]);
 
   useEffect(() => {
-    fetchData({ isBackground: Boolean(data) });
+    const hasCurrent = Boolean(
+      adminService.getDashboardSnapshot(selectedBranch, range, {
+        startDate: range === 'custom' ? customStart : undefined,
+        endDate: range === 'custom' ? customEnd : undefined,
+      })?.data
+    );
+    fetchData({ isBackground: hasCurrent });
     return () => {
       if (abortControllerRef.current) abortControllerRef.current.abort();
     };
-  }, [fetchData]);
+  }, [fetchData, selectedBranch, range, customStart, customEnd]);
 
   // Debounced live refresh events
   useEffect(() => {
