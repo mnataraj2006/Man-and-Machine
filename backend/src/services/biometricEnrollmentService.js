@@ -2279,12 +2279,39 @@ const getClientBiometricSummary = async ({
     displayStatus = 'UNKNOWN';
   }
 
+  const hasActiveMapping = Boolean(mapping?._id && mapping.status === 'ACTIVE');
+  const isPhysicallyEnrolledState = Boolean(
+    hasAnyBiometricCredential || ['ENROLLED', 'FACE_ENROLLED'].includes(rawStatus)
+  );
+  const isMigratedConsentBlocked = Boolean(
+    latestEnrollment?.enrollmentOrigin === 'MIGRATED_EXISTING' &&
+      latestEnrollment?.consentStatus !== 'GRANTED' &&
+      !isPhysicallyEnrolledState
+  );
+
+  let attendanceDiagnosticState = 'AWAITING_ENROLLMENT';
+  if (isRevokedOrDisabled) {
+    attendanceDiagnosticState = 'REVOKED';
+  } else if (isPhysicallyEnrolledState && !hasActiveMapping) {
+    attendanceDiagnosticState = 'UNMAPPED_BIOMETRIC_PIN';
+  } else if (isMigratedConsentBlocked) {
+    attendanceDiagnosticState = 'CONSENT_REQUIRED';
+  } else if (!hasActiveMembership) {
+    attendanceDiagnosticState = 'MEMBERSHIP_ACCESS_DENIED';
+  } else if (device?.status === 'OFFLINE') {
+    attendanceDiagnosticState = 'DEVICE_OFFLINE';
+  } else if (isPhysicallyEnrolledState && hasActiveMapping) {
+    attendanceDiagnosticState = 'READY';
+  }
+
   let gymAccessStatus = 'NO_MEMBERSHIP';
   if (displayStatus === 'REVOKED' || displayStatus === 'DISABLED') {
     gymAccessStatus = 'DISABLED';
   } else if (!hasActiveMembership) {
     gymAccessStatus = 'NO_ACTIVE_MEMBERSHIP';
-  } else if (displayStatus === 'ENROLLED') {
+  } else if (!hasActiveMapping && isPhysicallyEnrolledState) {
+    gymAccessStatus = 'UNMAPPED_BIOMETRIC_PIN';
+  } else if (['ENROLLED', 'FACE_ENROLLED', 'FINGERPRINT_ENROLLED'].includes(displayStatus)) {
     gymAccessStatus = 'GRANTED';
   } else if (displayStatus === 'DEVICE_OFFLINE') {
     gymAccessStatus = 'DEVICE_OFFLINE';
@@ -2328,7 +2355,7 @@ const getClientBiometricSummary = async ({
       : latestEnrollment?.deviceEnrollmentStatus === 'DEVICE_VERIFIED'
         ? 'ADMIN_CONFIRMED'
         : latestEnrollment?.deviceEnrollmentStatus || 'NOT_STARTED',
-    faceEnrollmentStatus: hasFaceEnrolledEvidence
+    faceEnrollmentStatus: faceEnrolled
       ? 'ENROLLED'
       : latestEnrollment?.faceEnrollmentStatus === 'ENROLLED'
         ? 'PENDING'
@@ -2336,6 +2363,11 @@ const getClientBiometricSummary = async ({
     lastPunchAt: lastBioPunch?.checkInTime || lastBioPunch?.date || null,
     lastPunchResult: lastBioPunch?.attendanceStatus || null,
     gymAccessStatus,
+    consentStatus: latestEnrollment?.consentStatus || 'PENDING',
+    enrollmentOrigin: latestEnrollment?.enrollmentOrigin || 'NEW_ENROLLMENT',
+    hasActiveMapping,
+    attendanceOperational: attendanceDiagnosticState === 'READY',
+    attendanceDiagnosticState,
     failureReason: latestEnrollment?.failureReason || '',
     eligibleToEnroll: Boolean(hasActiveMembership && displayStatus === 'NOT_ENROLLED' && branchHasDevice),
     canRetrySync: Boolean(

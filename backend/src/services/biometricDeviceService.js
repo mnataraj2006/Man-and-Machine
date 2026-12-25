@@ -273,6 +273,7 @@ const assertUniqueActiveBranchPurpose = async ({
 };
 
 const logDeviceEvent = async ({
+  tenantId = null,
   deviceId = null,
   branchId = null,
   category,
@@ -284,6 +285,7 @@ const logDeviceEvent = async ({
 }) => {
   try {
     await BiometricDeviceLog.create({
+      tenantId,
       deviceId,
       branchId,
       category,
@@ -2003,13 +2005,14 @@ const processAttendanceEvent = async ({
       if (!anyPinMapping) {
         fallbackProfile = fallbackEnrollment.clientProfileId;
         await BiometricUserMapping.create({
+          tenantId: device.tenantId || null,
           deviceId: device._id,
           branchId: device.branchId,
           subjectType: 'CLIENT',
           clientProfileId: fallbackProfile._id,
           userId: fallbackProfile.userId || null,
           biometricUserId: cleanBioId,
-          source: 'AUTO_ENROLLMENT',
+          mappingType: 'UNIFIED',
           status: 'ACTIVE',
         }).catch(() => {});
       }
@@ -2252,27 +2255,50 @@ const processAttendanceEvent = async ({
       clientProfileId: profile._id,
       branchId: device.branchId,
     })
-      .select('consentStatus status enrollmentOrigin existingEnrollmentVerificationStatus')
+      .select(
+        'consentStatus status enrollmentOrigin existingEnrollmentVerificationStatus faceEnrollmentStatus fingerprintEnrollmentStatus'
+      )
       .lean();
 
     const isExplicitlyRevoked =
       !enrollment || enrollment.consentStatus === 'WITHDRAWN' || enrollment.status === 'REVOKED';
     const isMigrated = enrollment?.enrollmentOrigin === 'MIGRATED_EXISTING';
+    const isPhysicallyEnrolled = Boolean(
+      enrollment &&
+        (['ENROLLED', 'FACE_ENROLLED'].includes(enrollment.status) ||
+          enrollment.faceEnrollmentStatus === 'ENROLLED' ||
+          enrollment.fingerprintEnrollmentStatus === 'ENROLLED')
+    );
     const hasEnrollmentAuthorization =
       enrollment &&
       (isMigrated
-        ? enrollment.consentStatus === 'GRANTED'
+        ? enrollment.consentStatus === 'GRANTED' || isPhysicallyEnrolled
         : enrollment.consentStatus === 'GRANTED' ||
           ['ENROLLED', 'DEVICE_USER_READY', 'FACE_ENROLLED', 'AWAITING_PHYSICAL_ENROLLMENT', 'APPROVED'].includes(enrollment.status));
 
     if (isExplicitlyRevoked || !hasEnrollmentAuthorization) {
       await logDeviceEvent({
+        tenantId: device.tenantId || null,
         deviceId: device._id,
         branchId: device.branchId,
         category: 'ATTENDANCE_SYNC',
         status: 'WARNING',
         action: 'ATTENDANCE_REJECTED_NO_CONSENT',
         message: `Ignored biometric punch for Biometric ID ${cleanBioId} (${profile.name || profile._id}): biometric authorization is ${enrollment?.consentStatus || 'PENDING'}.`,
+        metadata: {
+          biometricUserId: cleanBioId,
+          clientProfileId: profile._id,
+          memberName: profile.name || '',
+          enrollmentId: enrollment?._id || null,
+          enrollmentOrigin: enrollment?.enrollmentOrigin || '',
+          enrollmentStatus: enrollment?.status || '',
+          consentStatus: enrollment?.consentStatus || 'PENDING',
+          eventTime,
+          verificationMethod,
+          eventType: authoritativeEventType,
+          rawEventReference: dedupKey,
+          diagnosticState: 'CONSENT_REQUIRED',
+        },
       });
       return {
         duplicate: false,
@@ -2342,6 +2368,7 @@ const processAttendanceEvent = async ({
   } else {
     // Unknown / unmapped biometric user ? never silently discard; log for admin investigation
     await logDeviceEvent({
+      tenantId: device.tenantId || null,
       deviceId: device._id,
       branchId: device.branchId,
       category: 'ATTENDANCE_SYNC',
@@ -2353,6 +2380,8 @@ const processAttendanceEvent = async ({
         eventTime,
         verificationMethod,
         eventType: authoritativeEventType,
+        rawEventReference: dedupKey,
+        diagnosticState: 'UNMAPPED_BIOMETRIC_PIN',
       },
     });
   }
@@ -2926,13 +2955,25 @@ const handleAdmsAttLog = async (
   await device.save();
 
   if (processed > 0 || lines.length > 0) {
+    const summaryMessage =
+      rejected > 0
+        ? `Attendance synchronized: ${processed} new, ${duplicates} duplicate(s) skipped, ${rejected} rejected.`
+        : `Attendance synchronized: ${processed} new, ${duplicates} duplicate(s) skipped.`;
     await logDeviceEvent({
+      tenantId: device.tenantId || null,
       deviceId: device._id,
       branchId: device.branchId,
       category: 'ATTENDANCE_SYNC',
-      status: 'SUCCESS',
+      status: rejected > 0 ? 'WARNING' : 'SUCCESS',
       action: 'ADMS_ATTLOG',
-      message: `Attendance synchronized: ${processed} new, ${duplicates} duplicate(s) skipped.`,
+      message: summaryMessage,
+      metadata: {
+        processed,
+        duplicates,
+        rejected,
+        malformedCount,
+        totalLines: lines.length,
+      },
     });
   }
 
