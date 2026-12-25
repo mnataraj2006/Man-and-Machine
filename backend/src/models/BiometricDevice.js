@@ -171,6 +171,20 @@ const biometricDeviceSchema = new mongoose.Schema(
       default: true,
       index: true,
     },
+    commandQueuePaused: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    commandQueuePausedAt: {
+      type: Date,
+      default: null,
+    },
+    commandQueuePausedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
     supportsRemoteEnrollment: {
       type: Boolean,
       default: false,

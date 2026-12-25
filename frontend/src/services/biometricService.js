@@ -500,6 +500,15 @@ class BiometricService {
     });
     return this.handleResponse(response);
   }
+
+  async setCommandCenterQueuePaused(deviceId, paused) {
+    const response = await fetch(`${API_BASE_URL}/biometric/command-center/devices/${encodeURIComponent(deviceId)}/queue-state`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ paused: Boolean(paused) }),
+    });
+    return this.handleResponse(response);
+  }
 }
 
 export default new BiometricService();

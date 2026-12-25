@@ -987,6 +987,21 @@ const reconcileCommandCenterQuarantineHandler = async (req, res) => {
   }
 };
 
+const setCommandCenterQueuePausedHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const data = await commandCenterService.setDeviceQueuePaused({
+      tenantId,
+      deviceId: req.params.id,
+      paused: Boolean(req.body?.paused),
+      actorUserId: req.user?._id || null,
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
 module.exports = {
   getSetupContext,
   listPendingDevices,
@@ -1054,4 +1069,5 @@ module.exports = {
   retryCommandCenterCommandsHandler,
   cancelCommandCenterCommandsHandler,
   reconcileCommandCenterQuarantineHandler,
+  setCommandCenterQueuePausedHandler,
 };

@@ -4430,6 +4430,11 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
     return { device, commandLines: [] };
   }
 
+  // Respect per-device remote pause WITHOUT interrupting heartbeats, attendance, or acknowledgements
+  if (device.commandQueuePaused) {
+    return { device, commandLines: [], paused: true };
+  }
+
   // Physical ADMS command dispatch is enabled unless explicitly disabled
   if (process.env.ADMS_COMMAND_DISPATCH_ENABLED === 'false') {
     return { device, commandLines: [] };
@@ -4477,22 +4482,45 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
       if (!deviceSupportsRemoteUserSync(device)) continue;
       if (!STRICT_DATA_DELETE_USERINFO_PAYLOAD_RE.test(String(cmd.commandPayload || ''))) continue;
       if (cmd.targetPin) {
-        const newerActiveMapping = await BiometricUserMapping.findOne({
-          deviceId: device._id,
-          biometricUserId: cmd.targetPin,
-          status: 'ACTIVE',
-          updatedAt: { $gt: cmd.createdAt },
-        })
-          .select('_id')
-          .lean();
-        if (newerActiveMapping) {
+        const ClientProfile = mongoose.models.ClientProfile || require('../models/ClientProfile');
+        const Employee = mongoose.models.Employee || require('../models/Employee');
+        const [newerActiveMapping, newerClient, newerEmp] = await Promise.all([
+          BiometricUserMapping.findOne({
+            deviceId: device._id,
+            biometricUserId: cmd.targetPin,
+            status: 'ACTIVE',
+            updatedAt: { $gt: cmd.createdAt },
+          })
+            .select('_id')
+            .lean(),
+          ClientProfile.findOne({
+            ...(device.tenantId ? { tenantId: device.tenantId } : {}),
+            $or: [{ clientId: cmd.targetPin }, { biometricUserId: cmd.targetPin }],
+            isDeleted: { $ne: true },
+            updatedAt: { $gt: cmd.createdAt },
+          })
+            .select('_id')
+            .lean(),
+          Employee.findOne({
+            ...(device.tenantId ? { tenantId: device.tenantId } : {}),
+            biometricUserId: cmd.targetPin,
+            isDeleted: { $ne: true },
+            status: { $ne: 'DELETED' },
+            updatedAt: { $gt: cmd.createdAt },
+          })
+            .select('_id')
+            .lean(),
+        ]);
+        if (newerActiveMapping || newerClient || newerEmp) {
           await BiometricDeviceCommand.updateOne(
             { _id: cmd._id, status: 'PENDING' },
             {
               $set: {
                 status: 'SUPERSEDED',
                 completedAt: now,
-                error: 'Superseded: user mapping was recreated/reactivated after this deletion command was queued.',
+                error: newerActiveMapping
+                  ? 'Superseded: user mapping was recreated/reactivated after this deletion command was queued.'
+                  : 'Superseded: member/employee identity was restored or created after this deletion command was queued.',
               },
             }
           );

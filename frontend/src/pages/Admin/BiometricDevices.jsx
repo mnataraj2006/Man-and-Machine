@@ -1255,7 +1255,7 @@ export default function BiometricDevices({ onNavigate = null }) {
       const res = await biometricService.reconcileDeviceQueue(selectedDeviceId);
       showToast('success', res.message || 'Command queue reconciled.');
       fetchDeviceCommands(selectedDeviceId);
-      fetchDeviceDetail(selectedDeviceId);
+      openDeviceDetail(selectedDeviceId);
       fetchDevices();
     } catch (err) {
       showToast('error', err.message || 'Failed to reconcile command queue');

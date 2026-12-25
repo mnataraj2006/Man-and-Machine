@@ -232,6 +232,25 @@ export default function BiometricCommandCenter({ branchId = '' }) {
     }
   };
 
+  const handleToggleQueuePause = async (deviceId, nextPaused) => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await biometricService.setCommandCenterQueuePaused(deviceId, nextPaused);
+      setFeedback({
+        tone: 'success',
+        text: nextPaused
+          ? 'Device command dispatch paused. Heartbeats, attendance ingestion, and acknowledgements continue unaffected.'
+          : 'Device command dispatch resumed.',
+      });
+      await refreshAll();
+    } catch (err) {
+      setFeedback({ tone: 'danger', text: err.message || 'Could not update device queue state.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const openCommandDetail = async (id) => {
     setDetailLoading(true);
     setDetailData({ loading: true });
@@ -363,6 +382,8 @@ export default function BiometricCommandCenter({ branchId = '' }) {
               </div>
               <div className="flex flex-wrap items-center gap-4 text-[12px] text-[var(--text-secondary)]">
                 <span>Speed: <strong>{tp.commandsPerMinute}</strong> cmd/min (15m avg)</span>
+                <span>Avg ack: <strong>{tp.avgAckSeconds != null ? `${tp.avgAckSeconds}s` : '—'}</strong></span>
+                <span>Oldest pending: <strong>{tp.oldestPendingMinutes != null ? `${tp.oldestPendingMinutes}m` : '—'}</strong></span>
                 <span className="inline-flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                   ETA: <strong>{fmtEta(tp.estimatedRemainingMinutes)}</strong>
@@ -429,13 +450,23 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                           <span className="font-mono">{d.serialNumber || '—'}</span> · Heartbeat {fmtTime(d.lastHeartbeatAt)}
                         </div>
                       </div>
-                      <div className="text-right shrink-0 tabular-nums text-[11px]">
-                        <div className={`font-semibold ${d.status === 'ONLINE' ? 'text-emerald-600' : 'text-amber-600'}`}>
-                          {d.status}
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="text-right tabular-nums text-[11px]">
+                          <div className={`font-semibold ${d.commandQueuePaused ? 'text-amber-600' : d.status === 'ONLINE' ? 'text-emerald-600' : 'text-amber-600'}`}>
+                            {d.commandQueuePaused ? 'PAUSED' : d.status}
+                          </div>
+                          <div className="text-[var(--text-muted)]">
+                            {d.pending}q · {d.sent}s · <span className={d.failed > 0 ? 'text-red-600 font-medium' : ''}>{d.failed}f</span>
+                          </div>
                         </div>
-                        <div className="text-[var(--text-muted)]">
-                          {d.pending}q · {d.sent}s · <span className={d.failed > 0 ? 'text-red-600 font-medium' : ''}>{d.failed}f</span>
-                        </div>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleToggleQueuePause(d._id, !d.commandQueuePaused)}
+                          className="min-h-[28px] px-2.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
+                        >
+                          {d.commandQueuePaused ? 'Resume' : 'Pause'}
+                        </button>
                       </div>
                     </div>
                   ))}

@@ -87,6 +87,7 @@ async function getCommandCenterOverview({ tenantId, branchId = null }) {
   };
 
   const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000);
+  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
 
   const [
     statusAgg,
@@ -96,6 +97,8 @@ async function getCommandCenterOverview({ tenantId, branchId = null }) {
     dispatchedCommands,
     recentCommandsForBatches,
     perDeviceAgg,
+    ackLatencyAgg,
+    oldestPendingDoc,
   ] = await Promise.all([
     BiometricDeviceCommand.aggregate([
       { $match: scope },
@@ -114,7 +117,7 @@ async function getCommandCenterOverview({ tenantId, branchId = null }) {
       status: 'QUARANTINED',
     }),
     BiometricDevice.find(deviceScope)
-      .select('deviceName name serialNumber status connectivityState lastSeenAt lastHeartbeatAt lastSyncedAt branchId isActive')
+      .select('deviceName name serialNumber status connectivityState lastSeenAt lastHeartbeatAt lastSyncedAt branchId isActive commandQueuePaused commandQueuePausedAt')
       .sort({ deviceName: 1, name: 1 })
       .lean(),
     BiometricDeviceCommand.find({ ...scope, status: 'SENT' })
@@ -131,6 +134,26 @@ async function getCommandCenterOverview({ tenantId, branchId = null }) {
       { $match: { ...scope, status: { $in: ['PENDING', 'SENT', 'FAILED'] } } },
       { $group: { _id: { deviceId: '$deviceId', status: '$status' }, count: { $sum: 1 } } },
     ]),
+    BiometricDeviceCommand.aggregate([
+      {
+        $match: {
+          ...scope,
+          sentAt: { $ne: null },
+          acknowledgedAt: { $gte: oneHourAgo },
+        },
+      },
+      {
+        $project: {
+          diffMs: { $subtract: ['$acknowledgedAt', '$sentAt'] },
+        },
+      },
+      { $match: { diffMs: { $gte: 0, $lte: 86400000 } } },
+      { $group: { _id: null, avgMs: { $avg: '$diffMs' } } },
+    ]),
+    BiometricDeviceCommand.findOne({ ...scope, status: 'PENDING' })
+      .select('createdAt')
+      .sort({ createdAt: 1 })
+      .lean(),
   ]);
 
   const counts = {
@@ -164,6 +187,12 @@ async function getCommandCenterOverview({ tenantId, branchId = null }) {
   const estimatedRemainingMinutes = remaining > 0 && commandsPerMinute > 0
     ? Math.ceil(remaining / commandsPerMinute)
     : null;
+  const avgAckSeconds = ackLatencyAgg?.[0]?.avgMs != null
+    ? Math.round((ackLatencyAgg[0].avgMs / 1000) * 10) / 10
+    : null;
+  const oldestPendingMinutes = oldestPendingDoc?.createdAt
+    ? Math.max(0, Math.round((Date.now() - new Date(oldestPendingDoc.createdAt).getTime()) / 60000))
+    : null;
 
   // Map per-device queue counts
   const devStats = new Map();
@@ -188,6 +217,8 @@ async function getCommandCenterOverview({ tenantId, branchId = null }) {
       connectivityState: d.connectivityState || d.status || 'OFFLINE',
       lastHeartbeatAt: d.lastHeartbeatAt || d.lastSeenAt || null,
       lastSyncedAt: d.lastSyncedAt || null,
+      commandQueuePaused: Boolean(d.commandQueuePaused),
+      commandQueuePausedAt: d.commandQueuePausedAt || null,
       pending: ds.pending,
       sent: ds.sent,
       failed: ds.failed,
@@ -239,6 +270,8 @@ async function getCommandCenterOverview({ tenantId, branchId = null }) {
       recentCompleted15m: recentCompletedCount,
       commandsPerMinute,
       estimatedRemainingMinutes,
+      avgAckSeconds,
+      oldestPendingMinutes,
     },
     devices: deviceSummaries,
     dispatched: dispatchedCommands.map((c) => {
@@ -759,6 +792,45 @@ async function reconcileQuarantinedIds({ tenantId, numericIds = [], actorUserId 
   return { inspected: docs.length, retiredCount, stillBlockedCount };
 }
 
+async function setDeviceQueuePaused({ tenantId, deviceId, paused, actorUserId = null }) {
+  if (!mongoose.Types.ObjectId.isValid(deviceId)) {
+    const err = new Error('Invalid device ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const filter = { _id: deviceId, isDeleted: { $ne: true }, ...(tenantId ? { tenantId } : {}) };
+  const isPaused = Boolean(paused);
+  const updated = await BiometricDevice.findOneAndUpdate(
+    filter,
+    {
+      $set: {
+        commandQueuePaused: isPaused,
+        commandQueuePausedAt: isPaused ? new Date() : null,
+        commandQueuePausedBy: isPaused ? actorUserId : null,
+      },
+    },
+    { returnDocument: 'after' }
+  ).select('_id deviceName name commandQueuePaused commandQueuePausedAt').lean();
+
+  if (!updated) {
+    const err = new Error('Biometric device not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  await recordAuditEvent({
+    actorUserId,
+    action: isPaused ? 'BIOMETRIC_QUEUE_PAUSED' : 'BIOMETRIC_QUEUE_RESUMED',
+    module: 'BIOMETRIC_COMMAND_CENTER',
+    targetEntity: 'BiometricDevice',
+    targetId: String(updated._id),
+    tenantId,
+    newState: { commandQueuePaused: isPaused },
+  }).catch(() => {});
+
+  return { device: updated };
+}
+
 module.exports = {
   getCommandCenterOverview,
   listCommands,
@@ -768,4 +840,5 @@ module.exports = {
   retryFailedCommands,
   cancelPendingCommands,
   reconcileQuarantinedIds,
+  setDeviceQueuePaused,
 };
