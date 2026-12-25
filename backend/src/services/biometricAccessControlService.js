@@ -204,6 +204,8 @@ const syncDeviceUserAccess = async (
   const ACCESS_SYNCABLE_STATUSES = [
     'ENROLLED',
     'DEVICE_USER_READY',
+    'DEVICE_USER_SYNCING',
+    'AWAITING_PHYSICAL_ENROLLMENT',
     'EXISTING_ENROLLMENT_AWAITING_VERIFICATION',
     'EXISTING_ENROLLMENT_VERIFIED',
   ];
@@ -287,16 +289,17 @@ const syncDeviceUserAccess = async (
       }
     }
 
-    if (
+    // Early skip only when enrollment status is non-syncable, no targets exist, or explicitly revoked/withdrawn for grant.
+    // Unenrolled active members missing from physical device MUST still pass through to the per-target loop for Case C provisioning.
+    const skipEntireEnrollment =
       !ACCESS_SYNCABLE_STATUSES.includes(enrollment.status) ||
-      consentMissingForGrant ||
-      targetMap.size === 0
-    ) {
-      if (consentMissingForGrant) {
+      (isBiometricAllowed && isExplicitlyRevoked) ||
+      targetMap.size === 0;
+    if (skipEntireEnrollment) {
+      if (isBiometricAllowed && isExplicitlyRevoked) {
         enrollment.accessSyncStatus = 'OUT_OF_SYNC';
-        enrollment.accessSyncError = isExplicitlyRevoked
-          ? 'Biometric consent withdrawn or enrollment revoked; physical device access cannot be restored.'
-          : 'Biometric authorization/consent required before restoring physical device access.';
+        enrollment.accessSyncError =
+          'Biometric consent withdrawn or enrollment revoked; physical device access cannot be restored.';
       }
       await enrollment.save();
       results.push({
@@ -305,10 +308,8 @@ const syncDeviceUserAccess = async (
         reason:
           !ACCESS_SYNCABLE_STATUSES.includes(enrollment.status)
             ? `ENROLLMENT_STATUS_${enrollment.status}`
-            : consentMissingForGrant
-              ? isExplicitlyRevoked
-                ? 'CONSENT_WITHDRAWN_OR_REVOKED'
-                : 'CONSENT_NOT_GRANTED'
+            : isBiometricAllowed && isExplicitlyRevoked
+              ? 'CONSENT_WITHDRAWN_OR_REVOKED'
               : 'NO_ASSIGNED_DEVICE_OR_PIN',
       });
       continue;
@@ -402,12 +403,46 @@ const syncDeviceUserAccess = async (
         continue;
       }
 
+      const discoveredList = Array.isArray(device.discoveredUsers) ? device.discoveredUsers : [];
+      const discoveredEntry = discoveredList.find(
+        (u) => String(u.biometricUserId || u.pin || '').trim() === String(cleanPin).trim()
+      ) || null;
+      const isMissingFromDevice = !discoveredEntry;
+
+      // Case C: Eligible member missing from physical device (and not explicitly revoked/withdrawn)
+      // MUST be provisioned so their PIN & Name appear on the device for physical enrollment,
+      // without fabricating biometric consent or bypassing revocation.
+      const needsMissingUserProvisioning =
+        isBiometricAllowed && !isExplicitlyRevoked && isMissingFromDevice;
+
+      if (consentMissingForGrant && !needsMissingUserProvisioning) {
+        upsertEnrollmentDeviceState(enrollment, device._id, {
+          biometricUserId: cleanPin,
+          desiredAccessState: desiredState,
+          accessSyncStatus: 'OUT_OF_SYNC',
+          accessSyncError: 'Biometric authorization/consent required before restoring physical device access.',
+        });
+        if (isPrimaryTarget) {
+          enrollment.accessSyncStatus = 'OUT_OF_SYNC';
+          enrollment.accessSyncError =
+            'Biometric authorization/consent required before restoring physical device access.';
+        }
+        results.push({
+          enrollmentId: String(enrollment._id),
+          deviceId: String(device._id),
+          queued: false,
+          reason: 'CONSENT_NOT_GRANTED',
+        });
+        continue;
+      }
+
       const devState = getEnrollmentDeviceState(enrollment, device._id);
       const effectiveAppliedGrp = devState ? devState.appliedAccessGroup : (isPrimaryTarget ? enrollment.appliedAccessGroup : null);
       const effectiveAppliedTz = devState ? devState.appliedTimezone : (isPrimaryTarget ? enrollment.appliedTimezone : '');
       const effectiveSyncStatus = devState ? devState.accessSyncStatus : (isPrimaryTarget ? enrollment.accessSyncStatus : 'NOT_SYNCED');
 
       const alreadyConfirmedOnDevice =
+        !isMissingFromDevice &&
         effectiveAppliedGrp === desiredConfig.grp &&
         effectiveAppliedTz === desiredConfig.tz &&
         effectiveSyncStatus === 'CONFIRMED';
@@ -423,11 +458,6 @@ const syncDeviceUserAccess = async (
       }
 
       // Validate & build strict credential-preserving command payload (preserves user + face/FP/card/passwd on device)
-      const discoveredEntry = Array.isArray(device.discoveredUsers)
-        ? device.discoveredUsers.find(
-            (u) => String(u.biometricUserId || u.pin || '').trim() === String(cleanPin).trim()
-          )
-        : null;
       const resolvedMemberName = profile.name || discoveredEntry?.name || `Member ${cleanPin}`;
       let built;
       try {
@@ -617,6 +647,9 @@ const syncDeviceUserAccess = async (
         enrollment.lastAccessCommandId = cmd.commandId;
         enrollment.lastAccessCommandAt = now;
         enrollment.accessSyncError = nextErr;
+        if (needsMissingUserProvisioning) {
+          enrollment.deviceUserSyncStatus = 'PENDING';
+        }
       }
 
       await logAccessEvent({

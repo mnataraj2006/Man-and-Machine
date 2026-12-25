@@ -39,6 +39,7 @@ async function run() {
       isActive: true,
       discoveredUsers: [
         { biometricUserId: '454', name: 'B Abi', privilege: '0', accessGroup: 1, timezone: '0000000100000000', faceEnrolled: true },
+        { biometricUserId: '456', name: 'Unverified Migrated', privilege: '0', accessGroup: 2, timezone: '0000000000000000', faceEnrolled: false },
       ],
     });
     const plan = await MembershipPlan.create({
@@ -186,7 +187,7 @@ async function run() {
     assert.equal(withdrawnRes.results[0].reason, 'CONSENT_WITHDRAWN_OR_REVOKED');
     console.log('PASS 6: Withdrawn consent remains blocked from RESTORE_ACCESS');
 
-    // 7. Unverified migrated member with PENDING consent still blocked from RESTORE_ACCESS with truthful history
+    // 7. Unverified migrated member ALREADY ON DEVICE with PENDING consent still blocked from RESTORE_ACCESS
     const unvMember = await ClientProfile.create({
       tenantId: tenant._id,
       branchId: branch._id,
@@ -225,9 +226,67 @@ async function run() {
     const unvAfter = await BiometricEnrollment.findById(unvEnr._id).lean();
     assert.equal(unvAfter.accessSyncStatus, 'OUT_OF_SYNC');
     assert.equal(unvAfter.history[unvAfter.history.length - 1].action, 'BIOMETRIC_ACCESS_RESTORE_PENDING_AUTH');
-    console.log('PASS 7: Unverified migrated member remains blocked with truthful OUT_OF_SYNC state');
+    console.log('PASS 7: Unverified migrated member already on device remains blocked with truthful OUT_OF_SYNC state');
 
-    console.log('\nALL 7 FREEZE/RESUME REGRESSION CHECKS PASSED.');
+    // 8. Case C: Renewed migrated member (DEVICE_USER_SYNCING, consentStatus: PENDING) MISSING from physical device IS provisioned
+    const missingMember = await ClientProfile.create({
+      tenantId: tenant._id,
+      branchId: branch._id,
+      clientId: '1245',
+      legacyMemberId: '1245',
+      name: 'maree',
+      phone: '9842165599',
+      status: 'ACTIVE',
+    });
+    await Membership.create({
+      tenantId: tenant._id,
+      clientProfileId: missingMember._id,
+      branchId: branch._id,
+      planId: plan._id,
+      planName: plan.name,
+      status: 'ACTIVE',
+      transactionType: 'RENEWAL',
+      startDate: new Date(now.getTime() - 2 * 86400000),
+      expiryDate: new Date(now.getTime() + 28 * 86400000),
+      amount: 1200,
+    });
+    await BiometricUserMapping.create({
+      tenantId: tenant._id,
+      deviceId: device._id,
+      branchId: branch._id,
+      biometricUserId: '1245',
+      subjectType: 'CLIENT',
+      clientProfileId: missingMember._id,
+      status: 'ACTIVE',
+      mappingType: 'UNIFIED',
+    });
+    const missingEnr = await BiometricEnrollment.create({
+      tenantId: tenant._id,
+      branchId: branch._id,
+      clientProfileId: missingMember._id,
+      assignedDeviceId: device._id,
+      biometricUserId: '1245',
+      enrollmentOrigin: 'MIGRATED_EXISTING',
+      status: 'DEVICE_USER_SYNCING',
+      faceEnrollmentStatus: 'PENDING',
+      consentStatus: 'PENDING',
+      accessState: 'DENIED',
+    });
+    const provRes = await biometricAccessControlService.syncDeviceUserAccess(missingMember, {
+      now,
+      membershipChangeReason: 'MEMBERSHIP_RENEWED',
+    });
+    assert.equal(provRes.queuedCommands.length, 1, 'Missing active member must be provisioned on device even with consentStatus: PENDING');
+    const provCmd = await BiometricDeviceCommand.findOne({ commandId: provRes.queuedCommands[0].commandId }).lean();
+    assert.match(provCmd.commandPayload, /PIN=1245\tName=maree\t/);
+    assert.equal(provCmd.desiredAccessGroup, 1);
+    const missingAfter = await BiometricEnrollment.findById(missingEnr._id).lean();
+    assert.equal(missingAfter.consentStatus, 'PENDING', 'Consent must never be fabricated as GRANTED');
+    assert.equal(missingAfter.deviceUserSyncStatus, 'PENDING');
+    assert.equal(missingAfter.status, 'DEVICE_USER_SYNCING');
+    console.log('PASS 8: Renewed migrated member missing from physical device is automatically provisioned');
+
+    console.log('\nALL 8 FREEZE/RESUME & RENEWAL PROVISIONING REGRESSION CHECKS PASSED.');
   } finally {
     await mongoose.disconnect();
     await mongod.stop();
