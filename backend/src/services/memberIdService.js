@@ -178,16 +178,32 @@ const getBlockingBiometricDeleteCommands = async ({ tenantId, targetPin, session
     latestByDevice.push(c);
   }
 
-  const blocking = latestByDevice.filter((c) => ['PENDING', 'SENT', 'FAILED'].includes(c.status));
-  if (blocking.length > 0) {
-    const hasFailed = blocking.some((c) => c.status === 'FAILED');
-    return {
-      blocked: true,
-      reason: hasFailed
-        ? 'Biometric device user deletion failed and has not been verified.'
-        : 'Biometric device user deletion command is still pending acknowledgement.',
-      latestByDevice,
-    };
+  const blockingRaw = latestByDevice.filter((c) => ['PENDING', 'SENT', 'FAILED'].includes(c.status));
+  if (blockingRaw.length > 0) {
+    // Ignore orphaned DELETE_USER commands whose target BiometricDevice no longer exists
+    const deviceIds = [...new Set(blockingRaw.map((c) => c.deviceId).filter(Boolean).map((id) => String(id)))];
+    let liveDeviceIdSet = new Set();
+    if (deviceIds.length > 0) {
+      const BiometricDevice = mongoose.models.BiometricDevice || require('../models/BiometricDevice');
+      const dq = BiometricDevice.find({
+        _id: { $in: deviceIds },
+        status: { $ne: 'DELETED' },
+      }).select('_id');
+      if (session) dq.session(session);
+      const liveDevices = await dq.lean();
+      liveDeviceIdSet = new Set(liveDevices.map((d) => String(d._id)));
+    }
+    const blocking = blockingRaw.filter((c) => !c.deviceId || liveDeviceIdSet.has(String(c.deviceId)));
+    if (blocking.length > 0) {
+      const hasFailed = blocking.some((c) => c.status === 'FAILED');
+      return {
+        blocked: true,
+        reason: hasFailed
+          ? 'Biometric device user deletion failed and has not been verified.'
+          : 'Biometric device user deletion command is still pending acknowledgement.',
+        latestByDevice,
+      };
+    }
   }
   return { blocked: false, reason: '', latestByDevice };
 };
@@ -241,8 +257,33 @@ const reconcileStalePinOwnership = async ({ tenantId, candidateId, session = nul
   ]);
 
   for (const resv of reservations) {
-    // Never delete QUARANTINED, RELEASED, or RETIRED historical allocation records
-    if (resv.status === 'QUARANTINED' || resv.status === 'RELEASED' || resv.status === 'RETIRED') {
+    // Never delete RELEASED or RETIRED historical allocation records
+    if (resv.status === 'RELEASED' || resv.status === 'RETIRED') {
+      continue;
+    }
+    // Safely retire obsolete QUARANTINED reservations when no active DELETE_USER command
+    // or live profile/staff owner remains.
+    if (resv.status === 'QUARANTINED') {
+      const bioCheck = await getBlockingBiometricDeleteCommands({
+        tenantId: tenantObjId,
+        targetPin: cleanId,
+        session,
+      });
+      if (!bioCheck.blocked) {
+        const [liveClient, liveEmp, liveTrainer] = await Promise.all([
+          attach(mongoose.model('ClientProfile').exists({ ...scopeFilter, $or: [{ clientId: cleanId }, { biometricUserId: cleanId }], isDeleted: { $ne: true } })),
+          attach(mongoose.model('Employee').exists({ ...scopeFilter, biometricUserId: cleanId, isDeleted: { $ne: true }, status: { $ne: 'DELETED' } })),
+          attach(mongoose.model('TrainerProfile').exists({ ...scopeFilter, biometricUserId: cleanId })),
+        ]);
+        if (!liveClient && !liveEmp && !liveTrainer) {
+          const upd = await IdentityReservation.updateOne(
+            { _id: resv._id, status: 'QUARANTINED' },
+            { $set: { status: 'RETIRED', targetId: null, sessionId: null, quarantineReason: '', quarantinedAt: null } },
+            opts
+          );
+          releasedReservations += upd.modifiedCount || 0;
+        }
+      }
       continue;
     }
     let stale = false;
@@ -469,12 +510,40 @@ const reserveSpecificMemberId = async ({
 
   try {
     const parsedNum = parseInt(cleanId, 10);
+    const nextStatus = targetId ? 'COMMITTED' : 'RESERVED';
+    // Atomically reclaim an existing RETIRED/RELEASED reservation doc for verified
+    // original-ID re-import, or insert a new reservation. Never overwrites RESERVED,
+    // COMMITTED, or QUARANTINED reservations.
+    const existingResv = await attach(
+      IdentityReservation.findOne({ tenantId: tenantObjId, numericId: cleanId }).select('_id status').lean()
+    );
+    if (existingResv) {
+      if (existingResv.status === 'RETIRED' || existingResv.status === 'RELEASED') {
+        const updated = await IdentityReservation.findOneAndUpdate(
+          { _id: existingResv._id, status: { $in: ['RETIRED', 'RELEASED'] } },
+          {
+            $set: {
+              numericValue: parsedNum,
+              subjectType,
+              status: nextStatus,
+              sessionId: sessionId || null,
+              targetId: targetId || null,
+              quarantineReason: '',
+              quarantinedAt: null,
+            },
+          },
+          { returnDocument: 'after', ...(session ? { session } : {}) }
+        );
+        if (updated) return { reserved: true, numericId: cleanId, reclaimed: true };
+      }
+      return { reserved: false, reasonCode: 'ID_RESERVATION_CONFLICT' };
+    }
     const doc = {
       tenantId: tenantObjId,
       numericId: cleanId,
       numericValue: parsedNum,
       subjectType,
-      status: targetId ? 'COMMITTED' : 'RESERVED',
+      status: nextStatus,
       sessionId: sessionId || null,
       targetId: targetId || null,
     };

@@ -847,6 +847,29 @@ const stageAndReconcileSourceRows = async ({
       .filter(Boolean)
   );
 
+  // Batch-audit QUARANTINED biometric IDs so obsolete ones are safely retired and
+  // genuinely blocked ones are surfaced during preview instead of failing at execution.
+  const stillQuarantinedByPin = new Map();
+  if (effectiveCategory === 'MEMBERS' || effectiveCategory === 'EMPLOYEES' || effectiveCategory === 'BIOMETRIC_MAPPINGS') {
+    const IdentityReservation = mongoose.models.IdentityReservation || require('../models/IdentityReservation');
+    const { getBlockingBiometricDeleteCommands, reconcileStalePinOwnership } = require('./memberIdService');
+    const quarantinedDocs = await IdentityReservation.find({
+      tenantId,
+      status: 'QUARANTINED',
+    }).select('numericId quarantineReason').lean();
+    for (const qDoc of quarantinedDocs) {
+      const qPin = String(qDoc.numericId || '').trim();
+      if (!qPin) continue;
+      const bioCheck = await getBlockingBiometricDeleteCommands({ tenantId, targetPin: qPin }).catch(() => ({ blocked: true, reason: qDoc.quarantineReason || '' }));
+      if (!bioCheck.blocked) {
+        // Safely retire obsolete quarantine (no live owner + no active DELETE_USER command on live device)
+        await reconcileStalePinOwnership({ tenantId, candidateId: qPin }).catch(() => {});
+      } else {
+        stillQuarantinedByPin.set(qPin, bioCheck.reason || qDoc.quarantineReason || 'Biometric cleanup incomplete');
+      }
+    }
+  }
+
   for (const er of existingSessionRows) {
     const nd = er.normalizedData || {};
     const meta = {
@@ -1305,6 +1328,20 @@ const stageAndReconcileSourceRows = async ({
             matchEvidence.push('New Member — No existing profile found.');
           }
         }
+      }
+
+      // Catch genuinely quarantined biometric IDs / PINs during preview (never let them fail silently at execution)
+      const qCheckPin = pin && stillQuarantinedByPin.has(pin)
+        ? pin
+        : legId && stillQuarantinedByPin.has(legId)
+          ? legId
+          : '';
+      if (qCheckPin && validationStatus === 'VALID' && matchStatus === 'NEW_MEMBER') {
+        matchStatus = 'PIN_CONFLICT';
+        resolutionAction = 'PENDING';
+        matchEvidence.push(
+          `QUARANTINED_BIOMETRIC_ID: ID/PIN ${qCheckPin} is quarantined pending biometric device deletion (${stillQuarantinedByPin.get(qCheckPin)}). Verify device cleanup or resolve before executing migration.`
+        );
       }
 
       if (matchStatus === 'VERIFIED_MATCH' || matchStatus === 'SUGGESTED_MATCH') {

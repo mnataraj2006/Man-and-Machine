@@ -2422,16 +2422,35 @@ const permanentDeleteEmployee = async (id, adminUser = null) => {
           { $set: { status: 'CANCELLED' } }
         )
       : Promise.resolve(),
-    IdentityReservation.deleteMany({
-      tenantId: employee.tenantId,
-      $or: [
-        { targetId: employee._id },
-        ...(employee.biometricUserId ? [{ numericId: employee.biometricUserId, status: 'RELEASED' }] : []),
-      ],
-    }),
+    IdentityReservation.updateMany(
+      {
+        tenantId: employee.tenantId,
+        targetId: employee._id,
+      },
+      {
+        $set: {
+          status: 'RETIRED',
+          targetId: null,
+          sessionId: null,
+          quarantineReason: '',
+          quarantinedAt: null,
+        },
+      }
+    ),
     StaffInvitation.deleteMany({ employeeId: employee._id }),
     AttendanceNotification.deleteMany({ employeeId: employee._id }),
   ]);
+
+  if (employee.biometricUserId) {
+    const { releaseMemberIdForReuse, isValidNumericMemberId } = require('./memberIdService');
+    if (isValidNumericMemberId(employee.biometricUserId)) {
+      await releaseMemberIdForReuse({
+        tenantId: employee.tenantId,
+        numericId: employee.biometricUserId,
+        quarantineOnBlocked: true,
+      }).catch(() => {});
+    }
+  }
 
   // Preserve migration audit trail without dangling createdEntityId conflict
   if (migrationRefs > 0) {

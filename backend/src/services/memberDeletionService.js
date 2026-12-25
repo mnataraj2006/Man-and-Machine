@@ -1318,11 +1318,17 @@ async function executeSafePermanentDeleteForProfile({ profile, tenantId, adminUs
     isValidNumericMemberId,
     releaseMemberIdForReuse,
     quarantineMemberId,
+    getBlockingBiometricDeleteCommands,
   } = require('./memberIdService');
   await IdentityReservation.updateMany(
     {
       ...tenantFilter,
-      targetId: profile._id,
+      $or: [
+        { targetId: profile._id },
+        ...(profile.biometricUserId && profile.biometricUserId !== profile.clientId
+          ? [{ numericId: profile.biometricUserId, status: { $in: ['RESERVED', 'COMMITTED'] } }]
+          : []),
+      ],
     },
     {
       $set: {
@@ -1340,24 +1346,31 @@ async function executeSafePermanentDeleteForProfile({ profile, tenantId, adminUs
   }
 
   let idReuseStatus = 'NOT_APPLICABLE';
-  if (profile.clientId && isValidNumericMemberId(profile.clientId)) {
-    const bioIncomplete = ['UNSUPPORTED_HARDWARE', 'FAILED', 'PENDING', 'REMOVING', 'PARTIAL'].includes(
-      String(profile.biometricRemovalStatus || '').toUpperCase()
-    );
-    if (bioIncomplete) {
+  const idsToFinalize = [...new Set([profile.clientId, profile.biometricUserId].filter((v) => v && isValidNumericMemberId(v)))];
+  for (const idToFinalize of idsToFinalize) {
+    const bioCheck = await getBlockingBiometricDeleteCommands({
+      tenantId: tenantId || profile.tenantId || null,
+      targetPin: idToFinalize,
+    }).catch(() => ({ blocked: false, reason: '' }));
+    const bioIncomplete =
+      bioCheck.blocked ||
+      ['UNSUPPORTED_HARDWARE'].includes(String(profile.biometricRemovalStatus || '').toUpperCase());
+    if (bioIncomplete && idToFinalize === profile.clientId) {
       await quarantineMemberId({
         tenantId: tenantId || profile.tenantId || null,
-        numericId: profile.clientId,
-        reason: `Biometric cleanup status was ${profile.biometricRemovalStatus} at permanent deletion.`,
+        numericId: idToFinalize,
+        reason: bioCheck.reason || `Biometric cleanup status was ${profile.biometricRemovalStatus} at permanent deletion.`,
       }).catch(() => {});
       idReuseStatus = 'QUARANTINED';
     } else {
       const rel = await releaseMemberIdForReuse({
         tenantId: tenantId || profile.tenantId || null,
-        numericId: profile.clientId,
+        numericId: idToFinalize,
         quarantineOnBlocked: true,
       }).catch(() => ({ retired: false, quarantined: false }));
-      idReuseStatus = rel.retired ? 'RETIRED' : rel.quarantined ? 'QUARANTINED' : 'HELD';
+      if (idToFinalize === profile.clientId) {
+        idReuseStatus = rel.retired ? 'RETIRED' : rel.quarantined ? 'QUARANTINED' : 'HELD';
+      }
     }
   }
 
