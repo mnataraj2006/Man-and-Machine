@@ -1958,7 +1958,33 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
   };
 
   const deviceCapacity = Number(device.capabilities?.maxUsers || device.userCapacity || 0) || null;
-  const exceedsCapacity = Boolean(deviceCapacity && gymByPin.size > deviceCapacity);
+  const userCountVal = Number(device.userCount || 0) > 0 ? Number(device.userCount) : null;
+  const availableUserSlots = deviceCapacity !== null && userCountVal !== null
+    ? Math.max(0, deviceCapacity - userCountVal)
+    : null;
+  const capacitySource = device.capabilities?.maxUsers
+    ? 'CATALOG_VERIFIED'
+    : Number(device.userCapacity || 0) > 0
+      ? (Number(device.userCapacity) === 1000 ? 'DEFAULT_CONFIGURED' : 'DEVICE_REPORTED')
+      : 'UNKNOWN';
+  const exceedsCapacity = Boolean(
+    capacitySource === 'DEVICE_REPORTED' && deviceCapacity && gymByPin.size > deviceCapacity
+  );
+  const deviceCapacityReport = {
+    manufacturer: device.manufacturer || '',
+    model: device.model || '',
+    firmwareVersion: device.firmwareVersion || '',
+    userCapacity: deviceCapacity,
+    capacitySource,
+    userCount: userCountVal,
+    availableUserSlots,
+    fingerprintCapacity: Number(device.fingerprintCapacity || 0) || null,
+    fingerprintCount: Number(device.fingerprintCount || 0) > 0 ? Number(device.fingerprintCount) : null,
+    faceCapacity: Number(device.faceCapacity || 0) || null,
+    faceCount: Number(device.faceCount || 0) > 0 ? Number(device.faceCount) : null,
+    requiredIdentities: gymByPin.size,
+    canFit: deviceCapacity && capacitySource !== 'DEFAULT_CONFIGURED' ? gymByPin.size <= deviceCapacity : null,
+  };
 
   return {
     device: {
@@ -1974,6 +2000,7 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       inventoryStatus,
       deviceCapacity,
       exceedsCapacity,
+      capacityReport: deviceCapacityReport,
       validGroup: validGrp,
       invalidGroup: invalidGrp,
       validTz,
@@ -2115,6 +2142,13 @@ async function applyFullSync({
   }
 
   const normalizedMode = String(mode || 'PILOT').toUpperCase() === 'FULL' ? 'FULL' : 'PILOT';
+  if (normalizedMode === 'FULL' && plan.device?.exceedsCapacity) {
+    const err = new Error(
+      `Bulk synchronization blocked: ${plan.counts.totalGymUsersWithPin} identities exceed the device-reported capacity of ${plan.device.deviceCapacity}.`
+    );
+    err.statusCode = 409;
+    throw err;
+  }
   const pilotBatchId = `pilot-${Date.now()}`;
 
   if (normalizedMode === 'PILOT') {

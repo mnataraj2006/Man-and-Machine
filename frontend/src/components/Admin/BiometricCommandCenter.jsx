@@ -1117,6 +1117,54 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                 </span>
               </div>
 
+              {fullSyncPreview.device?.capacityReport && (
+                <div className="p-2.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] space-y-1 text-[11.5px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      Device Capacity — {fullSyncPreview.device.capacityReport.manufacturer || ''} {fullSyncPreview.device.capacityReport.model || 'Unknown model'}
+                      {fullSyncPreview.device.capacityReport.firmwareVersion ? ` (FW ${fullSyncPreview.device.capacityReport.firmwareVersion})` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        try {
+                          setBusy(true);
+                          await biometricService.queueDeviceCommand(fullSyncPreview.device._id, { commandType: 'INFO' });
+                          setFeedback({ tone: 'success', text: 'Read-only INFO capacity query queued (mutation queue remains paused). Refresh preview after device replies.' });
+                        } catch (err) {
+                          setFeedback({ tone: 'danger', text: err.message || 'Could not queue INFO query.' });
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                      className="px-2 py-0.5 rounded border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[10.5px] font-medium cursor-pointer disabled:opacity-50"
+                    >
+                      Query Capacity (INFO)
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-3 text-[11px] text-[var(--text-secondary)]">
+                    <span>
+                      Users: <strong>{fullSyncPreview.device.capacityReport.userCount ?? 'Unknown'}</strong> / <strong>{fullSyncPreview.device.capacityReport.userCapacity ?? 'Unknown'}</strong>
+                      {fullSyncPreview.device.capacityReport.availableUserSlots !== null ? ` (${fullSyncPreview.device.capacityReport.availableUserSlots} free)` : ''}
+                    </span>
+                    <span>
+                      Faces: <strong>{fullSyncPreview.device.capacityReport.faceCount ?? 'Unknown'}</strong> / <strong>{fullSyncPreview.device.capacityReport.faceCapacity ?? 'Unknown'}</strong>
+                    </span>
+                    <span>
+                      Fingerprints: <strong>{fullSyncPreview.device.capacityReport.fingerprintCount ?? 'Unknown'}</strong> / <strong>{fullSyncPreview.device.capacityReport.fingerprintCapacity ?? 'Unknown'}</strong>
+                    </span>
+                  </div>
+                  <div className="text-[10.5px] text-[var(--text-muted)]">
+                    Required identities: <strong>{fullSyncPreview.device.capacityReport.requiredIdentities}</strong>
+                    {' • '}Capacity source: <strong>{fullSyncPreview.device.capacityReport.capacitySource}</strong>
+                    {fullSyncPreview.device.exceedsCapacity && (
+                      <span className="ml-2 text-red-700 font-semibold">Exceeds device-reported capacity — bulk sync blocked.</span>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {!fullSyncPreview.device?.isInventoryComplete && (
                 <div className="p-2.5 rounded border border-amber-300 bg-amber-50 text-[11.5px] text-amber-900">
                   <strong>Incomplete inventory ({fullSyncPreview.device?.inventoryStatus}):</strong> The physical device has not confirmed its total user count yet, so users labeled &ldquo;Not in cached inventory&rdquo; are not guaranteed physically absent. Existing credentials are always preserved (<code>preserveCredentials=true</code>).

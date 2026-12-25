@@ -2964,16 +2964,30 @@ const handleAdmsOperLog = async (
   if (networkAddress) device.lastKnownNetworkAddress = String(networkAddress).trim();
 
   const text = String(rawBody || '');
-  // Parse optional INFO / user counts if pushed by device
-  const userMatch = text.match(/UserCount=(\d+)/i);
-  const fpMatch = text.match(/FPCount=(\d+)/i);
-  const faceMatch = text.match(/FaceCount=(\d+)/i);
-  const fwMatch = text.match(/FWVersion=([^\s\r\n]+)/i);
+  const parseAndApplyDeviceInfoFields = (device, text) => {
+  const s = String(text || '');
+  if (!s || !device) return false;
+  let updated = false;
+  const userMatch = s.match(/\bUserCount=(\d+)/i);
+  const fpMatch = s.match(/\bFPCount=(\d+)/i);
+  const faceMatch = s.match(/\bFaceCount=(\d+)/i);
+  const maxUserMatch = s.match(/~?MaxUserCount=(\d+)/i);
+  const maxFpMatch = s.match(/~?Max(?:Finger|FP)Count=(\d+)/i);
+  const maxFaceMatch = s.match(/~?MaxFaceCount=(\d+)/i);
+  const fwMatch = s.match(/\bFWVersion=([^\s\r\n&;,]+)/i);
 
-  if (userMatch) device.userCount = Number(userMatch[1]);
-  if (fpMatch) device.fingerprintCount = Number(fpMatch[1]);
-  if (faceMatch) device.faceCount = Number(faceMatch[1]);
-  if (fwMatch) device.firmwareVersion = fwMatch[1];
+  if (userMatch) { device.userCount = Number(userMatch[1]); updated = true; }
+  if (fpMatch) { device.fingerprintCount = Number(fpMatch[1]); updated = true; }
+  if (faceMatch) { device.faceCount = Number(faceMatch[1]); updated = true; }
+  if (maxUserMatch && Number(maxUserMatch[1]) > 0) { device.userCapacity = Number(maxUserMatch[1]); updated = true; }
+  if (maxFpMatch && Number(maxFpMatch[1]) > 0) { device.fingerprintCapacity = Number(maxFpMatch[1]); updated = true; }
+  if (maxFaceMatch && Number(maxFaceMatch[1]) > 0) { device.faceCapacity = Number(maxFaceMatch[1]); updated = true; }
+  if (fwMatch) { device.firmwareVersion = fwMatch[1]; updated = true; }
+  return updated;
+};
+
+// Parse optional INFO / user counts if pushed by device
+  parseAndApplyDeviceInfoFields(device, text);
 
   // Parse USER PIN=... records if sent in OPERLOG (never store Passwd or templates)
   const existingMap = new Map(
@@ -4813,9 +4827,16 @@ const handleAdmsDeviceCmdResponse = async (sn, rawBody) => {
     }).catch(() => {});
 
     if (isSuccess) {
+      const infoPatch = { lastSyncAt: now, lastSeenAt: now };
+      if (cmd.commandType === 'INFO' || /UserCount=|MaxUserCount=|FWVersion=|FPCount=|FaceCount=/i.test(line)) {
+        const tmp = {};
+        if (parseAndApplyDeviceInfoFields(tmp, line)) {
+          Object.assign(infoPatch, tmp);
+        }
+      }
       await BiometricDevice.updateOne(
         { _id: device._id },
-        { $set: { lastSyncAt: now, lastSeenAt: now } }
+        { $set: infoPatch }
       ).catch(() => {});
     }
 
