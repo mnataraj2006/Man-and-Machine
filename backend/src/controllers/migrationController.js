@@ -52,6 +52,8 @@ const {
   getSessionBiometricSyncDetails,
   retryFailedMigrationRecords,
   recoverStaffMigrationSession,
+  reconcileSessionSourceToDatabase,
+  recoverMissingStagedMembers,
 } = require('../services/migrationExecutionService');
 const {
   getMigrationExecutionAvailability,
@@ -2468,6 +2470,41 @@ exports.recoverStaffMigration = async (req, res) => {
     const result = await recoverStaffMigrationSession({
       sessionId: req.params.id,
       tenantId,
+      actorUserId: req.user._id,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.reconcileSourceToDatabase = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    if (!tenantId) {
+      return res.status(400).json({ success: false, message: 'Tenant context is required.' });
+    }
+    const result = await reconcileSessionSourceToDatabase({
+      sessionId: req.params.id,
+      tenantId,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.recoverMissingMembers = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    if (!tenantId) {
+      return res.status(400).json({ success: false, message: 'Tenant context is required.' });
+    }
+    const { recordIds = [] } = req.body || {};
+    const result = await recoverMissingStagedMembers({
+      sessionId: req.params.id,
+      tenantId,
+      recordIds: Array.isArray(recordIds) ? recordIds : [],
       actorUserId: req.user._id,
     });
     res.json({ success: true, ...result });

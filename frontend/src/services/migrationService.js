@@ -92,6 +92,22 @@ export const migrationService = {
     return handleRes(res);
   },
 
+  reconcileSourceToDatabase: async (sessionId) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/reconcile-source`, {
+      headers: jsonHeaders(),
+    });
+    return handleRes(res);
+  },
+
+  recoverMissingMembers: async (sessionId, recordIds = []) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/recover-missing-members`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify({ recordIds }),
+    });
+    return handleRes(res);
+  },
+
   retryBiometricSync: async (sessionId) => {
     const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/biometric-sync/retry`, {
       method: 'POST',

@@ -4535,6 +4535,372 @@ const recoverStaffMigrationSession = async ({ sessionId, tenantId, actorUserId =
   };
 };
 
+const MEMBER_CATEGORIES = ['MEMBERS', 'ACTIVE_MEMBERS', 'ALL_MEMBERS'];
+
+const normId = (v) => String(v || '').trim().toUpperCase();
+const normPhone10 = (v) => {
+  const digits = String(v || '').replace(/\D+/g, '');
+  return digits.length >= 10 ? digits.slice(-10) : digits;
+};
+
+/**
+ * Reconciles all staged source Member IDs, Memberships, and Payments against live DB records.
+ * Explicitly surfaces missing members (including skipped SHARED_CONTACT_MATCH / Keep unchanged rows
+ * with no dependent membership failures).
+ */
+const reconcileSessionSourceToDatabase = async ({ sessionId, tenantId }) => {
+  const session = await MigrationSession.findOne({ _id: sessionId, tenantId }).lean();
+  if (!session) {
+    const err = new Error('Migration session not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const [stagedMembers, liveProfiles, depCounts, categoryStats] = await Promise.all([
+    MigrationStagingRecord.find({
+      sessionId: session._id,
+      tenantId,
+      category: { $in: MEMBER_CATEGORIES },
+    })
+      .select(
+        '_id sourceFileName sourceRowNumber rowIndex category normalizedData validationStatus validationErrors matchStatus matchEvidence matchedClientProfileId resolutionAction resolutionNote executionStatus executionError createdTargetId'
+      )
+      .lean(),
+    ClientProfile.find({
+      tenantId,
+      isDeleted: { $ne: true },
+    })
+      .select('_id clientId legacyMemberId biometricUserId name phone email status biometricAccessStatus')
+      .lean(),
+    MigrationStagingRecord.aggregate([
+      {
+        $match: {
+          sessionId: session._id,
+          tenantId,
+          category: { $in: ['MEMBERSHIPS', 'PAYMENTS'] },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            category: '$category',
+            ref: {
+              $toUpper: {
+                $trim: {
+                  input: {
+                    $ifNull: ['$normalizedData.memberRef', { $ifNull: ['$normalizedData.legacyMemberId', ''] }],
+                  },
+                },
+              },
+            },
+          },
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+    MigrationStagingRecord.aggregate([
+      {
+        $match: {
+          sessionId: session._id,
+          tenantId,
+          category: { $in: ['MEMBERSHIPS', 'PAYMENTS'] },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            category: '$category',
+            executionStatus: '$executionStatus',
+            validationStatus: '$validationStatus',
+          },
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+  ]);
+
+  const liveById = new Map();
+  const liveByPhone = new Map();
+  for (const p of liveProfiles) {
+    const keys = [normId(p.legacyMemberId), normId(p.clientId), normId(p.biometricUserId)].filter(Boolean);
+    for (const k of keys) {
+      if (!liveById.has(k)) liveById.set(k, p);
+    }
+    const ph = normPhone10(p.phone);
+    if (ph) {
+      if (!liveByPhone.has(ph)) liveByPhone.set(ph, []);
+      liveByPhone.get(ph).push({
+        _id: String(p._id),
+        clientId: p.clientId || p.legacyMemberId || '',
+        name: p.name || '',
+      });
+    }
+  }
+
+  const depMembershipByRef = new Map();
+  const depPaymentByRef = new Map();
+  for (const row of depCounts) {
+    const ref = row._id?.ref || '';
+    if (!ref) continue;
+    if (row._id.category === 'MEMBERSHIPS') depMembershipByRef.set(ref, row.count);
+    if (row._id.category === 'PAYMENTS') depPaymentByRef.set(ref, row.count);
+  }
+
+  // Group staged member records by exact original Member ID
+  const statusRank = (r) => {
+    if (r.executionStatus === 'PROCESSED') return 4;
+    if (r.validationStatus === 'VALID' && r.executionStatus === 'FAILED') return 3;
+    if (r.validationStatus === 'VALID' && r.executionStatus === 'PENDING') return 2;
+    if (r.validationStatus === 'VALID') return 1;
+    return 0;
+  };
+
+  const uniqueByMemberId = new Map();
+  let duplicateStagedMemberRows = 0;
+  const skippedOrDeferredAudit = [];
+
+  for (const r of stagedMembers) {
+    const d = r.normalizedData || {};
+    const origId = normId(d.legacyMemberId || d.memberRef || d.biometricPin);
+    const hasLiveProfile = origId ? liveById.has(origId) : false;
+
+    const isAuditCandidate =
+      r.matchStatus === 'SHARED_CONTACT_MATCH' ||
+      r.executionStatus === 'SKIPPED' ||
+      ['SKIP', 'DEFER'].includes(r.resolutionAction);
+    if (isAuditCandidate) {
+      const ph = normPhone10(d.phone);
+      skippedOrDeferredAudit.push({
+        stagingRecordId: String(r._id),
+        originalMemberId: String(d.legacyMemberId || d.memberRef || d.biometricPin || '').trim(),
+        fullName: String(d.fullName || d.name || '').trim(),
+        phone: String(d.phone || '').trim(),
+        biometricPin: String(d.biometricPin || '').trim(),
+        sourceFileName: r.sourceFileName || '',
+        rowNumber: r.sourceRowNumber || (Number.isFinite(r.rowIndex) ? r.rowIndex + 1 : null),
+        validationStatus: r.validationStatus,
+        matchStatus: r.matchStatus,
+        resolutionAction: r.resolutionAction,
+        executionStatus: r.executionStatus,
+        executionError: r.executionError || '',
+        matchedClientProfileId: r.matchedClientProfileId ? String(r.matchedClientProfileId) : null,
+        existsInDb: hasLiveProfile,
+        sharedPhoneWith: ph ? (liveByPhone.get(ph) || []).slice(0, 5) : [],
+        dependentMembershipCount: origId ? depMembershipByRef.get(origId) || 0 : 0,
+        dependentPaymentCount: origId ? depPaymentByRef.get(origId) || 0 : 0,
+      });
+    }
+
+    if (!origId) continue;
+    const prev = uniqueByMemberId.get(origId);
+    if (!prev) {
+      uniqueByMemberId.set(origId, r);
+    } else {
+      duplicateStagedMemberRows += 1;
+      if (statusRank(r) > statusRank(prev)) {
+        uniqueByMemberId.set(origId, r);
+      }
+    }
+  }
+
+  const missingMembers = [];
+  const matchedSourceIds = new Set();
+  for (const [key, r] of uniqueByMemberId.entries()) {
+    const d = r.normalizedData || {};
+    const live = liveById.get(key);
+    if (live) {
+      matchedSourceIds.add(String(live._id));
+      continue;
+    }
+    const ph = normPhone10(d.phone);
+    const hardConflict = ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT'].includes(r.matchStatus);
+    missingMembers.push({
+      stagingRecordId: String(r._id),
+      originalMemberId: String(d.legacyMemberId || d.memberRef || d.biometricPin || '').trim(),
+      fullName: String(d.fullName || d.name || '').trim(),
+      phone: String(d.phone || '').trim(),
+      email: String(d.email || '').trim(),
+      biometricPin: String(d.biometricPin || '').trim(),
+      sourceFileName: r.sourceFileName || '',
+      rowNumber: r.sourceRowNumber || (Number.isFinite(r.rowIndex) ? r.rowIndex + 1 : null),
+      validationStatus: r.validationStatus,
+      validationErrors: r.validationErrors || [],
+      matchStatus: r.matchStatus,
+      matchEvidence: r.matchEvidence || [],
+      resolutionAction: r.resolutionAction,
+      resolutionNote: r.resolutionNote || '',
+      executionStatus: r.executionStatus,
+      executionError: r.executionError || '',
+      sharedPhoneWith: ph ? (liveByPhone.get(ph) || []).slice(0, 5) : [],
+      dependentMembershipCount: depMembershipByRef.get(key) || 0,
+      dependentPaymentCount: depPaymentByRef.get(key) || 0,
+      recoverable: r.validationStatus === 'VALID' && !hardConflict,
+    });
+  }
+
+  const extraLiveProfiles = liveProfiles.filter((p) => !matchedSourceIds.has(String(p._id))).length;
+
+  const summarizeCat = (cat) => {
+    const out = { totalStaged: 0, processed: 0, skipped: 0, skippedDuplicate: 0, failed: 0, pending: 0, invalid: 0 };
+    for (const row of categoryStats) {
+      if (row._id?.category !== cat) continue;
+      out.totalStaged += row.count;
+      if (row._id.executionStatus === 'PROCESSED') out.processed += row.count;
+      else if (row._id.executionStatus === 'FAILED') out.failed += row.count;
+      else if (row._id.executionStatus === 'SKIPPED') {
+        out.skipped += row.count;
+        if (row._id.validationStatus === 'DUPLICATE') out.skippedDuplicate += row.count;
+      } else if (row._id.executionStatus === 'PENDING') out.pending += row.count;
+      if (row._id.validationStatus === 'INVALID') out.invalid += row.count;
+    }
+    return out;
+  };
+
+  const [dbMembershipCount, dbPaymentCount] = await Promise.all([
+    Membership.countDocuments({ tenantId }),
+    Payment.countDocuments({ tenantId }),
+  ]);
+
+  const membershipSummary = { ...summarizeCat('MEMBERSHIPS'), liveDbCount: dbMembershipCount };
+  const paymentSummary = { ...summarizeCat('PAYMENTS'), liveDbCount: dbPaymentCount };
+
+  return {
+    sessionId: String(session._id),
+    sessionName: session.name || '',
+    generatedAt: new Date().toISOString(),
+    members: {
+      totalStagedRows: stagedMembers.length,
+      duplicateStagedRows: duplicateStagedMemberRows,
+      uniqueSourceMemberIds: uniqueByMemberId.size,
+      liveDbCount: liveProfiles.length,
+      matchedCount: matchedSourceIds.size,
+      missingCount: missingMembers.length,
+      recoverableMissingCount: missingMembers.filter((m) => m.recoverable).length,
+      extraLiveProfiles,
+      missingMembers,
+      skippedOrDeferredAudit,
+    },
+    memberships: membershipSummary,
+    payments: paymentSummary,
+  };
+};
+
+/**
+ * Recovers genuinely missing staged member records even when they have NO dependent membership failures.
+ * Preserves exact original Member IDs, phone numbers, and biometric PINs.
+ * Keeps biometric mutation queue paused and ensures members without active memberships receive INVALID access.
+ */
+const recoverMissingStagedMembers = async ({
+  sessionId,
+  tenantId,
+  recordIds = [],
+  actorUserId = null,
+}) => {
+  const session = await MigrationSession.findOne({ _id: sessionId, tenantId });
+  if (!session) {
+    const err = new Error('Migration session not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (session.status === 'RUNNING') {
+    const err = new Error('Migration execution is currently running.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const before = await reconcileSessionSourceToDatabase({ sessionId: session._id, tenantId });
+  const wantedIds = Array.isArray(recordIds) && recordIds.length > 0
+    ? new Set(recordIds.map((id) => String(id)))
+    : null;
+
+  const targets = before.members.missingMembers.filter((m) => {
+    if (!m.recoverable) return false;
+    if (wantedIds && !wantedIds.has(m.stagingRecordId)) return false;
+    return true;
+  });
+
+  if (targets.length === 0) {
+    return {
+      recoveredCount: 0,
+      attemptedCount: 0,
+      message: 'No recoverable missing member records found.',
+      reconciliation: before,
+    };
+  }
+
+  const targetIds = targets.map((t) => t.stagingRecordId);
+  const targetMemberIds = targets.map((t) => t.originalMemberId).filter(Boolean);
+
+  // Reconcile any stale PIN/ID reservations before importing
+  for (const t of targets) {
+    const candidates = [t.originalMemberId, t.biometricPin].filter(Boolean);
+    for (const cand of candidates) {
+      await memberIdService.reconcileStalePinOwnership({ tenantId, candidateId: cand }).catch(() => {});
+    }
+  }
+
+  await MigrationStagingRecord.updateMany(
+    {
+      _id: { $in: targetIds },
+      tenantId,
+      sessionId: session._id,
+    },
+    {
+      $set: {
+        resolutionAction: 'CREATE_NEW',
+        executionStatus: 'PENDING',
+        executionError: '',
+        affectedField: '',
+        suggestedResolution: '',
+        retryEligible: true,
+        resolutionNote: 'Recovered via source-to-database reconciliation (missing live ClientProfile).',
+      },
+    }
+  );
+
+  if (!['APPROVED', 'PAUSED', 'PARTIALLY_COMPLETED', 'FAILED'].includes(session.status)) {
+    session.status = 'PARTIALLY_COMPLETED';
+    await session.save();
+  }
+
+  await executeMigrationSession({
+    sessionId: session._id,
+    tenantId,
+    actorUserId,
+  });
+
+  // Ensure newly recovered members without active memberships are evaluated for INVALID access
+  const createdProfiles = await ClientProfile.find({
+    tenantId,
+    isDeleted: { $ne: true },
+    $or: [
+      { legacyMemberId: { $in: targetMemberIds } },
+      { clientId: { $in: targetMemberIds } },
+    ],
+  });
+
+  const { syncBiometricAccessForClient } = require('./membershipEligibilityService');
+  for (const profile of createdProfiles) {
+    await syncBiometricAccessForClient(profile, { actorUserId: actorUserId || null }).catch(() => {});
+  }
+
+  const after = await reconcileSessionSourceToDatabase({ sessionId: session._id, tenantId });
+  const recoveredCount = Math.max(0, before.members.missingCount - after.members.missingCount);
+
+  return {
+    attemptedCount: targets.length,
+    recoveredCount,
+    recoveredMemberIds: targets
+      .filter((t) => !after.members.missingMembers.some((m) => m.stagingRecordId === t.stagingRecordId))
+      .map((t) => t.originalMemberId),
+    message:
+      recoveredCount > 0
+        ? `Recovered ${recoveredCount} missing member(s). ${after.members.missingCount} missing remaining.`
+        : `0 of ${targets.length} missing member(s) could be recovered. Inspect remaining blockers.`,
+    reconciliation: after,
+  };
+};
+
 module.exports = {
   VALID_TRANSITIONS,
   assertValidTransition,
@@ -4549,4 +4915,6 @@ module.exports = {
   getSessionBiometricSyncDetails,
   retryFailedMigrationRecords,
   recoverStaffMigrationSession,
+  reconcileSessionSourceToDatabase,
+  recoverMissingStagedMembers,
 };
