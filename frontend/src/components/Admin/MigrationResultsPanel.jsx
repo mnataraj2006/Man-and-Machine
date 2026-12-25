@@ -224,9 +224,19 @@ export default function MigrationResultsPanel({
       const res = await migrationService.retryFailedImports(session._id, {
         retryAllEligible: true,
       });
+      const succeeded = Number(res.succeededCount || 0);
+      const failed = Number(res.failedCount || 0);
+      const tone =
+        succeeded > 0 && failed === 0
+          ? 'success'
+          : succeeded > 0 && failed > 0
+            ? 'warning'
+            : failed > 0
+              ? 'danger'
+              : 'warning';
       setImportFeedback({
-        tone: res.failedCount > 0 ? 'warning' : 'success',
-        message: res.message || 'Retry completed.',
+        tone,
+        message: res.message || (succeeded === 0 ? 'No records were imported.' : 'Retry completed.'),
       });
       if (onRefreshSession) await onRefreshSession(session._id);
       await loadTabRecords();

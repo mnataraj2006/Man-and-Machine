@@ -187,7 +187,8 @@ const getBlockingBiometricDeleteCommands = async ({ tenantId, targetPin, session
       const BiometricDevice = mongoose.models.BiometricDevice || require('../models/BiometricDevice');
       const dq = BiometricDevice.find({
         _id: { $in: deviceIds },
-        status: { $ne: 'DELETED' },
+        isDeleted: { $ne: true },
+        status: { $nin: ['DELETED', 'REPLACED', 'DISABLED'] },
       }).select('_id');
       if (session) dq.session(session);
       const liveDevices = await dq.lean();

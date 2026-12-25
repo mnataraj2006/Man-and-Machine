@@ -4027,28 +4027,36 @@ const retryFailedMigrationRecords = async ({
   }
 
   const targetRecords = await MigrationStagingRecord.find(filter)
-    .select('_id normalizedData matchStatus')
+    .select('_id category normalizedData matchStatus executionError')
     .lean();
   if (targetRecords.length === 0) {
     return {
       retriedCount: 0,
       succeededCount: 0,
       failedCount: 0,
-      message: 'No eligible failed records found to retry. Resolve validation issues first.',
+      reconciledQuarantines: 0,
+      blockedByReason: {},
+      message: 'No eligible failed records found to retry. Resolve validation or device blockers first.',
       session,
     };
   }
 
-  // Safely release any stale/orphaned PIN or ID reservations before retrying failed records
+  // Safely reconcile any stale/obsolete PIN or ID reservations (members, employees & child refs)
+  const reconciledCandidates = new Set();
+  let reconciledQuarantines = 0;
   for (const trec of targetRecords) {
-    const candidates = new Set(
-      [
-        String(trec.normalizedData?.legacyMemberId || '').trim(),
-        String(trec.normalizedData?.biometricPin || '').trim(),
-      ].filter(Boolean)
-    );
+    const d = trec.normalizedData || {};
+    const candidates = [
+      String(d.legacyMemberId || '').trim(),
+      String(d.memberRef || '').trim(),
+      String(d.legacyEmployeeId || '').trim(),
+      String(d.biometricPin || '').trim(),
+    ].filter(Boolean);
     for (const cand of candidates) {
-      await memberIdService.reconcileStalePinOwnership({ tenantId, candidateId: cand });
+      if (reconciledCandidates.has(cand)) continue;
+      reconciledCandidates.add(cand);
+      const recRes = await memberIdService.reconcileStalePinOwnership({ tenantId, candidateId: cand });
+      reconciledQuarantines += Number(recRes?.releasedReservations || 0);
     }
   }
 
@@ -4060,6 +4068,7 @@ const retryFailedMigrationRecords = async ({
         executionError: '',
         affectedField: '',
         suggestedResolution: '',
+        retryEligible: true,
       },
     }
   );
@@ -4070,6 +4079,8 @@ const retryFailedMigrationRecords = async ({
     await session.save();
   }
 
+  // executeMigrationSession processes in strict dependency order:
+  // MEMBERSHIPS_PLANS -> MEMBERS -> MEMBERSHIPS -> EMPLOYEES -> PAYMENTS -> ATTENDANCE -> BIOMETRIC_MAPPINGS
   const updatedSession = await executeMigrationSession({
     sessionId: session._id,
     tenantId,
@@ -4078,19 +4089,68 @@ const retryFailedMigrationRecords = async ({
   });
 
   const retriedIds = targetRecords.map((r) => r._id);
-  const [succeededAfter, failedAfter] = await Promise.all([
+  const [succeededAfter, stillFailedRecords] = await Promise.all([
     MigrationStagingRecord.countDocuments({ _id: { $in: retriedIds }, tenantId, executionStatus: 'PROCESSED' }),
-    MigrationStagingRecord.countDocuments({ _id: { $in: retriedIds }, tenantId, executionStatus: 'FAILED' }),
+    MigrationStagingRecord.find({ _id: { $in: retriedIds }, tenantId, executionStatus: 'FAILED' })
+      .select('_id category executionError normalizedData.legacyMemberId normalizedData.memberRef normalizedData.fullName')
+      .lean(),
   ]);
+  const failedAfter = stillFailedRecords.length;
+
+  // Group remaining blockers by root cause + original Member ID and recalculate retry eligibility
+  const blockedByReason = {};
+  const nonRetryableIds = [];
+  for (const fr of stillFailedRecords) {
+    const errText = String(fr.executionError || 'Unknown error');
+    const memberId = String(fr.normalizedData?.legacyMemberId || fr.normalizedData?.memberRef || 'UNKNOWN').trim();
+    let bucket = 'OTHER';
+    if (/QUARANTINED_BIOMETRIC_ID/i.test(errText)) {
+      bucket = 'QUARANTINED_BIOMETRIC_ID';
+      nonRetryableIds.push(fr._id);
+    } else if (/member not found/i.test(errText)) {
+      bucket = 'MISSING_PARENT_MEMBER';
+    } else if (/ID_RESERVATION_CONFLICT|ID_COLLISION|PIN/i.test(errText)) {
+      bucket = 'IDENTITY_OR_PIN_CONFLICT';
+    }
+    if (!blockedByReason[bucket]) {
+      blockedByReason[bucket] = { count: 0, memberIds: new Set(), sampleError: errText };
+    }
+    blockedByReason[bucket].count += 1;
+    blockedByReason[bucket].memberIds.add(memberId);
+  }
+
+  if (nonRetryableIds.length > 0) {
+    await MigrationStagingRecord.updateMany(
+      { _id: { $in: nonRetryableIds }, tenantId },
+      { $set: { retryEligible: false } }
+    );
+  }
+
+  const blockedSummary = {};
+  for (const [k, v] of Object.entries(blockedByReason)) {
+    blockedSummary[k] = {
+      count: v.count,
+      memberIds: [...v.memberIds].slice(0, 25),
+      sampleError: v.sampleError,
+    };
+  }
+
+  const reasonText = Object.entries(blockedSummary)
+    .map(([k, v]) => `${k}: ${v.count}`)
+    .join(', ');
 
   return {
     retriedCount: targetRecords.length,
     succeededCount: succeededAfter,
     failedCount: failedAfter,
+    reconciledQuarantines,
+    blockedByReason: blockedSummary,
     message:
-      failedAfter === 0
+      failedAfter === 0 && succeededAfter > 0
         ? `Retried ${targetRecords.length} record${targetRecords.length === 1 ? '' : 's'}: all succeeded.`
-        : `Retried ${targetRecords.length} records: ${succeededAfter} succeeded, ${failedAfter} still failed.`,
+        : succeededAfter === 0 && failedAfter > 0
+          ? `Retried ${targetRecords.length} record(s): 0 succeeded, ${failedAfter} still blocked${reasonText ? ` (${reasonText})` : ''}.`
+          : `Retried ${targetRecords.length} record(s): ${succeededAfter} succeeded, ${failedAfter} still failed${reasonText ? ` (${reasonText})` : ''}.`,
     session: updatedSession,
   };
 };
