@@ -22,18 +22,64 @@ const STATUS_FILTERS = [
   { id: 'QUARANTINED', label: 'Quarantined' },
 ];
 
+function namesShareToken(a, b) {
+  const norm = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((t) => t.length >= 2);
+  const ta = norm(a);
+  const tb = norm(b);
+  if (ta.length === 0 || tb.length === 0) return true; // Do not flag when one side is blank
+  const compactA = ta.join('');
+  const compactB = tb.join('');
+  if (compactA.includes(compactB) || compactB.includes(compactA)) return true;
+  const setB = new Set(tb);
+  return ta.some((t) => setB.has(t));
+}
+
+function formatAccessGroup(val) {
+  if (val === null || val === undefined || val === '') return 'Unknown';
+  const n = Number(val);
+  if (n === 1) return 'VALID';
+  if (n === 2) return 'INVALID';
+  return String(val);
+}
+
+function formatEnrollmentStatus(status, supported = true) {
+  if (!supported) return 'Unsupported';
+  const s = String(status || '').toUpperCase();
+  if (s === 'ENROLLED' || s === 'YES' || s === 'TRUE') return 'Enrolled';
+  if (s === 'NOT_ENROLLED' || s === 'NO' || s === 'FALSE' || s === 'NONE') return 'Not Enrolled';
+  return 'Unknown';
+}
+
 function classifyRow(u, quarantinedSet) {
   const pin = String(u.pin || u.biometricUserId || '').trim();
   if (quarantinedSet.has(pin)) return 'QUARANTINED';
   const raw = String(u.classification || u.reconciliationStatus || u.matchStatus || '').toUpperCase();
   if (raw === 'PIN_CONFLICT' || raw.includes('CONFLICT')) return 'CONFLICT';
   if (raw.includes('MISMATCH')) return 'ACCESS_MISMATCH';
-  if (raw === 'LINKED_MEMBER' || raw === 'LINKED_EMPLOYEE' || raw === 'PROTECTED_ADMIN') return 'MATCHED';
+  if (raw === 'LINKED_MEMBER' || raw === 'LINKED_EMPLOYEE' || raw === 'PROTECTED_ADMIN') {
+    const devName = u.deviceUserName || u.nameOnDevice || u.name || '';
+    const linkedName = u.linkedEntity?.name || u.memberName || u.employeeName || '';
+    if (devName && linkedName && devName !== 'Unnamed Device User' && !namesShareToken(devName, linkedName)) {
+      return 'CONFLICT';
+    }
+    return 'MATCHED';
+  }
   if (raw === 'UNLINKED_DEVICE_USER' || raw === 'DELETED_OWNER' || raw.includes('DEVICE_ONLY') || raw.includes('ORPHAN')) {
     return 'DEVICE_ONLY';
   }
   if (raw.includes('GYMOS_ONLY') || raw.includes('MISSING_ON_DEVICE')) return 'GYMOS_ONLY';
-  if (u.linkedEntity?.name) return 'MATCHED';
+  if (u.linkedEntity?.name) {
+    const devName = u.deviceUserName || u.nameOnDevice || u.name || '';
+    if (devName && devName !== 'Unnamed Device User' && !namesShareToken(devName, u.linkedEntity.name)) {
+      return 'CONFLICT';
+    }
+    return 'MATCHED';
+  }
   return 'DEVICE_ONLY';
 }
 
@@ -51,7 +97,7 @@ const CLASS_LABEL = {
   DEVICE_ONLY: 'Device only',
   GYMOS_ONLY: 'GymOS only',
   ACCESS_MISMATCH: 'Access mismatch',
-  CONFLICT: 'Conflict',
+  CONFLICT: 'Needs Review',
   QUARANTINED: 'Quarantined',
 };
 
@@ -452,7 +498,7 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
                 <th className="py-2.5 px-3 cursor-pointer select-none" onClick={() => toggleSort('name')}>Device User Name {sortBy === 'name' ? (sortDir === 'asc' ? '↑' : '↓') : ''}</th>
                 <th className="py-2.5 px-3">Linked GymOS Profile</th>
                 <th className="py-2.5 px-3 cursor-pointer select-none" onClick={() => toggleSort('group')}>Access (Dev / Exp) {sortBy === 'group' ? (sortDir === 'asc' ? '↑' : '↓') : ''}</th>
-                <th className="py-2.5 px-3">Fingerprints</th>
+                <th className="py-2.5 px-3">Face Enrollment</th>
                 <th className="py-2.5 px-3 cursor-pointer select-none" onClick={() => toggleSort('status')}>Status {sortBy === 'status' ? (sortDir === 'asc' ? '↑' : '↓') : ''}</th>
                 <th className="py-2.5 px-3 text-right">Actions</th>
               </tr>
@@ -485,11 +531,20 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
                         <span className="text-[var(--text-muted)]">Unlinked</span>
                       )}
                     </td>
-                    <td className="py-2 px-3 font-mono text-[11px] text-[var(--text-secondary)]">
-                      {u._deviceGroup ?? '—'} / {u._expectedGroup ?? '—'}
+                    <td className="py-2 px-3 text-[11px] whitespace-nowrap">
+                      {(() => {
+                        const devLabel = formatAccessGroup(u._deviceGroup);
+                        const expLabel = formatAccessGroup(u._expectedGroup);
+                        const mismatch = devLabel !== 'Unknown' && expLabel !== 'Unknown' && devLabel !== expLabel;
+                        return (
+                          <span className={mismatch ? 'text-amber-700 font-semibold' : 'text-[var(--text-secondary)]'}>
+                            {devLabel} / {expLabel}
+                          </span>
+                        );
+                      })()}
                     </td>
-                    <td className="py-2 px-3 text-[11px] text-[var(--text-secondary)]">
-                      {u.fingerprintStatus || (u.fingerprintCount > 0 ? `${u.fingerprintCount} enrolled` : '—')}
+                    <td className="py-2 px-3 text-[11px] text-[var(--text-secondary)] whitespace-nowrap">
+                      {formatEnrollmentStatus(u.faceStatus, true)}
                     </td>
                     <td className="py-2 px-3">
                       <span className={`inline-flex px-2 py-0.5 rounded border text-[10.5px] font-medium ${CLASS_BADGE[u._class] || CLASS_BADGE.MATCHED}`}>
