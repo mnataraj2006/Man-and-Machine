@@ -3043,8 +3043,18 @@ const handleAdmsOperLog = async (
         ? Number(grpMatch[1].trim())
         : (prevDiscovered?.accessGroup ?? null),
       timezone: tzMatch ? tzMatch[1].trim() : (prevDiscovered?.timezone || ''),
-      faceEnrolled: Boolean(prevDiscovered?.faceEnrolled),
-      fingerprintEnrolled: Boolean(prevDiscovered?.fingerprintEnrolled),
+      faceEnrolled:
+        prevDiscovered?.faceEnrolled === true
+          ? true
+          : prevDiscovered?.faceEnrolled === false
+            ? false
+            : null,
+      fingerprintEnrolled:
+        prevDiscovered?.fingerprintEnrolled === true
+          ? true
+          : prevDiscovered?.fingerprintEnrolled === false
+            ? false
+            : null,
       firstSeenAt: prevDiscovered?.firstSeenAt || prevDiscovered?.seenAt || nowSeen,
       seenAt: nowSeen,
     });

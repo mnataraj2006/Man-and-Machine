@@ -1557,9 +1557,10 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
     Membership.find({
       tenantId,
       status: 'ACTIVE',
-      $or: [{ endDate: null }, { endDate: { $gte: now } }],
+      expiryDate: { $gte: now },
+      $or: [{ startDate: null }, { startDate: { $exists: false } }, { startDate: { $lte: now } }],
     })
-      .select('clientProfileId endDate')
+      .select('clientProfileId startDate expiryDate')
       .lean(),
     BiometricDeviceCommand.find({
       tenantId,

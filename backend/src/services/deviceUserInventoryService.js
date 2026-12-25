@@ -113,9 +113,10 @@ const getReconciledDeviceUsers = async ({
     Membership.find({
       tenantId,
       status: 'ACTIVE',
-      endDate: { $gte: new Date() },
+      expiryDate: { $gte: new Date() },
+      $or: [{ startDate: null }, { startDate: { $exists: false } }, { startDate: { $lte: new Date() } }],
     })
-      .select('clientProfileId status endDate')
+      .select('clientProfileId status startDate expiryDate')
       .lean(),
   ]);
 
@@ -336,9 +337,17 @@ const getReconciledDeviceUsers = async ({
     let expectedAccessGroup = null;
     if (activeOwners.length === 1) {
       if (activeOwners[0].type === 'EMPLOYEE') {
-        expectedAccessGroup = validGroupId;
+        const empObj = empById.get(String(activeOwners[0].id)) || null;
+        const empStatus = String(empObj?.employmentStatus || 'ACTIVE').toUpperCase();
+        const empBio = String(empObj?.biometricAccessStatus || '').toUpperCase();
+        const empEligible =
+          ['ACTIVE', 'ON_PROBATION', 'ACTIVE_NOTICE'].includes(empStatus) &&
+          !['DENIED', 'REVOKED', 'BLOCKED', 'SUSPENDED', 'DISABLED'].includes(empBio);
+        expectedAccessGroup = empEligible ? validGroupId : invalidGroupId;
       } else if (activeOwners[0].type === 'MEMBER') {
-        expectedAccessGroup = activeMemberIds.has(String(activeOwners[0].id)) ? validGroupId : invalidGroupId;
+        const memObj = clientById.get(String(activeOwners[0].id)) || null;
+        const memDisabled = memObj?.biometricAccessDisabled === true;
+        expectedAccessGroup = !memDisabled && activeMemberIds.has(String(activeOwners[0].id)) ? validGroupId : invalidGroupId;
       }
     } else if (classification === 'DELETED_ACCOUNT') {
       expectedAccessGroup = invalidGroupId;
