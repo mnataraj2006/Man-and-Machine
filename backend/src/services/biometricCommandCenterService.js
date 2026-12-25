@@ -3,10 +3,13 @@ const BiometricDevice = require('../models/BiometricDevice');
 const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
 const IdentityReservation = require('../models/IdentityReservation');
 const ClientProfile = require('../models/ClientProfile');
+const Membership = require('../models/Membership');
 const Employee = require('../models/Employee');
 const TrainerProfile = require('../models/TrainerProfile');
 const { recordAuditEvent } = require('./employeeAuditService');
 const { reconcileStalePinOwnership } = require('./memberIdService');
+const { buildDataUpdateUserInfoPayload } = require('./biometricDeviceService');
+const { resolveDeviceAccessConfig } = require('./biometricAdapters/deviceCatalog');
 
 const ACTIVE_DEVICE_FILTER = {
   isDeleted: { $ne: true },
@@ -1440,6 +1443,458 @@ async function applyInventoryBasedQuarantineReconciliation({ tenantId, numericId
   };
 }
 
+const tokenizeName = (name) =>
+  String(name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 2);
+
+const namesReasonablyMatch = (a, b) => {
+  const na = String(a || '').trim().toLowerCase();
+  const nb = String(b || '').trim().toLowerCase();
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  if (na.includes(nb) || nb.includes(na)) return true;
+  const ta = new Set(tokenizeName(na));
+  const tb = tokenizeName(nb);
+  return tb.some((t) => ta.has(t));
+};
+
+const normPin = (v) => {
+  const s = String(v || '').trim();
+  return /^\d+$/.test(s) ? String(Number(s)) : '';
+};
+
+const generateSyncCommandId = (seq = 0) => {
+  const epochSlice = Math.floor(Date.now() / 1000) % 2000000;
+  const rand = (Math.floor(Math.random() * 900) + seq) % 900 + 100;
+  return `${epochSlice}${rand}`;
+};
+
+/**
+ * Shared classifier for BOTH Preview Full Sync and Apply Full Sync.
+ * Never modifies data or resumes the queue.
+ */
+async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
+  if (!deviceId || !mongoose.Types.ObjectId.isValid(deviceId)) {
+    const err = new Error('A valid deviceId is required for full synchronization planning.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const deviceFilter = { _id: deviceId, tenantId, ...ACTIVE_DEVICE_FILTER };
+  if (branchId && mongoose.Types.ObjectId.isValid(branchId)) {
+    deviceFilter.branchId = branchId;
+  }
+  const device = await BiometricDevice.findOne(deviceFilter).lean();
+  if (!device) {
+    const err = new Error('Active biometric device not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const accessCfg = resolveDeviceAccessConfig(device) || {};
+  const validGrp = Number(accessCfg.allowedGroup ?? accessCfg.validGroup ?? 1);
+  const invalidGrp = Number(accessCfg.deniedGroup ?? accessCfg.invalidGroup ?? 2);
+  const validTz = String(accessCfg.allowedTimezone ?? accessCfg.validTimezone ?? '0000000100000000');
+  const invalidTz = String(accessCfg.deniedTimezone ?? accessCfg.invalidTimezone ?? '0000000000000000');
+
+  const now = new Date();
+  const [clients, employees, activeMemberships, existingCommands] = await Promise.all([
+    ClientProfile.find({ tenantId, isDeleted: { $ne: true } })
+      .select('_id name clientId legacyMemberId biometricUserId biometricAccessDisabled branchId')
+      .lean(),
+    Employee.find({ tenantId, isDeleted: { $ne: true } })
+      .select('_id name employeeId biometricUserId status biometricAccessEnabled branchId')
+      .lean(),
+    Membership.find({
+      tenantId,
+      status: 'ACTIVE',
+      $or: [{ endDate: null }, { endDate: { $gte: now } }],
+    })
+      .select('clientProfileId endDate')
+      .lean(),
+    BiometricDeviceCommand.find({
+      tenantId,
+      deviceId: device._id,
+      status: { $in: ['PENDING', 'SENT', 'FAILED', 'EXPIRED'] },
+    })
+      .select('_id commandId commandType targetPin status desiredAccessGroup accessControlAction createdAt')
+      .sort({ createdAt: -1 })
+      .lean(),
+  ]);
+
+  const activeClientIds = new Set(activeMemberships.map((m) => String(m.clientProfileId || '')));
+
+  // Build desired GymOS identity map by numeric PIN
+  const gymByPin = new Map();
+  const identityConflicts = [];
+
+  for (const c of clients) {
+    const pin = normPin(c.biometricUserId || c.legacyMemberId || c.clientId);
+    if (!pin) continue;
+    const isActiveMember = activeClientIds.has(String(c._id)) && c.biometricAccessDisabled !== true;
+    const desired = {
+      subjectType: 'CLIENT',
+      subjectId: String(c._id),
+      pin,
+      name: String(c.name || '').trim(),
+      desiredGroup: isActiveMember ? validGrp : invalidGrp,
+      desiredLabel: isActiveMember ? 'VALID' : 'INVALID',
+      desiredTz: isActiveMember ? validTz : invalidTz,
+      reason: isActiveMember ? 'ACTIVE_MEMBERSHIP' : 'NO_ACTIVE_MEMBERSHIP',
+    };
+    if (gymByPin.has(pin)) {
+      const existing = gymByPin.get(pin);
+      if (existing.subjectId !== desired.subjectId) {
+        identityConflicts.push({
+          pin,
+          type: 'DUPLICATE_GYMOS_PIN',
+          deviceName: '',
+          gymNames: [existing.name, desired.name],
+          reason: `PIN ${pin} is assigned to multiple GymOS profiles (${existing.name} & ${desired.name}).`,
+        });
+      }
+      continue;
+    }
+    gymByPin.set(pin, desired);
+  }
+
+  for (const emp of employees) {
+    const pin = normPin(emp.biometricUserId || emp.employeeId);
+    if (!pin) continue;
+    const empAllowed =
+      String(emp.status || 'ACTIVE').toUpperCase() === 'ACTIVE' &&
+      emp.biometricAccessEnabled !== false;
+    const desired = {
+      subjectType: 'EMPLOYEE',
+      subjectId: String(emp._id),
+      pin,
+      name: String(emp.name || '').trim(),
+      desiredGroup: empAllowed ? validGrp : invalidGrp,
+      desiredLabel: empAllowed ? 'VALID' : 'INVALID',
+      desiredTz: empAllowed ? validTz : invalidTz,
+      reason: empAllowed ? 'ACTIVE_EMPLOYEE' : 'INACTIVE_EMPLOYEE',
+    };
+    if (gymByPin.has(pin)) {
+      const existing = gymByPin.get(pin);
+      identityConflicts.push({
+        pin,
+        type: 'MEMBER_EMPLOYEE_PIN_CONFLICT',
+        deviceName: '',
+        gymNames: [existing.name, desired.name],
+        reason: `PIN ${pin} collides between ${existing.subjectType} "${existing.name}" and EMPLOYEE "${desired.name}".`,
+      });
+      continue;
+    }
+    gymByPin.set(pin, desired);
+  }
+
+  const conflictPins = new Set(identityConflicts.map((c) => c.pin));
+
+  // Index physical device inventory
+  const discoveredUsers = Array.isArray(device.discoveredUsers) ? device.discoveredUsers : [];
+  const physicalByPin = new Map();
+  const protectedAdmins = [];
+
+  for (const u of discoveredUsers) {
+    const pin = normPin(u.pin || u.biometricUserId);
+    if (!pin) continue;
+    const pri = Number(u.pri ?? u.privilege ?? 0);
+    const isAdmin = pri > 0 || u.isAdmin === true;
+    const entry = {
+      pin,
+      name: String(u.name || '').trim(),
+      grp: u.grp !== undefined && u.grp !== null && u.grp !== '' ? Number(u.grp) : null,
+      pri,
+      isAdmin,
+      hasFace: Boolean(u.hasFace || u.faceEnrolled),
+      hasFingerprint: Boolean(u.hasFingerprint || u.fingerprintEnrolled),
+    };
+    physicalByPin.set(pin, entry);
+    if (isAdmin) {
+      protectedAdmins.push({
+        pin,
+        name: entry.name,
+        pri,
+        hasFace: entry.hasFace,
+        hasFingerprint: entry.hasFingerprint,
+      });
+    }
+  }
+
+  const protectedAdminPins = new Set(protectedAdmins.map((a) => a.pin));
+
+  // Classify every desired GymOS user vs physical inventory
+  const preserveUsers = [];
+  const createUsers = [];
+  const nameUpdateUsers = [];
+  const accessCorrectionUsers = [];
+
+  for (const [pin, desired] of gymByPin.entries()) {
+    if (protectedAdminPins.has(pin) || conflictPins.has(pin)) continue;
+    const phys = physicalByPin.get(pin);
+    if (!phys) {
+      createUsers.push(desired);
+      continue;
+    }
+    if (phys.name && desired.name && !namesReasonablyMatch(phys.name, desired.name)) {
+      identityConflicts.push({
+        pin,
+        type: 'DEVICE_NAME_MISMATCH',
+        deviceName: phys.name,
+        gymNames: [desired.name],
+        reason: `Device user "${phys.name}" does not match GymOS "${desired.name}" on PIN ${pin}.`,
+      });
+      conflictPins.add(pin);
+      continue;
+    }
+    const nameDiff = phys.name.toLowerCase() !== desired.name.toLowerCase();
+    const grpUnknown = phys.grp === null || Number.isNaN(phys.grp);
+    const grpDiff = grpUnknown || phys.grp !== desired.desiredGroup;
+
+    if (grpDiff) {
+      accessCorrectionUsers.push({ ...desired, currentGroup: phys.grp, deviceName: phys.name });
+    } else if (nameDiff) {
+      nameUpdateUsers.push({ ...desired, currentGroup: phys.grp, deviceName: phys.name });
+    } else {
+      preserveUsers.push({ ...desired, currentGroup: phys.grp, deviceName: phys.name });
+    }
+  }
+
+  // Classify existing PENDING / FAILED / EXPIRED commands against current desired state
+  const obsoleteDeleteCommands = [];
+  const obsoleteUpdateCommands = [];
+  const duplicateCommands = [];
+  const necessaryExistingCommands = [];
+  const activePendingUpdatePins = new Map();
+
+  for (const cmd of existingCommands) {
+    if (cmd.status === 'SENT') continue; // never touch in-flight dispatched commands
+    const pin = normPin(cmd.targetPin);
+    if (!pin) continue;
+
+    if (cmd.commandType === 'DATA_DELETE_USERINFO') {
+      if (gymByPin.has(pin) || protectedAdminPins.has(pin)) {
+        obsoleteDeleteCommands.push(cmd);
+      }
+      continue;
+    }
+
+    if (cmd.commandType === 'DATA_UPDATE_USERINFO') {
+      const desired = gymByPin.get(pin);
+      if (!desired || protectedAdminPins.has(pin) || conflictPins.has(pin)) {
+        obsoleteUpdateCommands.push(cmd);
+        continue;
+      }
+      if (cmd.desiredAccessGroup !== null && cmd.desiredAccessGroup !== undefined && Number(cmd.desiredAccessGroup) !== desired.desiredGroup) {
+        obsoleteUpdateCommands.push(cmd);
+        continue;
+      }
+      if (cmd.status === 'PENDING') {
+        if (activePendingUpdatePins.has(pin)) {
+          duplicateCommands.push(cmd);
+        } else {
+          activePendingUpdatePins.set(pin, cmd);
+          necessaryExistingCommands.push(cmd);
+        }
+      } else {
+        // FAILED / EXPIRED update command that can be superseded in favor of clean sync
+        obsoleteUpdateCommands.push(cmd);
+      }
+    }
+  }
+
+  // Additional commands needed (not already covered by a matching PENDING command)
+  const mutationTargets = [
+    ...accessCorrectionUsers,
+    ...createUsers,
+    ...nameUpdateUsers,
+  ].filter((t) => !activePendingUpdatePins.has(t.pin));
+
+  // Prioritize VALID access corrections & VALID creates first so pilot batch tests real access
+  mutationTargets.sort((a, b) => {
+    if (a.desiredLabel !== b.desiredLabel) return a.desiredLabel === 'VALID' ? -1 : 1;
+    return Number(a.pin) - Number(b.pin);
+  });
+
+  const extraDeviceUsers = [];
+  for (const [pin, phys] of physicalByPin.entries()) {
+    if (!gymByPin.has(pin) && !protectedAdminPins.has(pin)) {
+      extraDeviceUsers.push(phys);
+    }
+  }
+
+  const receivedUserCount = discoveredUsers.length;
+  const reportedUserCount = Number(device.userCount ?? 0);
+  const lastVerifiedAt = device.lastInventoryFetchedAt || null;
+  const isInventoryComplete =
+    Boolean(lastVerifiedAt) && (reportedUserCount <= 0 || receivedUserCount >= reportedUserCount);
+
+  return {
+    device: {
+      _id: String(device._id),
+      deviceName: device.deviceName || device.serialNumber,
+      serialNumber: device.serialNumber || '',
+      queuePaused: Boolean(device.queuePaused),
+      lastInventoryFetchedAt: lastVerifiedAt,
+      reportedUserCount,
+      receivedUserCount,
+      isInventoryComplete,
+      validGroup: validGrp,
+      invalidGroup: invalidGrp,
+      validTz,
+      invalidTz,
+    },
+    counts: {
+      preserveUsers: preserveUsers.length,
+      createUsers: createUsers.length,
+      nameUpdateUsers: nameUpdateUsers.length,
+      accessCorrectionUsers: accessCorrectionUsers.length,
+      protectedAdmins: protectedAdmins.length,
+      identityConflicts: identityConflicts.length,
+      extraDeviceUsers: extraDeviceUsers.length,
+      obsoleteDeleteCommands: obsoleteDeleteCommands.length,
+      obsoleteUpdateCommands: obsoleteUpdateCommands.length,
+      duplicateCommands: duplicateCommands.length,
+      necessaryExistingCommands: necessaryExistingCommands.length,
+      additionalCommandsRequired: mutationTargets.length,
+      totalGymUsersWithPin: gymByPin.size,
+    },
+    protectedAdmins: protectedAdmins.slice(0, 50),
+    identityConflicts: identityConflicts.slice(0, 50),
+    extraDeviceUsers: extraDeviceUsers.slice(0, 50),
+    _internal: {
+      device,
+      obsoleteDeleteCommands,
+      obsoleteUpdateCommands,
+      duplicateCommands,
+      mutationTargets,
+    },
+  };
+}
+
+async function previewFullSync({ tenantId, deviceId, branchId = null }) {
+  const plan = await buildFullSyncPlan({ tenantId, deviceId, branchId });
+  const { _internal, ...publicPlan } = plan;
+  return {
+    ...publicPlan,
+    generatedAt: new Date().toISOString(),
+    dryRun: true,
+  };
+}
+
+async function applyFullSync({
+  tenantId,
+  deviceId,
+  branchId = null,
+  mode = 'PILOT',
+  pilotLimit = 10,
+  actorUserId = null,
+}) {
+  const plan = await buildFullSyncPlan({ tenantId, deviceId, branchId });
+  const { device, obsoleteDeleteCommands, obsoleteUpdateCommands, duplicateCommands, mutationTargets } = plan._internal;
+
+  const supersedeIds = [
+    ...obsoleteDeleteCommands.map((c) => c._id),
+    ...obsoleteUpdateCommands.map((c) => c._id),
+    ...duplicateCommands.map((c) => c._id),
+  ];
+
+  let supersededCount = 0;
+  if (supersedeIds.length > 0) {
+    const bulkRes = await BiometricDeviceCommand.updateMany(
+      { _id: { $in: supersedeIds }, tenantId, status: { $in: ['PENDING', 'FAILED', 'EXPIRED'] } },
+      {
+        $set: {
+          status: 'SUPERSEDED',
+          errorMessage: 'Superseded by post-migration full synchronization plan.',
+        },
+      }
+    );
+    supersededCount = Number(bulkRes?.modifiedCount ?? 0);
+  }
+
+  const normalizedMode = String(mode || 'PILOT').toUpperCase() === 'FULL' ? 'FULL' : 'PILOT';
+  const batchLimit = normalizedMode === 'PILOT' ? Math.max(1, Math.min(100, Number(pilotLimit) || 10)) : mutationTargets.length;
+  const batchTargets = mutationTargets.slice(0, batchLimit);
+
+  const docsToInsert = [];
+  const skippedInvalidTargets = [];
+  for (let i = 0; i < batchTargets.length; i += 1) {
+    const t = batchTargets[i];
+    let built;
+    try {
+      built = buildDataUpdateUserInfoPayload({
+        pin: t.pin,
+        name: t.name,
+        grp: t.desiredGroup,
+        tz: t.desiredTz,
+        preserveCredentials: true,
+      });
+    } catch (buildErr) {
+      skippedInvalidTargets.push({ pin: t.pin, name: t.name, reason: buildErr.message });
+      continue;
+    }
+    docsToInsert.push({
+      tenantId,
+      deviceId: device._id,
+      branchId: device.branchId,
+      commandId: `${generateSyncCommandId(i)}${i % 10}`,
+      commandType: 'DATA_UPDATE_USERINFO',
+      commandPayload: built.payload,
+      subjectType: t.subjectType,
+      employeeId: t.subjectType === 'EMPLOYEE' ? t.subjectId : null,
+      targetPin: t.pin,
+      accessControlAction: t.desiredLabel === 'VALID' ? 'RESTORE_ACCESS' : 'REVOKE_ACCESS',
+      desiredAccessGroup: t.desiredGroup,
+      desiredTimezone: t.desiredTz,
+      status: 'PENDING',
+      metadata: {
+        source: 'POST_MIGRATION_SYNC',
+        syncMode: normalizedMode,
+        reason: t.reason,
+        subjectId: t.subjectId,
+        createdBy: actorUserId ? String(actorUserId) : null,
+      },
+    });
+  }
+
+  let queuedCount = 0;
+  if (docsToInsert.length > 0) {
+    const inserted = await BiometricDeviceCommand.insertMany(docsToInsert, { ordered: false });
+    queuedCount = inserted.length;
+  }
+
+  await recordAuditEvent({
+    action: 'BIOMETRIC_FULL_SYNC_APPLIED',
+    targetType: 'BiometricDevice',
+    targetId: device._id,
+    actorUserId,
+    tenantId,
+    newState: {
+      mode: normalizedMode,
+      supersededCount,
+      queuedCount,
+      remainingAfterBatch: Math.max(0, mutationTargets.length - queuedCount),
+      queuePaused: Boolean(device.queuePaused),
+    },
+  }).catch(() => {});
+
+  return {
+    mode: normalizedMode,
+    supersededCount,
+    queuedCount,
+    remainingAfterBatch: Math.max(0, mutationTargets.length - queuedCount),
+    skippedProtectedAdmins: plan.counts.protectedAdmins,
+    skippedIdentityConflicts: plan.counts.identityConflicts,
+    queuePaused: Boolean(device.queuePaused),
+    message:
+      `Superseded ${supersededCount} obsolete/duplicate command(s) and queued ${queuedCount} ${normalizedMode === 'PILOT' ? 'pilot' : 'necessary'} command(s). ` +
+      `${Math.max(0, mutationTargets.length - queuedCount)} remaining. Queue remains ${device.queuePaused ? 'PAUSED' : 'ACTIVE'}.`,
+  };
+}
+
 module.exports = {
   getCommandCenterOverview,
   listCommands,
@@ -1454,4 +1909,6 @@ module.exports = {
   applyInventoryBasedQuarantineReconciliation,
   setDeviceQueuePaused,
   executeDeviceUsersAction,
+  previewFullSync,
+  applyFullSync,
 };

@@ -512,6 +512,17 @@ class BiometricService {
       body: JSON.stringify(payload),
     });
   }
+
+  previewCommandCenterFullSync(deviceId) {
+    return this.request(`/command-center/devices/${encodeURIComponent(deviceId)}/full-sync/preview`);
+  }
+
+  applyCommandCenterFullSync(deviceId, payload = {}) {
+    return this.request(`/command-center/devices/${encodeURIComponent(deviceId)}/full-sync/apply`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
 }
 
 export default new BiometricService();

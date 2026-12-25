@@ -74,6 +74,8 @@ export default function BiometricCommandCenter({ branchId = '' }) {
   const [optPreview, setOptPreview] = useState(null);
   // Inventory-based Quarantine Reconciliation preview modal
   const [invQPreview, setInvQPreview] = useState(null);
+  // Post-migration Full Sync preview modal
+  const [fullSyncPreview, setFullSyncPreview] = useState(null);
 
   // Command detail modal
   const [detailData, setDetailData] = useState(null);
@@ -175,6 +177,57 @@ export default function BiometricCommandCenter({ branchId = '' }) {
       setOptPreview(res);
     } catch (err) {
       setFeedback({ tone: 'danger', text: err.message || 'Could not preview queue optimization.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePreviewFullSync = async () => {
+    const targetDeviceId =
+      cmdDevice && cmdDevice !== 'ALL'
+        ? cmdDevice
+        : overview?.devices?.[0]?._id || overview?.devices?.[0]?.id || '';
+    if (!targetDeviceId) {
+      setFeedback({ tone: 'warning', text: 'No registered biometric device found to preview full synchronization.' });
+      return;
+    }
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await biometricService.previewCommandCenterFullSync(targetDeviceId);
+      setFullSyncPreview(res);
+    } catch (err) {
+      setFeedback({ tone: 'danger', text: err.message || 'Could not preview full synchronization.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleApplyFullSync = async (mode = 'PILOT') => {
+    const targetDeviceId = fullSyncPreview?.device?._id;
+    if (!targetDeviceId) return;
+    const label = mode === 'PILOT' ? 'cleanup + 10-user pilot batch' : 'cleanup + ALL necessary commands';
+    const confirmed = window.confirm(
+      `Apply ${label} for ${fullSyncPreview.device.deviceName}?\n\n` +
+        `• Supersedes ${fullSyncPreview.counts.obsoleteDeleteCommands + fullSyncPreview.counts.obsoleteUpdateCommands + fullSyncPreview.counts.duplicateCommands} obsolete/duplicate command(s)\n` +
+        `• Preserves ${fullSyncPreview.counts.protectedAdmins} protected admin(s) and skips ${fullSyncPreview.counts.identityConflicts} identity conflict(s)\n` +
+        `• Keeps the mutation queue ${fullSyncPreview.device.queuePaused ? 'PAUSED' : 'in its current state'} until you explicitly resume it`
+    );
+    if (!confirmed) return;
+
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await biometricService.applyCommandCenterFullSync(targetDeviceId, {
+        branchId,
+        mode,
+        pilotLimit: 10,
+      });
+      setFullSyncPreview(null);
+      setFeedback({ tone: 'success', text: res.message || 'Full sync plan applied.' });
+      await refreshAll();
+    } catch (err) {
+      setFeedback({ tone: 'danger', text: err.message || 'Failed to apply full sync plan.' });
     } finally {
       setBusy(false);
     }
@@ -364,6 +417,15 @@ export default function BiometricCommandCenter({ branchId = '' }) {
           >
             <Wrench className="w-3.5 h-3.5" />
             Preview Optimization
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handlePreviewFullSync}
+            className="min-h-[32px] inline-flex items-center gap-1.5 px-3 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[12px] font-medium text-amber-900 cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Preview Full Sync
           </button>
           {counts && counts.failed > 0 && (
             <button
@@ -1009,6 +1071,113 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                   className="min-h-[32px] px-3.5 rounded bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
                 >
                   Apply Safe Optimization
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Post-Migration Full Sync Preview Modal */}
+      {fullSyncPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-2xl bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="px-4 py-3 border-b border-[var(--border-primary)] flex items-center justify-between bg-[var(--bg-secondary)]">
+              <div className="font-semibold text-[13.5px] text-[var(--text-primary)]">
+                Post-Migration Full Sync Preview — {fullSyncPreview.device?.deviceName}
+              </div>
+              <button type="button" onClick={() => setFullSyncPreview(null)} className="p-1 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 overflow-y-auto text-[12px]">
+              <div className="p-2.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  Inventory: <strong>{fullSyncPreview.device?.receivedUserCount}</strong> / {fullSyncPreview.device?.reportedUserCount || '?'} users
+                  {' • '}Last verified: <strong>{fmtTime(fullSyncPreview.device?.lastInventoryFetchedAt)}</strong>
+                </div>
+                <span className={`px-2 py-0.5 rounded border text-[11px] font-medium ${fullSyncPreview.device?.queuePaused ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-emerald-50 border-emerald-200 text-emerald-700'}`}>
+                  Queue: {fullSyncPreview.device?.queuePaused ? 'PAUSED' : 'ACTIVE'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <div className="p-2.5 rounded border border-emerald-200 bg-emerald-50">
+                  <div className="text-[11px] text-emerald-700">Preserve Verified</div>
+                  <div className="text-[16px] font-semibold tabular-nums text-emerald-900">{fullSyncPreview.counts?.preserveUsers || 0}</div>
+                </div>
+                <div className="p-2.5 rounded border border-blue-200 bg-blue-50">
+                  <div className="text-[11px] text-blue-700">Create Missing</div>
+                  <div className="text-[16px] font-semibold tabular-nums text-blue-900">{fullSyncPreview.counts?.createUsers || 0}</div>
+                </div>
+                <div className="p-2.5 rounded border border-amber-200 bg-amber-50">
+                  <div className="text-[11px] text-amber-700">Access Corrections</div>
+                  <div className="text-[16px] font-semibold tabular-nums text-amber-900">{fullSyncPreview.counts?.accessCorrectionUsers || 0}</div>
+                </div>
+                <div className="p-2.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)]">
+                  <div className="text-[11px] text-[var(--text-muted)]">Name Updates</div>
+                  <div className="text-[16px] font-semibold tabular-nums">{fullSyncPreview.counts?.nameUpdateUsers || 0}</div>
+                </div>
+                <div className="p-2.5 rounded border border-purple-200 bg-purple-50">
+                  <div className="text-[11px] text-purple-700">Protected Admins</div>
+                  <div className="text-[16px] font-semibold tabular-nums text-purple-900">{fullSyncPreview.counts?.protectedAdmins || 0}</div>
+                </div>
+                <div className="p-2.5 rounded border border-red-200 bg-red-50">
+                  <div className="text-[11px] text-red-700">Identity Conflicts</div>
+                  <div className="text-[16px] font-semibold tabular-nums text-red-900">{fullSyncPreview.counts?.identityConflicts || 0}</div>
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] grid grid-cols-2 gap-1.5 text-[11.5px]">
+                <div>Obsolete DELETE_USER: <strong>{fullSyncPreview.counts?.obsoleteDeleteCommands || 0}</strong></div>
+                <div>Obsolete/Failed UPDATE: <strong>{fullSyncPreview.counts?.obsoleteUpdateCommands || 0}</strong></div>
+                <div>Duplicate Pending: <strong>{fullSyncPreview.counts?.duplicateCommands || 0}</strong></div>
+                <div>Necessary Existing: <strong>{fullSyncPreview.counts?.necessaryExistingCommands || 0}</strong></div>
+                <div className="col-span-2 pt-1 border-t border-[var(--border-secondary)]">
+                  Additional commands required: <strong>{fullSyncPreview.counts?.additionalCommandsRequired || 0}</strong>
+                  {' • '}Total GymOS users with PIN: <strong>{fullSyncPreview.counts?.totalGymUsersWithPin || 0}</strong>
+                </div>
+              </div>
+
+              {fullSyncPreview.identityConflicts?.length > 0 && (
+                <div className="p-2.5 rounded border border-red-200 bg-red-50 text-[11.5px] text-red-800 space-y-1">
+                  <div className="font-semibold">Identity conflicts skipped from auto-sync ({fullSyncPreview.counts.identityConflicts}):</div>
+                  {fullSyncPreview.identityConflicts.slice(0, 6).map((c, idx) => (
+                    <div key={`${c.pin}-${idx}`}>• PIN {c.pin}: {c.reason}</div>
+                  ))}
+                  {fullSyncPreview.identityConflicts.length > 6 && (
+                    <div>…and {fullSyncPreview.identityConflicts.length - 6} more</div>
+                  )}
+                </div>
+              )}
+
+              <div className="text-[11px] text-[var(--text-muted)]">
+                Existing face/fingerprint enrollments and card/password credentials are preserved (<code>preserveCredentials=true</code>). Protected administrators and identity conflicts are never modified. Queue remains paused until you explicitly resume it.
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--border-secondary)]">
+                <button
+                  type="button"
+                  onClick={() => setFullSyncPreview(null)}
+                  className="min-h-[32px] px-3 rounded border border-[var(--border-primary)] text-[12px] font-medium cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleApplyFullSync('PILOT')}
+                  className="min-h-[32px] px-3 rounded bg-amber-600 hover:bg-amber-700 text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Apply Cleanup + Pilot (10)
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleApplyFullSync('FULL')}
+                  className="min-h-[32px] px-3.5 rounded bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Apply Cleanup + Queue All ({fullSyncPreview.counts?.additionalCommandsRequired || 0})
                 </button>
               </div>
             </div>

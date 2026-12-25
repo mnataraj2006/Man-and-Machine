@@ -1033,6 +1033,41 @@ const executeCommandCenterDeviceUsersActionHandler = async (req, res) => {
   }
 };
 
+const previewCommandCenterFullSyncHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const branchId = req.query?.branchId || null;
+    const data = await commandCenterService.previewFullSync({
+      tenantId,
+      deviceId: req.params.id,
+      branchId,
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+const applyCommandCenterFullSyncHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const branchId = req.body?.branchId || null;
+    const mode = req.body?.mode || 'PILOT';
+    const pilotLimit = req.body?.pilotLimit || 10;
+    const data = await commandCenterService.applyFullSync({
+      tenantId,
+      deviceId: req.params.id,
+      branchId,
+      mode,
+      pilotLimit,
+      actorUserId: req.user?._id || null,
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
 const previewInventoryQuarantineHandler = async (req, res) => {
   try {
     const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
@@ -1130,6 +1165,8 @@ module.exports = {
   setCommandCenterQueuePausedHandler,
   previewCommandCenterOptimizationHandler,
   executeCommandCenterDeviceUsersActionHandler,
+  previewCommandCenterFullSyncHandler,
+  applyCommandCenterFullSyncHandler,
   previewInventoryQuarantineHandler,
   applyInventoryQuarantineHandler,
 };
