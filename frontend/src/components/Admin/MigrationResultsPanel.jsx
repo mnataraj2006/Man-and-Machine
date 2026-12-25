@@ -236,7 +236,9 @@ export default function MigrationResultsPanel({
               : 'warning';
       setImportFeedback({
         tone,
-        message: res.message || (succeeded === 0 ? 'No records were imported.' : 'Retry completed.'),
+        message: res.message || (succeeded === 0 ? 'No records were recovered.' : 'Recovery completed.'),
+        blockedByReason: res.blockedByReason || null,
+        quarantineBlockers: Array.isArray(res.quarantineBlockers) ? res.quarantineBlockers : [],
       });
       if (onRefreshSession) await onRefreshSession(session._id);
       await loadTabRecords();
@@ -423,8 +425,20 @@ export default function MigrationResultsPanel({
             </div>
 
             {importFeedback && (
-              <div className={`px-3 py-2 rounded-md border text-xs ${toneClasses(importFeedback.tone)}`}>
-                {importFeedback.message}
+              <div className={`px-3 py-2 rounded-md border text-xs space-y-1.5 ${toneClasses(importFeedback.tone)}`}>
+                <div>{importFeedback.message}</div>
+                {importFeedback.blockedByReason && Object.keys(importFeedback.blockedByReason).length > 0 && (
+                  <div className="pt-1 border-t border-current/15 space-y-1 text-[11px]">
+                    {Object.entries(importFeedback.blockedByReason).map(([reason, info]) => (
+                      <div key={reason}>
+                        <strong>{reason.replace(/_/g, ' ')} ({info.count})</strong>
+                        {info.memberIds?.length > 0 && (
+                          <span className="opacity-85"> — IDs: {info.memberIds.slice(0, 15).join(', ')}{info.memberIds.length > 15 ? '…' : ''}</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -446,7 +460,7 @@ export default function MigrationResultsPanel({
                   className="px-3 py-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] disabled:opacity-50 text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCw className={`w-3.5 h-3.5 ${retryingImports ? 'animate-spin' : ''}`} />
-                  <span>Retry Failed Imports</span>
+                  <span>Recover Failed Migration</span>
                 </button>
               </>
             ) : (() => {

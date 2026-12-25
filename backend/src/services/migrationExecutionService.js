@@ -4041,7 +4041,7 @@ const retryFailedMigrationRecords = async ({
     };
   }
 
-  // Safely reconcile any stale/obsolete PIN or ID reservations (members, employees & child refs)
+  // 1. Safely reconcile any stale/obsolete PIN or ID reservations across all candidate IDs
   const reconciledCandidates = new Set();
   let reconciledQuarantines = 0;
   for (const trec of targetRecords) {
@@ -4060,46 +4060,129 @@ const retryFailedMigrationRecords = async ({
     }
   }
 
-  await MigrationStagingRecord.updateMany(
-    { _id: { $in: targetRecords.map((r) => r._id) }, tenantId, executionStatus: { $ne: 'PROCESSED' } },
-    {
-      $set: {
-        executionStatus: 'PENDING',
-        executionError: '',
-        affectedField: '',
-        suggestedResolution: '',
-        retryEligible: true,
-      },
-    }
-  );
+  // 2. Split records into Parent phase (plans, members, employees) vs Dependent phase (memberships, payments, attendance, biometric mappings)
+  const PARENT_CATS = new Set(['MEMBERSHIP_PLANS', 'MEMBERS', 'ACTIVE_MEMBERS', 'ALL_MEMBERS', 'EMPLOYEES', 'TRAINERS']);
+  const parentRecords = targetRecords.filter((r) => PARENT_CATS.has(String(r.category || '').toUpperCase()));
+  const dependentRecords = targetRecords.filter((r) => !PARENT_CATS.has(String(r.category || '').toUpperCase()));
 
-  // Ensure session is in a leaseable state before running executeMigrationSession
   if (!['APPROVED', 'PAUSED', 'PARTIALLY_COMPLETED', 'FAILED'].includes(session.status)) {
     session.status = 'PARTIALLY_COMPLETED';
     await session.save();
   }
 
-  // executeMigrationSession processes in strict dependency order:
-  // MEMBERSHIPS_PLANS -> MEMBERS -> MEMBERSHIPS -> EMPLOYEES -> PAYMENTS -> ATTENDANCE -> BIOMETRIC_MAPPINGS
-  const updatedSession = await executeMigrationSession({
-    sessionId: session._id,
-    tenantId,
-    actorUserId,
-    batchSize: 200,
-  });
+  let updatedSession = session;
 
+  // Phase 1: Recover parent records FIRST so dependent records have real DB targets
+  if (parentRecords.length > 0) {
+    await MigrationStagingRecord.updateMany(
+      { _id: { $in: parentRecords.map((r) => r._id) }, tenantId, executionStatus: { $ne: 'PROCESSED' } },
+      {
+        $set: {
+          executionStatus: 'PENDING',
+          executionError: '',
+          affectedField: '',
+          suggestedResolution: '',
+          retryEligible: true,
+        },
+      }
+    );
+    updatedSession = await executeMigrationSession({
+      sessionId: session._id,
+      tenantId,
+      actorUserId,
+      batchSize: 200,
+    });
+  }
+
+  // Phase 2: Match dependent records against LIVE ClientProfiles in MongoDB by exact MEMBER ID (preserving leading zeros)
+  let waitingForParentCount = 0;
+  const runnableDependentIds = [];
+  if (dependentRecords.length > 0) {
+    const depRefs = new Set();
+    for (const dr of dependentRecords) {
+      const ref = String(dr.normalizedData?.legacyMemberId || dr.normalizedData?.memberRef || '').trim();
+      if (ref) depRefs.add(ref);
+    }
+    const refArr = Array.from(depRefs);
+    const liveProfiles = refArr.length > 0
+      ? await ClientProfile.find({
+          tenantId,
+          $or: [
+            { legacyMemberId: { $in: refArr } },
+            { clientId: { $in: refArr } },
+          ],
+        }).select('_id legacyMemberId clientId').lean()
+      : [];
+    const liveRefSet = new Set();
+    for (const lp of liveProfiles) {
+      if (lp.legacyMemberId) liveRefSet.add(String(lp.legacyMemberId).trim().toUpperCase());
+      if (lp.clientId) liveRefSet.add(String(lp.clientId).trim().toUpperCase());
+    }
+
+    const waitingUpdates = [];
+    for (const dr of dependentRecords) {
+      const ref = String(dr.normalizedData?.legacyMemberId || dr.normalizedData?.memberRef || '').trim();
+      const parentExists = Boolean(dr.matchedClientProfileId || (ref && liveRefSet.has(ref.toUpperCase())));
+      if (parentExists) {
+        runnableDependentIds.push(dr._id);
+      } else {
+        waitingForParentCount += 1;
+        waitingUpdates.push({
+          updateOne: {
+            filter: { _id: dr._id, tenantId, executionStatus: { $ne: 'PROCESSED' } },
+            update: {
+              $set: {
+                executionStatus: 'FAILED',
+                executionError: `Waiting for parent member recovery (MEMBER ID: ${ref || 'missing'}).`,
+                affectedField: 'memberRef',
+                suggestedResolution: `Recover parent member ${ref || ''} first, then re-run Recover Failed Migration.`,
+                retryEligible: false,
+              },
+            },
+          },
+        });
+      }
+    }
+
+    if (waitingUpdates.length > 0) {
+      await MigrationStagingRecord.bulkWrite(waitingUpdates);
+    }
+
+    if (runnableDependentIds.length > 0) {
+      await MigrationStagingRecord.updateMany(
+        { _id: { $in: runnableDependentIds }, tenantId, executionStatus: { $ne: 'PROCESSED' } },
+        {
+          $set: {
+            executionStatus: 'PENDING',
+            executionError: '',
+            affectedField: '',
+            suggestedResolution: '',
+            retryEligible: true,
+          },
+        }
+      );
+      updatedSession = await executeMigrationSession({
+        sessionId: session._id,
+        tenantId,
+        actorUserId,
+        batchSize: 200,
+      });
+    }
+  }
+
+  // Phase 3: Gather exact remaining blockers (including real device-command details for quarantined IDs)
   const retriedIds = targetRecords.map((r) => r._id);
   const [succeededAfter, stillFailedRecords] = await Promise.all([
     MigrationStagingRecord.countDocuments({ _id: { $in: retriedIds }, tenantId, executionStatus: 'PROCESSED' }),
     MigrationStagingRecord.find({ _id: { $in: retriedIds }, tenantId, executionStatus: 'FAILED' })
-      .select('_id category executionError normalizedData.legacyMemberId normalizedData.memberRef normalizedData.fullName')
+      .select('_id category executionError normalizedData.legacyMemberId normalizedData.memberRef normalizedData.biometricPin normalizedData.fullName')
       .lean(),
   ]);
   const failedAfter = stillFailedRecords.length;
 
-  // Group remaining blockers by root cause + original Member ID and recalculate retry eligibility
   const blockedByReason = {};
   const nonRetryableIds = [];
+  const quarantinedPinsToInspect = new Set();
   for (const fr of stillFailedRecords) {
     const errText = String(fr.executionError || 'Unknown error');
     const memberId = String(fr.normalizedData?.legacyMemberId || fr.normalizedData?.memberRef || 'UNKNOWN').trim();
@@ -4107,8 +4190,12 @@ const retryFailedMigrationRecords = async ({
     if (/QUARANTINED_BIOMETRIC_ID/i.test(errText)) {
       bucket = 'QUARANTINED_BIOMETRIC_ID';
       nonRetryableIds.push(fr._id);
-    } else if (/member not found/i.test(errText)) {
-      bucket = 'MISSING_PARENT_MEMBER';
+      if (memberId && memberId !== 'UNKNOWN') quarantinedPinsToInspect.add(memberId);
+      const bPin = String(fr.normalizedData?.biometricPin || '').trim();
+      if (bPin) quarantinedPinsToInspect.add(bPin);
+    } else if (/Waiting for parent member recovery|member not found/i.test(errText)) {
+      bucket = 'WAITING_FOR_PARENT';
+      nonRetryableIds.push(fr._id);
     } else if (/ID_RESERVATION_CONFLICT|ID_COLLISION|PIN/i.test(errText)) {
       bucket = 'IDENTITY_OR_PIN_CONFLICT';
     }
@@ -4117,6 +4204,37 @@ const retryFailedMigrationRecords = async ({
     }
     blockedByReason[bucket].count += 1;
     blockedByReason[bucket].memberIds.add(memberId);
+  }
+
+  // Attach real reservation & device-command blocker details for quarantined IDs
+  let quarantineBlockers = [];
+  if (quarantinedPinsToInspect.size > 0) {
+    const qPins = Array.from(quarantinedPinsToInspect);
+    const [resvDocs, cmdDocs] = await Promise.all([
+      IdentityReservation.find({ tenantId, numericId: { $in: qPins }, status: 'QUARANTINED' })
+        .select('numericId quarantineReason quarantinedAt')
+        .lean(),
+      BiometricDeviceCommand.find({
+        tenantId,
+        targetPin: { $in: qPins },
+        accessControlAction: 'DELETE_USER',
+        status: { $in: ['PENDING', 'SENT', 'FAILED'] },
+      })
+        .select('targetPin deviceId status error createdAt')
+        .sort({ createdAt: -1 })
+        .lean(),
+    ]);
+    const cmdsByPin = new Map();
+    for (const c of cmdDocs) {
+      const p = String(c.targetPin || '').trim();
+      if (!cmdsByPin.has(p)) cmdsByPin.set(p, []);
+      cmdsByPin.get(p).push({ deviceId: c.deviceId ? String(c.deviceId) : '', status: c.status, error: c.error || '' });
+    }
+    quarantineBlockers = resvDocs.map((r) => ({
+      numericId: r.numericId,
+      quarantineReason: r.quarantineReason || '',
+      pendingDeleteCommands: cmdsByPin.get(String(r.numericId)) || [],
+    }));
   }
 
   if (nonRetryableIds.length > 0) {
@@ -4130,7 +4248,7 @@ const retryFailedMigrationRecords = async ({
   for (const [k, v] of Object.entries(blockedByReason)) {
     blockedSummary[k] = {
       count: v.count,
-      memberIds: [...v.memberIds].slice(0, 25),
+      memberIds: [...v.memberIds].slice(0, 40),
       sampleError: v.sampleError,
     };
   }
@@ -4144,13 +4262,15 @@ const retryFailedMigrationRecords = async ({
     succeededCount: succeededAfter,
     failedCount: failedAfter,
     reconciledQuarantines,
+    waitingForParentCount,
     blockedByReason: blockedSummary,
+    quarantineBlockers,
     message:
       failedAfter === 0 && succeededAfter > 0
-        ? `Retried ${targetRecords.length} record${targetRecords.length === 1 ? '' : 's'}: all succeeded.`
+        ? `Recovered ${succeededAfter} record${succeededAfter === 1 ? '' : 's'}: all succeeded.`
         : succeededAfter === 0 && failedAfter > 0
-          ? `Retried ${targetRecords.length} record(s): 0 succeeded, ${failedAfter} still blocked${reasonText ? ` (${reasonText})` : ''}.`
-          : `Retried ${targetRecords.length} record(s): ${succeededAfter} succeeded, ${failedAfter} still failed${reasonText ? ` (${reasonText})` : ''}.`,
+          ? `Recovery checked ${targetRecords.length} record(s): 0 recovered, ${failedAfter} still blocked${reasonText ? ` (${reasonText})` : ''}.`
+          : `Recovered ${succeededAfter} of ${targetRecords.length} record(s); ${failedAfter} still blocked${reasonText ? ` (${reasonText})` : ''}.`,
     session: updatedSession,
   };
 };
