@@ -5,6 +5,7 @@ const SaasFeature = require('../models/SaasFeature');
 const Tenant = require('../models/Tenant');
 const TenantUsageCounter = require('../models/TenantUsageCounter');
 const ClientProfile = require('../models/ClientProfile');
+const Membership = require('../models/Membership');
 const Branch = require('../models/Branch');
 const Employee = require('../models/Employee');
 const User = require('../models/User');
@@ -525,6 +526,44 @@ function validateFeatureCombination(featureKeys = [], registryList = FEATURE_CAT
   };
 }
 
+async function countActiveMembersForTenant(tenantId, now = new Date()) {
+  if (!tenantId || !mongoose.Types.ObjectId.isValid(tenantId)) return 0;
+  const tId = new mongoose.Types.ObjectId(tenantId);
+  const agg = await Membership.aggregate([
+    {
+      $match: {
+        tenantId: tId,
+        status: 'ACTIVE',
+        expiryDate: { $gt: now },
+        'reversal.isReversed': { $ne: true },
+        clientProfileId: { $ne: null },
+      },
+    },
+    { $group: { _id: '$clientProfileId' } },
+    {
+      $lookup: {
+        from: 'clientprofiles',
+        let: { cid: '$_id' },
+        pipeline: [
+          {
+            $match: {
+              $expr: { $eq: ['$_id', '$$cid'] },
+              tenantId: tId,
+              isDeleted: { $ne: true },
+              status: { $ne: 'DELETED' },
+            },
+          },
+          { $project: { _id: 1 } },
+        ],
+        as: 'profile',
+      },
+    },
+    { $match: { 'profile.0': { $exists: true } } },
+    { $count: 'total' },
+  ]);
+  return Number(agg[0]?.total || 0);
+}
+
 async function reconcileTenantUsage(tenantId) {
   if (!tenantId || !mongoose.Types.ObjectId.isValid(tenantId)) return null;
   const tId = new mongoose.Types.ObjectId(tenantId);
@@ -532,7 +571,7 @@ async function reconcileTenantUsage(tenantId) {
 
   const [activeMembers, branches, trainers, employees, admins, biometricDevices, accessControllers, existing] =
     await Promise.all([
-      ClientProfile.countDocuments({ tenantId: tId, isDeleted: { $ne: true }, status: 'ACTIVE' }),
+      countActiveMembersForTenant(tId),
       Branch.countDocuments({ tenantId: tId, isActive: true }),
       User.countDocuments({ tenantId: tId, role: 'TRAINER', status: { $in: ['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'] } }),
       Employee.countDocuments({ tenantId: tId, employmentStatus: 'ACTIVE' }),
@@ -912,8 +951,10 @@ async function assertWithinPlanLimit(tenantId, resourceKey, { increment = false,
     ).lean();
 
     if (!updated) {
+      const latestUsage = await TenantUsageCounter.findOne({ tenantId }).select(meta.counterField).lean();
+      const latestCurrent = Number(latestUsage?.[meta.counterField] ?? ent.usage?.[meta.counterField] ?? 0);
       const err = new Error(
-        `Plan limit reached: your current plan allows up to ${limit} ${meta.label}. Upgrade your subscription in Settings → Subscription & Billing.`
+        `Plan limit reached: your current plan allows up to ${limit} ${meta.label} (current usage: ${latestCurrent}/${limit}). Upgrade your subscription in Settings → Subscription & Billing.`
       );
       err.statusCode = 403;
       err.code = 'PLAN_LIMIT_REACHED';
@@ -926,7 +967,7 @@ async function assertWithinPlanLimit(tenantId, resourceKey, { increment = false,
   const current = Number(ent.usage?.[meta.counterField] || 0);
   if (current + amount > limit) {
     const err = new Error(
-      `Plan limit reached: your current plan allows up to ${limit} ${meta.label}. Upgrade your subscription in Settings → Subscription & Billing.`
+      `Plan limit reached: your current plan allows up to ${limit} ${meta.label} (current usage: ${current}/${limit}). Upgrade your subscription in Settings → Subscription & Billing.`
     );
     err.statusCode = 403;
     err.code = 'PLAN_LIMIT_REACHED';
@@ -977,6 +1018,7 @@ module.exports = {
   ensureFeatureRegistrySynced,
   getFeatureRegistryList,
   validateFeatureCombination,
+  countActiveMembersForTenant,
   reconcileTenantUsage,
   getOrReconcileUsage,
   normalizeLimits,

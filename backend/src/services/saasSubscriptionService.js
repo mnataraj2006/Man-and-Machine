@@ -1487,7 +1487,7 @@ function validateUsageAgainstLimits(usage = {}, rawLimits = {}) {
   const limits = entitlementService.normalizeLimits(rawLimits);
   const checks = [
     { resource: 'branches', label: 'Branches', current: Number(usage.branches || 0), limit: limits.maxBranches, route: '/admin/branches' },
-    { resource: 'activeMembers', label: 'Registered Members', current: Number(usage.activeMembers || 0), limit: limits.maxActiveMembers, route: '/admin/clients' },
+    { resource: 'activeMembers', label: 'Active Members', current: Number(usage.activeMembers || 0), limit: limits.maxActiveMembers, route: '/admin/clients' },
     { resource: 'employees', label: 'Employees', current: Number(usage.employees || 0), limit: limits.maxEmployees, route: '/admin/employees' },
     { resource: 'trainers', label: 'Trainers', current: Number(usage.trainers || 0), limit: limits.maxTrainers, route: '/admin/trainers' },
     { resource: 'biometricDevices', label: 'Biometric Devices', current: Number(usage.biometricDevices || 0), limit: limits.maxBiometricDevices, route: '/admin/biometric' },

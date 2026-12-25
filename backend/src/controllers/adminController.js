@@ -2622,8 +2622,7 @@ const createClient = async (req, res, next) => {
     if (existingUser) return res.status(409).json({ success: false, message: 'This email is already linked to an account.' });
 
     let reservedMemberSlot = false;
-    await assertWithinPlanLimit(clientTenantId, 'activeMembers', { increment: true });
-    reservedMemberSlot = true;
+    await assertWithinPlanLimit(clientTenantId, 'activeMembers', { increment: false });
 
     let user = null;
     let rawActivationToken = null;
