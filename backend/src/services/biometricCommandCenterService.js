@@ -1206,6 +1206,214 @@ async function executeDeviceUsersAction({
   };
 }
 
+const INVENTORY_FRESHNESS_MAX_HOURS = 24;
+
+/**
+ * Compares every QUARANTINED IdentityReservation against verified physical device
+ * inventory (discoveredUsers) and live GymOS owners. Zero DB writes.
+ * Never classifies a PIN as SAFE_TO_RELEASE unless ALL active devices have a
+ * verified inventory fetched within the last 24h and the PIN is absent from ALL.
+ */
+async function evaluateInventoryBasedQuarantine({ tenantId, numericIds = [] }) {
+  const resvFilter = {
+    ...(tenantId ? { tenantId } : {}),
+    status: 'QUARANTINED',
+  };
+  if (Array.isArray(numericIds) && numericIds.length > 0) {
+    resvFilter.numericId = { $in: numericIds.map((v) => String(v).trim()).filter(Boolean) };
+  }
+
+  const [quarantinedDocs, activeDevices] = await Promise.all([
+    IdentityReservation.find(resvFilter).select('_id numericId quarantineReason quarantinedAt').lean(),
+    BiometricDevice.find({ ...(tenantId ? { tenantId } : {}), ...ACTIVE_DEVICE_FILTER })
+      .select('_id deviceName name serialNumber discoveredUsers lastInventoryFetchedAt status')
+      .lean(),
+  ]);
+
+  const nowMs = Date.now();
+  const maxAgeMs = INVENTORY_FRESHNESS_MAX_HOURS * 60 * 60 * 1000;
+  const deviceInventoryStatus = activeDevices.map((d) => {
+    const fetchedAt = d.lastInventoryFetchedAt ? new Date(d.lastInventoryFetchedAt).getTime() : 0;
+    const isFresh = Boolean(fetchedAt && (nowMs - fetchedAt) <= maxAgeMs);
+    const pinSet = new Set((d.discoveredUsers || []).map((u) => String(u.biometricUserId || '').trim()).filter(Boolean));
+    return {
+      deviceId: String(d._id),
+      deviceName: d.deviceName || d.name || d.serialNumber,
+      lastInventoryFetchedAt: d.lastInventoryFetchedAt || null,
+      userCount: pinSet.size,
+      isFresh,
+      pinSet,
+    };
+  });
+
+  const allInventoriesFresh = activeDevices.length > 0 && deviceInventoryStatus.every((d) => d.isFresh);
+  const pins = quarantinedDocs.map((q) => String(q.numericId || '').trim()).filter(Boolean);
+
+  const [liveClients, liveEmps, liveTrainers, deleteCmds] = await Promise.all([
+    pins.length > 0
+      ? ClientProfile.find({
+          ...(tenantId ? { tenantId } : {}),
+          $or: [{ clientId: { $in: pins } }, { biometricUserId: { $in: pins } }],
+          isDeleted: { $ne: true },
+        }).select('_id name clientId biometricUserId').lean()
+      : [],
+    pins.length > 0
+      ? Employee.find({
+          ...(tenantId ? { tenantId } : {}),
+          biometricUserId: { $in: pins },
+          isDeleted: { $ne: true },
+          status: { $ne: 'DELETED' },
+        }).select('_id fullName name biometricUserId').lean()
+      : [],
+    pins.length > 0
+      ? TrainerProfile.find({
+          ...(tenantId ? { tenantId } : {}),
+          biometricUserId: { $in: pins },
+        }).select('_id biometricUserId').lean()
+      : [],
+    pins.length > 0
+      ? BiometricDeviceCommand.find({
+          ...(tenantId ? { tenantId } : {}),
+          targetPin: { $in: pins },
+          accessControlAction: 'DELETE_USER',
+          status: { $in: ['PENDING', 'SENT', 'FAILED'] },
+        }).select('_id commandId deviceId targetPin status').lean()
+      : [],
+  ]);
+
+  const liveOwnerByPin = new Map();
+  for (const c of liveClients) {
+    if (c.clientId) liveOwnerByPin.set(String(c.clientId), `${c.name} (CLIENT)`);
+    if (c.biometricUserId) liveOwnerByPin.set(String(c.biometricUserId), `${c.name} (CLIENT)`);
+  }
+  for (const e of liveEmps) {
+    if (e.biometricUserId) liveOwnerByPin.set(String(e.biometricUserId), `${e.fullName || e.name} (EMPLOYEE)`);
+  }
+  for (const t of liveTrainers) {
+    if (t.biometricUserId) liveOwnerByPin.set(String(t.biometricUserId), 'Trainer (TRAINER)');
+  }
+
+  const cmdsByPin = new Map();
+  for (const c of deleteCmds) {
+    const p = String(c.targetPin || '').trim();
+    if (!cmdsByPin.has(p)) cmdsByPin.set(p, []);
+    cmdsByPin.get(p).push(c);
+  }
+
+  const safeToRelease = [];
+  const retained = [];
+
+  for (const q of quarantinedDocs) {
+    const pin = String(q.numericId || '').trim();
+    const liveOwner = liveOwnerByPin.get(pin) || null;
+    const presentOnDevices = deviceInventoryStatus.filter((d) => d.pinSet.has(pin)).map((d) => d.deviceName);
+    const cmds = cmdsByPin.get(pin) || [];
+    const hasSentDelete = cmds.some((c) => c.status === 'SENT');
+
+    if (liveOwner) {
+      retained.push({ numericId: pin, reason: `Live owner exists: ${liveOwner}` });
+    } else if (!allInventoriesFresh) {
+      retained.push({ numericId: pin, reason: 'Physical device inventory is missing or older than 24h.' });
+    } else if (presentOnDevices.length > 0) {
+      retained.push({ numericId: pin, reason: `Still present on physical device(s): ${presentOnDevices.join(', ')}` });
+    } else if (hasSentDelete) {
+      retained.push({ numericId: pin, reason: 'A DELETE_USER command is currently SENT awaiting device acknowledgement.' });
+    } else {
+      safeToRelease.push({
+        _id: q._id,
+        numericId: pin,
+        cancelCommandIds: cmds.map((c) => c._id),
+        reason: 'Absent from all verified active device inventories with no live GymOS owner.',
+      });
+    }
+  }
+
+  return {
+    totalQuarantined: quarantinedDocs.length,
+    allInventoriesFresh,
+    devices: deviceInventoryStatus.map(({ pinSet, ...rest }) => rest),
+    safeToReleaseCount: safeToRelease.length,
+    retainedCount: retained.length,
+    safeToRelease: safeToRelease.map(({ numericId, cancelCommandIds, reason }) => ({
+      numericId,
+      staleDeleteCommands: cancelCommandIds.length,
+      reason,
+    })),
+    retained,
+    _internal: { safeToRelease },
+  };
+}
+
+async function previewInventoryBasedQuarantineReconciliation({ tenantId, numericIds = [] }) {
+  const { _internal, ...publicSummary } = await evaluateInventoryBasedQuarantine({ tenantId, numericIds });
+  return publicSummary;
+}
+
+async function applyInventoryBasedQuarantineReconciliation({ tenantId, numericIds = [], actorUserId = null }) {
+  const evaluation = await evaluateInventoryBasedQuarantine({ tenantId, numericIds });
+  const toRelease = evaluation._internal.safeToRelease;
+  if (toRelease.length === 0) {
+    return {
+      releasedCount: 0,
+      cancelledCommandsCount: 0,
+      retainedCount: evaluation.retainedCount,
+      allInventoriesFresh: evaluation.allInventoriesFresh,
+      message: evaluation.allInventoriesFresh
+        ? 'No quarantined IDs are eligible for safe release.'
+        : 'Skipped release: one or more active devices lack a fresh verified inventory (< 24h).',
+    };
+  }
+
+  const resvIds = toRelease.map((r) => r._id);
+  const cmdIds = toRelease.flatMap((r) => r.cancelCommandIds);
+
+  const [cmdRes, resvRes] = await Promise.all([
+    cmdIds.length > 0
+      ? BiometricDeviceCommand.updateMany(
+          { _id: { $in: cmdIds }, status: { $in: ['PENDING', 'FAILED'] } },
+          {
+            $set: {
+              status: 'CANCELLED',
+              error: 'Cancelled via inventory-based quarantine reconciliation: PIN confirmed absent from all verified active device inventories.',
+            },
+          }
+        )
+      : Promise.resolve({ modifiedCount: 0 }),
+    IdentityReservation.updateMany(
+      { _id: { $in: resvIds }, status: 'QUARANTINED' },
+      {
+        $set: {
+          status: 'RETIRED',
+          targetId: null,
+          sessionId: null,
+          quarantineReason: '',
+          quarantinedAt: null,
+        },
+      }
+    ),
+  ]);
+
+  const releasedCount = resvRes.modifiedCount || 0;
+  const cancelledCommandsCount = cmdRes.modifiedCount || 0;
+
+  await recordAuditEvent({
+    actorUserId,
+    action: 'BIOMETRIC_QUARANTINE_INVENTORY_RECONCILED',
+    module: 'BIOMETRIC_COMMAND_CENTER',
+    targetEntity: 'IdentityReservation',
+    tenantId,
+    newState: { releasedCount, cancelledCommandsCount, retainedCount: evaluation.retainedCount },
+  }).catch(() => {});
+
+  return {
+    releasedCount,
+    cancelledCommandsCount,
+    retainedCount: evaluation.retainedCount,
+    allInventoriesFresh: evaluation.allInventoriesFresh,
+    message: `Released ${releasedCount} obsolete quarantine(s) and cancelled ${cancelledCommandsCount} stale delete command(s). ${evaluation.retainedCount} retained.`,
+  };
+}
+
 module.exports = {
   getCommandCenterOverview,
   listCommands,
@@ -1216,6 +1424,8 @@ module.exports = {
   retryFailedCommands,
   cancelPendingCommands,
   reconcileQuarantinedIds,
+  previewInventoryBasedQuarantineReconciliation,
+  applyInventoryBasedQuarantineReconciliation,
   setDeviceQueuePaused,
   executeDeviceUsersAction,
 };

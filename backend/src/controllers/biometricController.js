@@ -1033,6 +1033,33 @@ const executeCommandCenterDeviceUsersActionHandler = async (req, res) => {
   }
 };
 
+const previewInventoryQuarantineHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const data = await commandCenterService.previewInventoryBasedQuarantineReconciliation({
+      tenantId,
+      numericIds: [],
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+const applyInventoryQuarantineHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const data = await commandCenterService.applyInventoryBasedQuarantineReconciliation({
+      tenantId,
+      numericIds: req.body?.numericIds || [],
+      actorUserId: req.user?._id || null,
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
 module.exports = {
   getSetupContext,
   listPendingDevices,
@@ -1103,4 +1130,6 @@ module.exports = {
   setCommandCenterQueuePausedHandler,
   previewCommandCenterOptimizationHandler,
   executeCommandCenterDeviceUsersActionHandler,
+  previewInventoryQuarantineHandler,
+  applyInventoryQuarantineHandler,
 };

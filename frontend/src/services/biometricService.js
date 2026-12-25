@@ -488,6 +488,17 @@ class BiometricService {
     });
   }
 
+  previewInventoryQuarantine() {
+    return this.request('/command-center/quarantine/inventory-preview');
+  }
+
+  applyInventoryQuarantine(payload = {}) {
+    return this.request('/command-center/quarantine/inventory-reconcile', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   setCommandCenterQueuePaused(deviceId, paused) {
     return this.request(`/command-center/devices/${encodeURIComponent(deviceId)}/queue-state`, {
       method: 'POST',

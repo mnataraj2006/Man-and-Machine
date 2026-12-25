@@ -72,6 +72,8 @@ export default function BiometricCommandCenter({ branchId = '' }) {
 
   // Preview Queue Optimization modal
   const [optPreview, setOptPreview] = useState(null);
+  // Inventory-based Quarantine Reconciliation preview modal
+  const [invQPreview, setInvQPreview] = useState(null);
 
   // Command detail modal
   const [detailData, setDetailData] = useState(null);
@@ -229,6 +231,37 @@ export default function BiometricCommandCenter({ branchId = '' }) {
       await refreshAll();
     } catch (err) {
       setFeedback({ tone: 'danger', text: err.message || 'Cancel failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePreviewInventoryQuarantine = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await biometricService.previewInventoryQuarantine();
+      setInvQPreview(res);
+    } catch (err) {
+      setFeedback({ tone: 'danger', text: err.message || 'Could not preview inventory quarantine reconciliation.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleApplyInventoryQuarantine = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await biometricService.applyInventoryQuarantine({});
+      setInvQPreview(null);
+      setFeedback({
+        tone: res.releasedCount > 0 ? 'success' : 'warning',
+        text: res.message || 'Inventory-based quarantine reconciliation completed.',
+      });
+      await refreshAll();
+    } catch (err) {
+      setFeedback({ tone: 'danger', text: err.message || 'Could not apply inventory quarantine reconciliation.' });
     } finally {
       setBusy(false);
     }
@@ -744,16 +777,28 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                 {quarantineData.obsoleteCount} obsolete (safe to retire) · {quarantineData.blockedCount} genuinely blocked
               </div>
             </div>
-            {quarantineData.obsoleteCount > 0 && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => handleReconcileQuarantine([])}
-                className="min-h-[32px] px-3 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
-              >
-                Reconcile Obsolete Quarantines
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {quarantineData.total > 0 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handlePreviewInventoryQuarantine}
+                  className="min-h-[32px] px-3 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[12px] font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
+                >
+                  Preview Inventory Reconciliation
+                </button>
+              )}
+              {quarantineData.obsoleteCount > 0 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleReconcileQuarantine([])}
+                  className="min-h-[32px] px-3 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Reconcile Obsolete Quarantines
+                </button>
+              )}
+            </div>
           </div>
 
           {quarantineData.items.length === 0 ? (
@@ -826,6 +871,68 @@ export default function BiometricCommandCenter({ branchId = '' }) {
               </table>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Inventory-Based Quarantine Reconciliation Preview Modal */}
+      {invQPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-xl bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--border-primary)] flex items-center justify-between bg-[var(--bg-secondary)]">
+              <div className="font-semibold text-[13.5px] text-[var(--text-primary)]">
+                Inventory-Based Quarantine Reconciliation (Dry Run)
+              </div>
+              <button type="button" onClick={() => setInvQPreview(null)} className="p-1 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 max-h-[70vh] overflow-y-auto text-[12px]">
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="p-2.5 rounded border border-emerald-200 bg-emerald-50/70">
+                  <div className="text-[11px] text-emerald-700">Safe to Release</div>
+                  <div className="text-[18px] font-semibold tabular-nums text-emerald-800">{invQPreview.safeToReleaseCount}</div>
+                </div>
+                <div className="p-2.5 rounded border border-amber-200 bg-amber-50/70">
+                  <div className="text-[11px] text-amber-700">Retained</div>
+                  <div className="text-[18px] font-semibold tabular-nums text-amber-800">{invQPreview.retainedCount}</div>
+                </div>
+                <div className="p-2.5 rounded border border-slate-200 bg-slate-50">
+                  <div className="text-[11px] text-slate-600">Inventories Fresh</div>
+                  <div className="text-[14px] font-semibold mt-1 text-slate-800">{invQPreview.allInventoriesFresh ? 'Yes (< 24h)' : 'No (Stale)'}</div>
+                </div>
+              </div>
+              {invQPreview.safeToRelease?.length > 0 && (
+                <div>
+                  <div className="font-semibold mb-1">Will Release (Absent from all verified devices, no live owner):</div>
+                  <div className="font-mono text-[11px] text-[var(--text-secondary)]">
+                    {invQPreview.safeToRelease.map((r) => r.numericId).join(', ')}
+                  </div>
+                </div>
+              )}
+              {invQPreview.retained?.length > 0 && (
+                <div>
+                  <div className="font-semibold mb-1">Retained ({invQPreview.retained.length}):</div>
+                  <div className="space-y-0.5 text-[11px] text-[var(--text-muted)]">
+                    {invQPreview.retained.slice(0, 12).map((r) => (
+                      <div key={r.numericId}><strong className="font-mono">{r.numericId}</strong>: {r.reason}</div>
+                    ))}
+                    {invQPreview.retained.length > 12 && <div>…and {invQPreview.retained.length - 12} more</div>}
+                  </div>
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-secondary)]">
+                <button type="button" onClick={() => setInvQPreview(null)} className="px-3 py-1.5 rounded border border-[var(--border-primary)] text-[12px] cursor-pointer">Close</button>
+                <button
+                  type="button"
+                  disabled={busy || !invQPreview.safeToReleaseCount}
+                  onClick={handleApplyInventoryQuarantine}
+                  className="px-3.5 py-1.5 rounded bg-[var(--accent-solid)] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Apply Safe Release ({invQPreview.safeToReleaseCount})
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
