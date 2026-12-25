@@ -4496,10 +4496,15 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
   const now = new Date();
   await recoverStaleDeviceCommands(device._id, now);
 
-  // Adaptive throughput & automatic failure circuit-breaker (based on recent device command outcomes)
-  let adaptiveBatchCap = 5; // Conservative warm-up default
+  // Adaptive throughput & automatic sequential fallback / failure circuit-breaker
+  const modelText = `${device.manufacturer || ''} ${device.model || ''}`.toLowerCase();
+  const fwText = String(device.firmwareVersion || '').toLowerCase();
+  const isSequentialHardware = /x2008|x-2008/.test(modelText) || /^2\.4\./.test(fwText) || device.sequentialDispatchOnly === true;
+
+  let adaptiveBatchCap = 1; // Conservative sequential default
+  let dispatchMode = 'SEQUENTIAL';
   if (!queuePaused) {
-    const [inFlightSent, recentResolved, recentAckedCount] = await Promise.all([
+    const [inFlightSent, recentResolved, recentAckedCount, recentFailureCount] = await Promise.all([
       BiometricDeviceCommand.countDocuments({
         deviceId: device._id,
         status: 'SENT',
@@ -4519,6 +4524,12 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
         commandType: ALLOWED_REMOTE_USER_COMMAND,
         status: { $in: ['ACKNOWLEDGED', 'COMPLETED'] },
         acknowledgedAt: { $gte: new Date(now.getTime() - 15 * 60 * 1000) },
+      }),
+      BiometricDeviceCommand.countDocuments({
+        deviceId: device._id,
+        commandType: { $in: [ALLOWED_REMOTE_USER_COMMAND, ALLOWED_DELETE_USER_COMMAND] },
+        status: 'FAILED',
+        completedAt: { $gte: new Date(now.getTime() - 30 * 60 * 1000) },
       }),
     ]);
 
@@ -4541,16 +4552,26 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
         action: 'ADMS_QUEUE_AUTO_PAUSED',
         message: `Mutation queue automatically paused: ${recentFailures}/${recentResolved.length} recent commands failed or timed out.`,
       }).catch(() => {});
-      return { device, commandLines: [] };
+      return { device, commandLines: [], dispatchMode: 'PAUSED' };
     }
 
-    adaptiveBatchCap = recentAckedCount > 25 ? 20 : recentAckedCount >= 5 ? 10 : 5;
+    // Automatically fall back to strict sequential (max 1 in flight) for eSSL X2008 / fw 2.4.x
+    // or whenever ANY mutation timeout/failure occurred in the last 30 minutes.
+    if (isSequentialHardware || recentFailureCount > 0) {
+      adaptiveBatchCap = 1;
+      dispatchMode = 'SEQUENTIAL';
+    } else {
+      adaptiveBatchCap = recentAckedCount > 30 ? 5 : recentAckedCount >= 10 ? 3 : 1;
+      dispatchMode = adaptiveBatchCap > 1 ? 'ADAPTIVE' : 'SEQUENTIAL';
+    }
     if (inFlightSent >= adaptiveBatchCap) {
-      return { device, commandLines: [] };
+      return { device, commandLines: [], dispatchMode };
     }
     adaptiveBatchCap = Math.max(1, adaptiveBatchCap - inFlightSent);
   } else {
-    adaptiveBatchCap = 10;
+    // While paused, send at most 1 read-only or pilot command per poll for X2008 stability
+    adaptiveBatchCap = 1;
+    dispatchMode = 'SEQUENTIAL';
   }
 
   // Dispatch up to adaptiveBatchCap PENDING allowlisted commands, prioritized by operational urgency.

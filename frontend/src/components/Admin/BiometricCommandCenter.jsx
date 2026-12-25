@@ -606,6 +606,8 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                         <div className="font-semibold text-[var(--text-primary)] truncate">{d.name}</div>
                         <div className="text-[11px] text-[var(--text-muted)]">
                           <span className="font-mono">{d.serialNumber || '—'}</span> · Heartbeat {fmtTime(d.lastHeartbeatAt)}
+                          {' · '}Mode: <strong className="text-[var(--text-secondary)]">{d.dispatchMode || 'SEQUENTIAL'}</strong>
+                          {d.firmwareVersion ? ` · FW ${d.firmwareVersion}` : ''}
                         </div>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">

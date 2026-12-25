@@ -120,7 +120,7 @@ async function getCommandCenterOverview({ tenantId, branchId = null }) {
       status: 'QUARANTINED',
     }),
     BiometricDevice.find(deviceScope)
-      .select('deviceName name serialNumber status connectivityState lastSeenAt lastHeartbeatAt lastSyncedAt branchId isActive commandQueuePaused commandQueuePausedAt')
+      .select('deviceName name serialNumber manufacturer model firmwareVersion status connectivityState lastSeenAt lastHeartbeatAt lastSyncedAt branchId isActive commandQueuePaused commandQueuePausedAt')
       .sort({ deviceName: 1, name: 1 })
       .lean(),
     BiometricDeviceCommand.find({ ...scope, status: 'SENT' })
@@ -239,6 +239,11 @@ async function getCommandCenterOverview({ tenantId, branchId = null }) {
       lastSyncedAt: d.lastSyncedAt || null,
       commandQueuePaused: Boolean(d.commandQueuePaused),
       commandQueuePausedAt: d.commandQueuePausedAt || null,
+      dispatchMode:
+        /x2008|x-2008/i.test(`${d.manufacturer || ''} ${d.model || ''}`) || /^2\.4\./.test(String(d.firmwareVersion || ''))
+          ? 'SEQUENTIAL'
+          : 'ADAPTIVE',
+      firmwareVersion: d.firmwareVersion || '',
       pending: ds.pending,
       sent: ds.sent,
       failed: ds.failed,
