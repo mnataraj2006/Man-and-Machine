@@ -8,7 +8,7 @@ const Employee = require('../models/Employee');
 const TrainerProfile = require('../models/TrainerProfile');
 const { recordAuditEvent } = require('./employeeAuditService');
 const { reconcileStalePinOwnership } = require('./memberIdService');
-const { buildDataUpdateUserInfoPayload } = require('./biometricDeviceService');
+const { buildDataUpdateUserInfoPayload, deviceSupportsAlphanumericPin } = require('./biometricDeviceService');
 const { resolveDeviceAccessConfig } = require('./biometricAdapters/deviceCatalog');
 
 const ACTIVE_DEVICE_FILTER = {
@@ -1466,6 +1466,14 @@ const normPin = (v) => {
   return /^\d+$/.test(s) ? String(Number(s)) : '';
 };
 
+const normStaffPin = (v) => {
+  const s = String(v || '').trim().toUpperCase();
+  if (!s) return '';
+  if (/^\d+$/.test(s)) return String(Number(s));
+  if (/^[A-Z0-9_-]{1,24}$/.test(s)) return s;
+  return '';
+};
+
 const generateSyncCommandId = (seq = 0) => {
   const epochSlice = Math.floor(Date.now() / 1000) % 2000000;
   const rand = (Math.floor(Math.random() * 900) + seq) % 900 + 100;
@@ -1568,11 +1576,35 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
     gymByPin.set(pin, desired);
   }
 
+  const supportsAlpha = deviceSupportsAlphanumericPin(device);
+  const excludedEmployees = [];
+
   for (const emp of employees) {
-    const pin = normPin(emp.biometricUserId || emp.legacyEmployeeId || emp.employeeId);
-    if (!pin) continue;
-    employeeCountWithPin += 1;
+    const rawPin = emp.biometricUserId || emp.legacyEmployeeId || emp.employeeId || '';
+    const pin = normStaffPin(rawPin);
     const empName = String(emp.fullName || '').trim();
+    if (!pin) {
+      excludedEmployees.push({
+        employeeId: String(emp._id),
+        name: empName,
+        rawPin: String(rawPin || ''),
+        reason: 'MISSING_STAFF_PIN',
+        detail: 'No valid biometricUserId, legacyEmployeeId, or employeeId found.',
+      });
+      continue;
+    }
+    const isAlphanumeric = !/^\d+$/.test(pin);
+    if (isAlphanumeric && !supportsAlpha) {
+      excludedEmployees.push({
+        employeeId: String(emp._id),
+        name: empName,
+        rawPin: pin,
+        reason: 'ALPHANUMERIC_PIN_DEVICE_UNSUPPORTED',
+        detail: `Original staff PIN "${pin}" is alphanumeric, and ${device.deviceName || device.serialNumber} capabilities do not enable allowAlphanumeric.`,
+      });
+      continue;
+    }
+    employeeCountWithPin += 1;
     const empStatus = String(emp.employmentStatus || 'ACTIVE').toUpperCase();
     const bioAccess = String(emp.biometricAccessStatus || '').toUpperCase();
     const empAllowed =
@@ -1582,6 +1614,7 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       subjectType: 'EMPLOYEE',
       subjectId: String(emp._id),
       pin,
+      allowAlphanumeric: isAlphanumeric,
       name: empName,
       desiredGroup: empAllowed ? validGrp : invalidGrp,
       desiredLabel: empAllowed ? 'VALID' : 'INVALID',
@@ -1597,14 +1630,23 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
         gymNames: [existing.name, desired.name],
         reason: `PIN ${pin} collides between ${existing.subjectType} "${existing.name}" and EMPLOYEE "${desired.name}".`,
       });
+      excludedEmployees.push({
+        employeeId: String(emp._id),
+        name: empName,
+        rawPin: pin,
+        reason: 'PIN_COLLISION',
+        detail: `Collides with ${existing.subjectType} "${existing.name}".`,
+      });
       continue;
     }
     gymByPin.set(pin, desired);
   }
 
   for (const tr of trainers) {
-    const pin = normPin(tr.biometricUserId);
+    const pin = normStaffPin(tr.biometricUserId);
     if (!pin) continue;
+    const isAlphanumeric = !/^\d+$/.test(pin);
+    if (isAlphanumeric && !supportsAlpha) continue;
     const trName = String(tr.userId?.fullName || tr.userId?.name || '').trim();
     if (gymByPin.has(pin)) {
       const existing = gymByPin.get(pin);
@@ -1918,7 +1960,10 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       trainerCountWithPin,
       totalEmployeesInDb: employees.length,
       totalTrainersInDb: trainers.length,
+      excludedEmployeesCount: excludedEmployees.length,
+      supportsAlphanumericPin: supportsAlpha,
     },
+    excludedEmployees: excludedEmployees.slice(0, 50),
     cleanupBreakdown,
     pilotCandidates,
     pilotProgress,
@@ -2081,6 +2126,7 @@ async function applyFullSync({
           name: t.name,
           grp: t.desiredGroup,
           tz: t.desiredTz,
+          allowAlphanumeric: Boolean(t.allowAlphanumeric),
           preserveCredentials: true,
         });
       } catch {

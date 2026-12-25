@@ -1188,6 +1188,22 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                 </div>
               </div>
 
+              {fullSyncPreview.excludedEmployees?.length > 0 && (
+                <div className="p-2.5 rounded border border-amber-200 bg-amber-50 text-[11.5px] text-amber-900 space-y-1">
+                  <div className="font-semibold">
+                    Excluded employees ({fullSyncPreview.counts?.excludedEmployeesCount ?? fullSyncPreview.excludedEmployees.length}):
+                  </div>
+                  {fullSyncPreview.excludedEmployees.slice(0, 8).map((e) => (
+                    <div key={e.employeeId}>
+                      • <strong>{e.name || 'Unnamed'}</strong> (PIN: <span className="font-mono">{e.rawPin || '—'}</span>) — {e.reason}
+                    </div>
+                  ))}
+                  {fullSyncPreview.excludedEmployees.length > 8 && (
+                    <div>…and {fullSyncPreview.excludedEmployees.length - 8} more</div>
+                  )}
+                </div>
+              )}
+
               {fullSyncPreview.identityConflicts?.length > 0 && (
                 <div className="p-2.5 rounded border border-red-200 bg-red-50 text-[11.5px] text-red-800 space-y-1">
                   <div className="font-semibold">Identity conflicts skipped from auto-sync ({fullSyncPreview.counts.identityConflicts}):</div>
