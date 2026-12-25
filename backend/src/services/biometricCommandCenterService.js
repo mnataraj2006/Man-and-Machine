@@ -1,0 +1,771 @@
+const mongoose = require('mongoose');
+const BiometricDevice = require('../models/BiometricDevice');
+const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
+const IdentityReservation = require('../models/IdentityReservation');
+const ClientProfile = require('../models/ClientProfile');
+const Employee = require('../models/Employee');
+const TrainerProfile = require('../models/TrainerProfile');
+const { recordAuditEvent } = require('./employeeAuditService');
+const { reconcileStalePinOwnership } = require('./memberIdService');
+
+const ACTIVE_DEVICE_FILTER = {
+  isDeleted: { $ne: true },
+  status: { $nin: ['DELETED', 'REPLACED', 'DISABLED'] },
+};
+
+function classifyCommandSource(cmd) {
+  const meta = cmd?.metadata || {};
+  const src = String(meta.source || meta.origin || meta.reason || '').toUpperCase();
+  const action = String(cmd?.accessControlAction || '').toUpperCase();
+
+  if (src.includes('MIGRAT') || meta.migrationSessionId) {
+    return cmd?.subjectType === 'EMPLOYEE' ? 'EMPLOYEE_MIGRATION' : 'MEMBER_MIGRATION';
+  }
+  if (action === 'DELETE_USER' || src.includes('DELET')) {
+    return 'DELETION';
+  }
+  if (src.includes('RENEW')) {
+    return 'RENEWAL';
+  }
+  if (src.includes('ENROLL') || src.includes('REGIST')) {
+    return 'REGISTRATION';
+  }
+  if (action === 'REVOKE_ACCESS' || action === 'RESTORE_ACCESS' || src.includes('ACCESS')) {
+    return 'ACCESS_SYNC';
+  }
+  return 'MANUAL';
+}
+
+function classifyBatchKey(cmd) {
+  const src = classifyCommandSource(cmd);
+  switch (src) {
+    case 'DELETION':
+      return 'BULK_DELETION';
+    case 'MEMBER_MIGRATION':
+      return 'MEMBER_MIGRATION';
+    case 'EMPLOYEE_MIGRATION':
+      return 'EMPLOYEE_MIGRATION';
+    case 'ACCESS_SYNC':
+    case 'RENEWAL':
+      return 'ACCESS_SYNC';
+    case 'REGISTRATION':
+      return 'ENROLLMENT';
+    default:
+      return 'MANUAL';
+  }
+}
+
+const BATCH_LABELS = {
+  BULK_DELETION: 'Bulk Member / Staff Deletion',
+  MEMBER_MIGRATION: 'Member Migration Sync',
+  EMPLOYEE_MIGRATION: 'Employee Migration Sync',
+  ACCESS_SYNC: 'Access Group Synchronization',
+  ENROLLMENT: 'Biometric Enrollment',
+  MANUAL: 'Manual Device Operations',
+};
+
+function buildScopeFilter(tenantId, branchId = null, deviceId = null) {
+  const filter = {};
+  if (tenantId) filter.tenantId = tenantId;
+  if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
+    filter.branchId = new mongoose.Types.ObjectId(branchId);
+  }
+  if (deviceId && deviceId !== 'ALL' && mongoose.Types.ObjectId.isValid(deviceId)) {
+    filter.deviceId = new mongoose.Types.ObjectId(deviceId);
+  }
+  return filter;
+}
+
+async function getCommandCenterOverview({ tenantId, branchId = null }) {
+  const scope = buildScopeFilter(tenantId, branchId);
+  const deviceScope = {
+    ...(tenantId ? { tenantId } : {}),
+    ...(branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)
+      ? { branchId: new mongoose.Types.ObjectId(branchId) }
+      : {}),
+    isDeleted: { $ne: true },
+  };
+
+  const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000);
+
+  const [
+    statusAgg,
+    recentCompletedCount,
+    quarantinedCount,
+    devices,
+    dispatchedCommands,
+    recentCommandsForBatches,
+    perDeviceAgg,
+  ] = await Promise.all([
+    BiometricDeviceCommand.aggregate([
+      { $match: scope },
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+    ]),
+    BiometricDeviceCommand.countDocuments({
+      ...scope,
+      status: { $in: ['ACKNOWLEDGED', 'COMPLETED'] },
+      $or: [
+        { acknowledgedAt: { $gte: fifteenMinAgo } },
+        { completedAt: { $gte: fifteenMinAgo } },
+      ],
+    }),
+    IdentityReservation.countDocuments({
+      ...(tenantId ? { tenantId } : {}),
+      status: 'QUARANTINED',
+    }),
+    BiometricDevice.find(deviceScope)
+      .select('deviceName name serialNumber status connectivityState lastSeenAt lastHeartbeatAt lastSyncedAt branchId isActive')
+      .sort({ deviceName: 1, name: 1 })
+      .lean(),
+    BiometricDeviceCommand.find({ ...scope, status: 'SENT' })
+      .select('commandId commandType accessControlAction targetPin deviceId sentAt createdAt retryCount subjectType metadata')
+      .sort({ sentAt: -1 })
+      .limit(25)
+      .lean(),
+    BiometricDeviceCommand.find(scope)
+      .select('status accessControlAction subjectType metadata createdAt')
+      .sort({ createdAt: -1 })
+      .limit(2500)
+      .lean(),
+    BiometricDeviceCommand.aggregate([
+      { $match: { ...scope, status: { $in: ['PENDING', 'SENT', 'FAILED'] } } },
+      { $group: { _id: { deviceId: '$deviceId', status: '$status' }, count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const counts = {
+    total: 0,
+    pending: 0,
+    sent: 0,
+    acknowledged: 0,
+    completed: 0,
+    failed: 0,
+    expired: 0,
+    cancelled: 0,
+    superseded: 0,
+    quarantinedIds: quarantinedCount,
+  };
+
+  for (const row of statusAgg) {
+    const key = String(row._id || '').toLowerCase();
+    const c = Number(row.count || 0);
+    counts.total += c;
+    if (key in counts) counts[key] = c;
+  }
+
+  const remaining = counts.pending + counts.sent;
+  const terminal = counts.acknowledged + counts.completed + counts.failed + counts.expired + counts.cancelled + counts.superseded;
+  const progressPct = counts.total > 0 ? Math.min(100, Math.round((terminal / counts.total) * 100)) : 100;
+
+  // Measured real throughput (last 15 minutes). Never fabricate ETA when throughput is 0.
+  const commandsPerMinute = recentCompletedCount > 0
+    ? Math.round((recentCompletedCount / 15) * 10) / 10
+    : 0;
+  const estimatedRemainingMinutes = remaining > 0 && commandsPerMinute > 0
+    ? Math.ceil(remaining / commandsPerMinute)
+    : null;
+
+  // Map per-device queue counts
+  const devStats = new Map();
+  for (const row of perDeviceAgg) {
+    const id = String(row._id.deviceId);
+    if (!devStats.has(id)) devStats.set(id, { pending: 0, sent: 0, failed: 0 });
+    const st = String(row._id.status || '').toLowerCase();
+    if (st in devStats.get(id)) devStats.get(id)[st] = row.count;
+  }
+
+  const deviceMap = new Map();
+  const deviceSummaries = devices.map((d) => {
+    const id = String(d._id);
+    const label = d.deviceName || d.name || d.serialNumber || id;
+    deviceMap.set(id, { name: label, serialNumber: d.serialNumber || '' });
+    const ds = devStats.get(id) || { pending: 0, sent: 0, failed: 0 };
+    return {
+      _id: id,
+      name: label,
+      serialNumber: d.serialNumber || '',
+      status: d.status || 'OFFLINE',
+      connectivityState: d.connectivityState || d.status || 'OFFLINE',
+      lastHeartbeatAt: d.lastHeartbeatAt || d.lastSeenAt || null,
+      lastSyncedAt: d.lastSyncedAt || null,
+      pending: ds.pending,
+      sent: ds.sent,
+      failed: ds.failed,
+    };
+  });
+
+  // Group recent commands into identifiable operation batches
+  const batchMap = new Map();
+  for (const cmd of recentCommandsForBatches) {
+    const bKey = classifyBatchKey(cmd);
+    if (!batchMap.has(bKey)) {
+      batchMap.set(bKey, {
+        key: bKey,
+        label: BATCH_LABELS[bKey] || bKey,
+        total: 0,
+        pending: 0,
+        sent: 0,
+        succeeded: 0,
+        failed: 0,
+        cancelled: 0,
+      });
+    }
+    const b = batchMap.get(bKey);
+    b.total += 1;
+    const st = String(cmd.status || '').toUpperCase();
+    if (st === 'PENDING') b.pending += 1;
+    else if (st === 'SENT') b.sent += 1;
+    else if (st === 'ACKNOWLEDGED' || st === 'COMPLETED') b.succeeded += 1;
+    else if (st === 'FAILED' || st === 'EXPIRED') b.failed += 1;
+    else if (st === 'CANCELLED' || st === 'SUPERSEDED') b.cancelled += 1;
+  }
+
+  const batches = [...batchMap.values()].map((b) => {
+    const rem = b.pending + b.sent;
+    const done = b.succeeded + b.failed + b.cancelled;
+    return {
+      ...b,
+      remaining: rem,
+      progressPct: b.total > 0 ? Math.min(100, Math.round((done / b.total) * 100)) : 100,
+      estimatedRemainingMinutes: rem > 0 && commandsPerMinute > 0 ? Math.ceil(rem / commandsPerMinute) : null,
+    };
+  });
+
+  return {
+    counts,
+    progressPct,
+    remaining,
+    throughput: {
+      recentCompleted15m: recentCompletedCount,
+      commandsPerMinute,
+      estimatedRemainingMinutes,
+    },
+    devices: deviceSummaries,
+    dispatched: dispatchedCommands.map((c) => {
+      const dm = deviceMap.get(String(c.deviceId)) || { name: 'Unknown Device', serialNumber: '' };
+      return {
+        _id: c._id,
+        commandId: c.commandId,
+        commandType: c.commandType,
+        accessControlAction: c.accessControlAction || '',
+        targetPin: c.targetPin || '',
+        deviceId: c.deviceId,
+        deviceName: dm.name,
+        serialNumber: dm.serialNumber,
+        sentAt: c.sentAt,
+        createdAt: c.createdAt,
+        retryCount: c.retryCount || 0,
+        status: 'SENT',
+        acknowledgementStatus: 'AWAITING_DEVICE_ACK',
+      };
+    }),
+    batches,
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+async function listCommands({
+  tenantId,
+  branchId = null,
+  deviceId = null,
+  status = 'ALL',
+  source = 'ALL',
+  search = '',
+  page = 1,
+  limit = 25,
+}) {
+  const filter = buildScopeFilter(tenantId, branchId, deviceId);
+  if (status && status !== 'ALL') {
+    filter.status = String(status).toUpperCase();
+  }
+  if (search && String(search).trim()) {
+    const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [
+      { commandId: rx },
+      { targetPin: rx },
+      { error: rx },
+      { 'metadata.memberName': rx },
+      { 'metadata.employeeName': rx },
+    ];
+  }
+
+  const pageNum = Math.max(1, Number(page) || 1);
+  const pageSize = Math.min(100, Math.max(1, Number(limit) || 25));
+  const skip = (pageNum - 1) * pageSize;
+
+  const [rows, total] = await Promise.all([
+    BiometricDeviceCommand.find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(pageSize)
+      .lean(),
+    BiometricDeviceCommand.countDocuments(filter),
+  ]);
+
+  // Batch-enrich devices and member/employee names (zero N+1)
+  const devIds = [...new Set(rows.map((r) => r.deviceId).filter(Boolean).map((id) => String(id)))];
+  const pins = [...new Set(rows.map((r) => String(r.targetPin || '').trim()).filter(Boolean))];
+
+  const [devices, clients, employees] = await Promise.all([
+    devIds.length > 0
+      ? BiometricDevice.find({ _id: { $in: devIds } }).select('deviceName name serialNumber status').lean()
+      : [],
+    pins.length > 0
+      ? ClientProfile.find({
+          ...(tenantId ? { tenantId } : {}),
+          $or: [{ clientId: { $in: pins } }, { biometricUserId: { $in: pins } }],
+          isDeleted: { $ne: true },
+        }).select('name clientId biometricUserId').lean()
+      : [],
+    pins.length > 0
+      ? Employee.find({
+          ...(tenantId ? { tenantId } : {}),
+          biometricUserId: { $in: pins },
+          isDeleted: { $ne: true },
+        }).select('fullName name biometricUserId').lean()
+      : [],
+  ]);
+
+  const devMap = new Map(devices.map((d) => [String(d._id), d]));
+  const nameByPin = new Map();
+  for (const c of clients) {
+    if (c.clientId) nameByPin.set(String(c.clientId), c.name);
+    if (c.biometricUserId) nameByPin.set(String(c.biometricUserId), c.name);
+  }
+  for (const e of employees) {
+    if (e.biometricUserId) nameByPin.set(String(e.biometricUserId), e.fullName || e.name);
+  }
+
+  let commands = rows.map((r) => {
+    const dev = devMap.get(String(r.deviceId));
+    const cmdSource = classifyCommandSource(r);
+    const meta = r.metadata || {};
+    const personName =
+      meta.memberName ||
+      meta.employeeName ||
+      nameByPin.get(String(r.targetPin || '').trim()) ||
+      '';
+    return {
+      _id: r._id,
+      commandId: r.commandId,
+      commandType: r.commandType,
+      accessControlAction: r.accessControlAction || '',
+      subjectType: r.subjectType || '',
+      targetPin: r.targetPin || '',
+      personName,
+      deviceId: r.deviceId,
+      deviceName: dev ? (dev.deviceName || dev.name || dev.serialNumber) : 'Deleted Device',
+      deviceStatus: dev?.status || 'DELETED',
+      serialNumber: dev?.serialNumber || '',
+      source: cmdSource,
+      batch: classifyBatchKey(r),
+      status: r.status,
+      retryCount: r.retryCount || 0,
+      maxRetries: r.maxRetries ?? 3,
+      error: r.error || '',
+      response: r.response || '',
+      supersededByCommandId: r.supersededByCommandId || '',
+      permissionVersion: r.permissionVersion ?? null,
+      desiredAccessGroup: r.desiredAccessGroup ?? null,
+      createdAt: r.createdAt,
+      sentAt: r.sentAt,
+      acknowledgedAt: r.acknowledgedAt,
+      completedAt: r.completedAt,
+      acknowledgementState:
+        r.status === 'SENT'
+          ? 'AWAITING_DEVICE_ACK'
+          : r.status === 'ACKNOWLEDGED' || r.status === 'COMPLETED'
+            ? 'ACKNOWLEDGED'
+            : r.status === 'PENDING'
+              ? 'QUEUED'
+              : r.status,
+    };
+  });
+
+  if (source && source !== 'ALL') {
+    const targetSrc = String(source).toUpperCase();
+    commands = commands.filter((c) => c.source === targetSrc || c.batch === targetSrc);
+  }
+
+  return {
+    commands,
+    total,
+    page: pageNum,
+    limit: pageSize,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
+}
+
+async function getCommandDetail({ tenantId, id }) {
+  const filter = mongoose.Types.ObjectId.isValid(id)
+    ? { _id: id, ...(tenantId ? { tenantId } : {}) }
+    : { commandId: id, ...(tenantId ? { tenantId } : {}) };
+
+  const cmd = await BiometricDeviceCommand.findOne(filter).lean();
+  if (!cmd) {
+    const err = new Error('Command not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const [dev, related] = await Promise.all([
+    BiometricDevice.findById(cmd.deviceId).select('deviceName name serialNumber status').lean(),
+    cmd.targetPin
+      ? BiometricDeviceCommand.find({
+          ...(tenantId ? { tenantId } : {}),
+          deviceId: cmd.deviceId,
+          targetPin: cmd.targetPin,
+          _id: { $ne: cmd._id },
+        })
+          .select('commandId commandType accessControlAction status createdAt sentAt acknowledgedAt error')
+          .sort({ createdAt: -1 })
+          .limit(10)
+          .lean()
+      : [],
+  ]);
+
+  const timeline = [];
+  if (cmd.createdAt) timeline.push({ event: 'QUEUED', at: cmd.createdAt, detail: `Command created (${cmd.commandType})` });
+  if (cmd.sentAt) timeline.push({ event: 'SENT', at: cmd.sentAt, detail: 'Dispatched to device / GymOS Connect' });
+  if (cmd.acknowledgedAt) timeline.push({ event: 'ACKNOWLEDGED', at: cmd.acknowledgedAt, detail: cmd.response || 'Device acknowledged command' });
+  if (cmd.completedAt) timeline.push({ event: 'COMPLETED', at: cmd.completedAt, detail: 'Lifecycle completed' });
+  if (cmd.status === 'FAILED') timeline.push({ event: 'FAILED', at: cmd.updatedAt || cmd.createdAt, detail: cmd.error || 'Execution failed' });
+  if (cmd.status === 'CANCELLED') timeline.push({ event: 'CANCELLED', at: cmd.updatedAt || cmd.createdAt, detail: cmd.error || 'Cancelled by administrator or queue optimizer' });
+  if (cmd.status === 'SUPERSEDED') timeline.push({ event: 'SUPERSEDED', at: cmd.updatedAt || cmd.createdAt, detail: `Superseded by ${cmd.supersededByCommandId || 'newer command'}` });
+
+  return {
+    command: {
+      ...cmd,
+      source: classifyCommandSource(cmd),
+      deviceName: dev ? (dev.deviceName || dev.name || dev.serialNumber) : 'Deleted Device',
+      serialNumber: dev?.serialNumber || '',
+    },
+    timeline,
+    relatedCommands: related,
+  };
+}
+
+async function listQuarantinedIdentities({ tenantId }) {
+  const resvDocs = await IdentityReservation.find({
+    ...(tenantId ? { tenantId } : {}),
+    status: 'QUARANTINED',
+  })
+    .sort({ quarantinedAt: -1, createdAt: -1 })
+    .lean();
+
+  if (resvDocs.length === 0) return { items: [], total: 0, obsoleteCount: 0, blockedCount: 0 };
+
+  const pins = resvDocs.map((r) => String(r.numericId || '').trim()).filter(Boolean);
+  const [cmdDocs, liveClients, liveEmps, liveTrainers] = await Promise.all([
+    BiometricDeviceCommand.find({
+      ...(tenantId ? { tenantId } : {}),
+      targetPin: { $in: pins },
+      accessControlAction: 'DELETE_USER',
+      status: { $in: ['PENDING', 'SENT', 'FAILED'] },
+    })
+      .select('commandId deviceId targetPin status error createdAt sentAt')
+      .sort({ createdAt: -1 })
+      .lean(),
+    ClientProfile.find({
+      ...(tenantId ? { tenantId } : {}),
+      $or: [{ clientId: { $in: pins } }, { biometricUserId: { $in: pins } }],
+      isDeleted: { $ne: true },
+    }).select('_id name clientId biometricUserId').lean(),
+    Employee.find({
+      ...(tenantId ? { tenantId } : {}),
+      biometricUserId: { $in: pins },
+      isDeleted: { $ne: true },
+      status: { $ne: 'DELETED' },
+    }).select('_id fullName name biometricUserId').lean(),
+    TrainerProfile.find({
+      ...(tenantId ? { tenantId } : {}),
+      biometricUserId: { $in: pins },
+    }).select('_id biometricUserId').lean(),
+  ]);
+
+  const devIds = [...new Set(cmdDocs.map((c) => c.deviceId).filter(Boolean).map((id) => String(id)))];
+  const devices = devIds.length > 0
+    ? await BiometricDevice.find({ _id: { $in: devIds } }).select('deviceName name serialNumber status isDeleted').lean()
+    : [];
+  const devMap = new Map(devices.map((d) => [String(d._id), d]));
+
+  const liveOwnerByPin = new Map();
+  for (const c of liveClients) {
+    if (c.clientId) liveOwnerByPin.set(String(c.clientId), { type: 'CLIENT', id: c._id, name: c.name });
+    if (c.biometricUserId) liveOwnerByPin.set(String(c.biometricUserId), { type: 'CLIENT', id: c._id, name: c.name });
+  }
+  for (const e of liveEmps) {
+    if (e.biometricUserId) liveOwnerByPin.set(String(e.biometricUserId), { type: 'EMPLOYEE', id: e._id, name: e.fullName || e.name });
+  }
+  for (const t of liveTrainers) {
+    if (t.biometricUserId) liveOwnerByPin.set(String(t.biometricUserId), { type: 'TRAINER', id: t._id, name: 'Trainer' });
+  }
+
+  const cmdsByPin = new Map();
+  for (const c of cmdDocs) {
+    const pin = String(c.targetPin || '').trim();
+    const dev = devMap.get(String(c.deviceId));
+    const deviceActive = Boolean(dev && !dev.isDeleted && !['DELETED', 'REPLACED', 'DISABLED'].includes(dev.status));
+    if (!cmdsByPin.has(pin)) cmdsByPin.set(pin, []);
+    cmdsByPin.get(pin).push({
+      _id: c._id,
+      commandId: c.commandId,
+      deviceId: c.deviceId,
+      deviceName: dev ? (dev.deviceName || dev.name || dev.serialNumber) : 'Deleted Device',
+      deviceActive,
+      status: c.status,
+      error: c.error || '',
+      createdAt: c.createdAt,
+      sentAt: c.sentAt,
+    });
+  }
+
+  let obsoleteCount = 0;
+  let blockedCount = 0;
+  const items = resvDocs.map((r) => {
+    const pin = String(r.numericId || '').trim();
+    const allCmds = cmdsByPin.get(pin) || [];
+    const activeBlockingCommands = allCmds.filter((c) => c.deviceActive);
+    const liveOwner = liveOwnerByPin.get(pin) || null;
+    const isObsolete = !liveOwner && activeBlockingCommands.length === 0;
+    if (isObsolete) obsoleteCount += 1;
+    else blockedCount += 1;
+    return {
+      _id: r._id,
+      numericId: pin,
+      subjectType: r.subjectType || 'CLIENT',
+      status: r.status,
+      quarantineReason: r.quarantineReason || '',
+      quarantinedAt: r.quarantinedAt || r.updatedAt,
+      liveOwner,
+      blockingCommands: activeBlockingCommands,
+      orphanedCommands: allCmds.filter((c) => !c.deviceActive),
+      isObsolete,
+      recommendedAction: isObsolete
+        ? 'RETIRE_OBSOLETE'
+        : liveOwner
+          ? 'RESOLVE_LIVE_OWNER'
+          : 'VERIFY_DEVICE_CLEANUP',
+    };
+  });
+
+  return { items, total: items.length, obsoleteCount, blockedCount };
+}
+
+/**
+ * Safely deduplicates PENDING commands and cancels obsolete PENDING DELETE_USER
+ * commands that would delete a currently live restored member/employee.
+ * Never cancels SENT commands awaiting hardware acknowledgement.
+ */
+async function reconcileQueueSafely({ tenantId, branchId = null, deviceId = null, actorUserId = null }) {
+  const scope = buildScopeFilter(tenantId, branchId, deviceId);
+  const pending = await BiometricDeviceCommand.find({
+    ...scope,
+    status: 'PENDING',
+    targetPin: { $ne: '' },
+  })
+    .sort({ createdAt: -1 })
+    .lean();
+
+  let supersededDuplicates = 0;
+  let cancelledStaleDeletes = 0;
+  const seenLatestByKey = new Set();
+
+  const pins = [...new Set(pending.map((p) => String(p.targetPin || '').trim()).filter(Boolean))];
+  const [liveClients, liveEmps] = await Promise.all([
+    pins.length > 0
+      ? ClientProfile.find({
+          ...(tenantId ? { tenantId } : {}),
+          $or: [{ clientId: { $in: pins } }, { biometricUserId: { $in: pins } }],
+          isDeleted: { $ne: true },
+        }).select('clientId biometricUserId').lean()
+      : [],
+    pins.length > 0
+      ? Employee.find({
+          ...(tenantId ? { tenantId } : {}),
+          biometricUserId: { $in: pins },
+          isDeleted: { $ne: true },
+          status: { $ne: 'DELETED' },
+        }).select('biometricUserId').lean()
+      : [],
+  ]);
+
+  const livePinSet = new Set();
+  for (const c of liveClients) {
+    if (c.clientId) livePinSet.add(String(c.clientId).trim());
+    if (c.biometricUserId) livePinSet.add(String(c.biometricUserId).trim());
+  }
+  for (const e of liveEmps) {
+    if (e.biometricUserId) livePinSet.add(String(e.biometricUserId).trim());
+  }
+
+  for (const cmd of pending) {
+    const pin = String(cmd.targetPin || '').trim();
+    const action = String(cmd.accessControlAction || cmd.commandType || '').toUpperCase();
+
+    // Protect restored/live members from stale DELETE_USER commands
+    if (action === 'DELETE_USER' && livePinSet.has(pin)) {
+      await BiometricDeviceCommand.updateOne(
+        { _id: cmd._id, status: 'PENDING' },
+        {
+          $set: {
+            status: 'CANCELLED',
+            error: 'Cancelled automatically: PIN belongs to a currently active member/employee identity.',
+          },
+        }
+      );
+      cancelledStaleDeletes += 1;
+      continue;
+    }
+
+    // Deduplicate older PENDING commands for the same {deviceId, targetPin, commandType}
+    const dedupeKey = `${String(cmd.deviceId)}|${pin}|${cmd.commandType}`;
+    if (seenLatestByKey.has(dedupeKey)) {
+      await BiometricDeviceCommand.updateOne(
+        { _id: cmd._id, status: 'PENDING' },
+        {
+          $set: {
+            status: 'SUPERSEDED',
+            error: 'Superseded by a newer queued command for the same device and PIN.',
+          },
+        }
+      );
+      supersededDuplicates += 1;
+    } else {
+      seenLatestByKey.add(dedupeKey);
+    }
+  }
+
+  const sentAwaitingAck = await BiometricDeviceCommand.countDocuments({ ...scope, status: 'SENT' });
+
+  await recordAuditEvent({
+    actorUserId,
+    action: 'BIOMETRIC_QUEUE_RECONCILED',
+    module: 'BIOMETRIC_COMMAND_CENTER',
+    targetEntity: 'BiometricDeviceCommand',
+    tenantId,
+    newState: { supersededDuplicates, cancelledStaleDeletes, sentAwaitingAck },
+  }).catch(() => {});
+
+  return { supersededDuplicates, cancelledStaleDeletes, sentAwaitingAck };
+}
+
+async function retryFailedCommands({ tenantId, branchId = null, deviceId = null, commandIds = [], actorUserId = null }) {
+  const scope = buildScopeFilter(tenantId, branchId, deviceId);
+  const filter = {
+    ...scope,
+    status: 'FAILED',
+  };
+  if (Array.isArray(commandIds) && commandIds.length > 0) {
+    filter._id = { $in: commandIds.filter((id) => mongoose.Types.ObjectId.isValid(id)) };
+  }
+
+  const candidates = await BiometricDeviceCommand.find(filter).select('_id deviceId retryCount maxRetries').lean();
+  if (candidates.length === 0) return { retriedCount: 0, skippedDeletedDevice: 0 };
+
+  const devIds = [...new Set(candidates.map((c) => String(c.deviceId)))];
+  const liveDevices = await BiometricDevice.find({ _id: { $in: devIds }, ...ACTIVE_DEVICE_FILTER }).select('_id').lean();
+  const liveSet = new Set(liveDevices.map((d) => String(d._id)));
+
+  const eligibleIds = [];
+  let skippedDeletedDevice = 0;
+  for (const c of candidates) {
+    if (!liveSet.has(String(c.deviceId))) {
+      skippedDeletedDevice += 1;
+      continue;
+    }
+    eligibleIds.push(c._id);
+  }
+
+  if (eligibleIds.length > 0) {
+    await BiometricDeviceCommand.updateMany(
+      { _id: { $in: eligibleIds }, status: 'FAILED' },
+      {
+        $set: { status: 'PENDING', error: '', sentAt: null },
+        $inc: { retryCount: 1 },
+      }
+    );
+  }
+
+  await recordAuditEvent({
+    actorUserId,
+    action: 'BIOMETRIC_COMMANDS_RETRIED',
+    module: 'BIOMETRIC_COMMAND_CENTER',
+    targetEntity: 'BiometricDeviceCommand',
+    tenantId,
+    newState: { retriedCount: eligibleIds.length, skippedDeletedDevice },
+  }).catch(() => {});
+
+  return { retriedCount: eligibleIds.length, skippedDeletedDevice };
+}
+
+async function cancelPendingCommands({ tenantId, branchId = null, commandIds = [], actorUserId = null }) {
+  if (!Array.isArray(commandIds) || commandIds.length === 0) {
+    return { cancelledCount: 0, skippedNonPending: 0 };
+  }
+  const validIds = commandIds.filter((id) => mongoose.Types.ObjectId.isValid(id));
+  const scope = buildScopeFilter(tenantId, branchId);
+
+  const [updRes, totalMatched] = await Promise.all([
+    BiometricDeviceCommand.updateMany(
+      { ...scope, _id: { $in: validIds }, status: 'PENDING' },
+      { $set: { status: 'CANCELLED', error: 'Cancelled remotely via Biometric Command Center.' } }
+    ),
+    BiometricDeviceCommand.countDocuments({ ...scope, _id: { $in: validIds } }),
+  ]);
+
+  const cancelledCount = updRes.modifiedCount || 0;
+  const skippedNonPending = Math.max(0, totalMatched - cancelledCount);
+
+  await recordAuditEvent({
+    actorUserId,
+    action: 'BIOMETRIC_COMMANDS_CANCELLED',
+    module: 'BIOMETRIC_COMMAND_CENTER',
+    targetEntity: 'BiometricDeviceCommand',
+    tenantId,
+    newState: { cancelledCount, skippedNonPending },
+  }).catch(() => {});
+
+  return { cancelledCount, skippedNonPending };
+}
+
+async function reconcileQuarantinedIds({ tenantId, numericIds = [], actorUserId = null }) {
+  const filter = {
+    ...(tenantId ? { tenantId } : {}),
+    status: 'QUARANTINED',
+  };
+  if (Array.isArray(numericIds) && numericIds.length > 0) {
+    filter.numericId = { $in: numericIds.map((v) => String(v).trim()).filter(Boolean) };
+  }
+  const docs = await IdentityReservation.find(filter).select('numericId').lean();
+
+  let retiredCount = 0;
+  let stillBlockedCount = 0;
+  for (const d of docs) {
+    const res = await reconcileStalePinOwnership({ tenantId, candidateId: d.numericId });
+    if (res?.releasedReservations > 0) retiredCount += res.releasedReservations;
+    else stillBlockedCount += 1;
+  }
+
+  await recordAuditEvent({
+    actorUserId,
+    action: 'BIOMETRIC_QUARANTINE_RECONCILED',
+    module: 'BIOMETRIC_COMMAND_CENTER',
+    targetEntity: 'IdentityReservation',
+    tenantId,
+    newState: { inspected: docs.length, retiredCount, stillBlockedCount },
+  }).catch(() => {});
+
+  return { inspected: docs.length, retiredCount, stillBlockedCount };
+}
+
+module.exports = {
+  getCommandCenterOverview,
+  listCommands,
+  getCommandDetail,
+  listQuarantinedIdentities,
+  reconcileQueueSafely,
+  retryFailedCommands,
+  cancelPendingCommands,
+  reconcileQuarantinedIds,
+};

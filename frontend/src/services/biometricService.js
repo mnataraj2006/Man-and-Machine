@@ -431,6 +431,75 @@ class BiometricService {
     a.remove();
     URL.revokeObjectURL(blobUrl);
   }
+
+  async getCommandCenterOverview(branchId = '') {
+    const qs = branchId && branchId !== 'ALL' ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    const response = await fetch(`${API_BASE_URL}/biometric/command-center/overview${qs}`, {
+      headers: this.getAuthHeaders(),
+    });
+    return this.handleResponse(response);
+  }
+
+  async listCommandCenterCommands(params = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+    });
+    const response = await fetch(`${API_BASE_URL}/biometric/command-center/commands?${qs.toString()}`, {
+      headers: this.getAuthHeaders(),
+    });
+    return this.handleResponse(response);
+  }
+
+  async getCommandCenterDetail(id) {
+    const response = await fetch(`${API_BASE_URL}/biometric/command-center/commands/${encodeURIComponent(id)}`, {
+      headers: this.getAuthHeaders(),
+    });
+    return this.handleResponse(response);
+  }
+
+  async listCommandCenterQuarantine() {
+    const response = await fetch(`${API_BASE_URL}/biometric/command-center/quarantine`, {
+      headers: this.getAuthHeaders(),
+    });
+    return this.handleResponse(response);
+  }
+
+  async reconcileCommandCenterQueue(payload = {}) {
+    const response = await fetch(`${API_BASE_URL}/biometric/command-center/reconcile-queue`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return this.handleResponse(response);
+  }
+
+  async retryCommandCenterCommands(payload = {}) {
+    const response = await fetch(`${API_BASE_URL}/biometric/command-center/commands/retry`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return this.handleResponse(response);
+  }
+
+  async cancelCommandCenterCommands(payload = {}) {
+    const response = await fetch(`${API_BASE_URL}/biometric/command-center/commands/cancel`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return this.handleResponse(response);
+  }
+
+  async reconcileCommandCenterQuarantine(payload = {}) {
+    const response = await fetch(`${API_BASE_URL}/biometric/command-center/quarantine/reconcile`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return this.handleResponse(response);
+  }
 }
 
 export default new BiometricService();

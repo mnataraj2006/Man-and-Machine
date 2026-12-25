@@ -870,6 +870,123 @@ const deletePhysicalDeviceUsersHandler = async (req, res, next) => {
   }
 };
 
+const commandCenterService = require('../services/biometricCommandCenterService');
+
+const getCommandCenterOverviewHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const data = await commandCenterService.getCommandCenterOverview({
+      tenantId,
+      branchId: req.query.branchId || null,
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+const listCommandCenterCommandsHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const data = await commandCenterService.listCommands({
+      tenantId,
+      branchId: req.query.branchId || null,
+      deviceId: req.query.deviceId || null,
+      status: req.query.status || 'ALL',
+      source: req.query.source || 'ALL',
+      search: req.query.search || '',
+      page: req.query.page || 1,
+      limit: req.query.limit || 25,
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+const getCommandCenterDetailHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const data = await commandCenterService.getCommandDetail({
+      tenantId,
+      id: req.params.id,
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+const listCommandCenterQuarantineHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const data = await commandCenterService.listQuarantinedIdentities({ tenantId });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+const reconcileCommandCenterQueueHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const data = await commandCenterService.reconcileQueueSafely({
+      tenantId,
+      branchId: req.body?.branchId || null,
+      deviceId: req.body?.deviceId || null,
+      actorUserId: req.user?._id || null,
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+const retryCommandCenterCommandsHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const data = await commandCenterService.retryFailedCommands({
+      tenantId,
+      branchId: req.body?.branchId || null,
+      deviceId: req.body?.deviceId || null,
+      commandIds: req.body?.commandIds || [],
+      actorUserId: req.user?._id || null,
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+const cancelCommandCenterCommandsHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const data = await commandCenterService.cancelPendingCommands({
+      tenantId,
+      branchId: req.body?.branchId || null,
+      commandIds: req.body?.commandIds || [],
+      actorUserId: req.user?._id || null,
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+const reconcileCommandCenterQuarantineHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const data = await commandCenterService.reconcileQuarantinedIds({
+      tenantId,
+      numericIds: req.body?.numericIds || [],
+      actorUserId: req.user?._id || null,
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
 module.exports = {
   getSetupContext,
   listPendingDevices,
@@ -929,4 +1046,12 @@ module.exports = {
   getReconciledDeviceUsersHandler,
   fetchFreshDeviceUsersHandler,
   deletePhysicalDeviceUsersHandler,
+  getCommandCenterOverviewHandler,
+  listCommandCenterCommandsHandler,
+  getCommandCenterDetailHandler,
+  listCommandCenterQuarantineHandler,
+  reconcileCommandCenterQueueHandler,
+  retryCommandCenterCommandsHandler,
+  cancelCommandCenterCommandsHandler,
+  reconcileCommandCenterQuarantineHandler,
 };

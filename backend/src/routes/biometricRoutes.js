@@ -97,6 +97,16 @@ router.get('/devices/:id/commands', biometricController.getDeviceCommands);
 router.post('/devices/:id/commands', biometricController.queueDeviceCommand);
 router.post('/devices/:id/reconcile-queue', biometricController.reconcileDeviceQueue);
 router.post('/commands/:commandId/cancel', biometricController.cancelDeviceCommand);
+
+// Real-Time Biometric Command Center (remote monitoring, queue optimization & quarantine management)
+router.get('/command-center/overview', biometricController.getCommandCenterOverviewHandler);
+router.get('/command-center/commands', biometricController.listCommandCenterCommandsHandler);
+router.get('/command-center/commands/:id', biometricController.getCommandCenterDetailHandler);
+router.get('/command-center/quarantine', biometricController.listCommandCenterQuarantineHandler);
+router.post('/command-center/reconcile-queue', biometricController.reconcileCommandCenterQueueHandler);
+router.post('/command-center/commands/retry', biometricController.retryCommandCenterCommandsHandler);
+router.post('/command-center/commands/cancel', biometricController.cancelCommandCenterCommandsHandler);
+router.post('/command-center/quarantine/reconcile', biometricController.reconcileCommandCenterQuarantineHandler);
 router.get('/failed-deletions', biometricController.listFailedEmployeeDeletionsHandler);
 router.post('/failed-deletions/retry', biometricController.retryFailedEmployeeDeletionsHandler);
 router.get('/devices/:id/users', biometricController.getReconciledDeviceUsersHandler);

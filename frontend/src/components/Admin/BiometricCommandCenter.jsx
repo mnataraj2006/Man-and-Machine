@@ -1,0 +1,783 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  RefreshCw,
+  RotateCw,
+  Search,
+  ShieldAlert,
+  Wrench,
+  X,
+  Ban,
+} from 'lucide-react';
+import biometricService from '../../services/biometricService';
+
+const STATUS_BADGE = {
+  PENDING: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800/70 dark:text-slate-300 dark:border-slate-700',
+  SENT: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60',
+  ACKNOWLEDGED: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60',
+  COMPLETED: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60',
+  FAILED: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800/60',
+  EXPIRED: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60',
+  CANCELLED: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800/60 dark:text-slate-400 dark:border-slate-700',
+  SUPERSEDED: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800/60 dark:text-slate-400 dark:border-slate-700',
+};
+
+function fmtTime(val) {
+  if (!val) return '—';
+  const dt = new Date(val);
+  if (Number.isNaN(dt.getTime())) return '—';
+  return dt.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
+function fmtEta(mins) {
+  if (mins === null || mins === undefined) return 'Awaiting throughput';
+  if (mins <= 1) return '< 1 min';
+  if (mins < 60) return `~${mins} min`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `~${h}h ${m}m`;
+}
+
+export default function BiometricCommandCenter({ branchId = '' }) {
+  const [subView, setSubView] = useState('overview'); // 'overview' | 'commands' | 'quarantine'
+  const [overview, setOverview] = useState(null);
+  const [commandsData, setCommandsData] = useState({ commands: [], total: 0, page: 1, totalPages: 1 });
+  const [quarantineData, setQuarantineData] = useState({ items: [], total: 0, obsoleteCount: 0, blockedCount: 0 });
+
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState(null); // { tone, text }
+
+  // Command Explorer filters
+  const [cmdDevice, setCmdDevice] = useState('ALL');
+  const [cmdStatus, setCmdStatus] = useState('ALL');
+  const [cmdSource, setCmdSource] = useState('ALL');
+  const [cmdSearch, setCmdSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [cmdPage, setCmdPage] = useState(1);
+
+  // Command detail modal
+  const [detailData, setDetailData] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  const loadOverview = useCallback(async () => {
+    try {
+      const res = await biometricService.getCommandCenterOverview(branchId);
+      setOverview(res);
+    } catch (err) {
+      setFeedback({ tone: 'danger', text: err.message || 'Failed to load Command Center overview.' });
+    }
+  }, [branchId]);
+
+  const loadCommands = useCallback(async () => {
+    try {
+      const res = await biometricService.listCommandCenterCommands({
+        branchId,
+        deviceId: cmdDevice,
+        status: cmdStatus,
+        source: cmdSource,
+        search: appliedSearch,
+        page: cmdPage,
+        limit: 25,
+      });
+      setCommandsData({
+        commands: res.commands || [],
+        total: res.total || 0,
+        page: res.page || 1,
+        totalPages: res.totalPages || 1,
+      });
+    } catch (err) {
+      setFeedback({ tone: 'danger', text: err.message || 'Failed to load command explorer.' });
+    }
+  }, [branchId, cmdDevice, cmdStatus, cmdSource, appliedSearch, cmdPage]);
+
+  const loadQuarantine = useCallback(async () => {
+    try {
+      const res = await biometricService.listCommandCenterQuarantine();
+      setQuarantineData({
+        items: res.items || [],
+        total: res.total || 0,
+        obsoleteCount: res.obsoleteCount || 0,
+        blockedCount: res.blockedCount || 0,
+      });
+    } catch (err) {
+      setFeedback({ tone: 'danger', text: err.message || 'Failed to load quarantined biometric IDs.' });
+    }
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    setLoading(true);
+    await Promise.all([loadOverview(), loadCommands(), loadQuarantine()]);
+    setLoading(false);
+  }, [loadOverview, loadCommands, loadQuarantine]);
+
+  useEffect(() => {
+    refreshAll();
+  }, [refreshAll]);
+
+  // Debounce search
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setCmdPage(1);
+      setAppliedSearch(cmdSearch.trim());
+    }, 300);
+    return () => clearTimeout(t);
+  }, [cmdSearch]);
+
+  useEffect(() => {
+    if (subView === 'commands') loadCommands();
+  }, [subView, loadCommands]);
+
+  // Live refresh via existing WebSocket event + gentle polling fallback (15s)
+  useEffect(() => {
+    const onLiveStatus = () => {
+      loadOverview();
+    };
+    window.addEventListener('mm:device-status-updated', onLiveStatus);
+    const timer = setInterval(() => {
+      loadOverview();
+      if (subView === 'commands') loadCommands();
+      if (subView === 'quarantine') loadQuarantine();
+    }, 15000);
+    return () => {
+      window.removeEventListener('mm:device-status-updated', onLiveStatus);
+      clearInterval(timer);
+    };
+  }, [subView, loadOverview, loadCommands, loadQuarantine]);
+
+  const handleReconcileQueue = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await biometricService.reconcileCommandCenterQueue({ branchId });
+      setFeedback({
+        tone: 'success',
+        text: `Queue reconciled: ${res.supersededDuplicates || 0} duplicate(s) superseded, ${res.cancelledStaleDeletes || 0} stale DELETE_USER command(s) cancelled. ${res.sentAwaitingAck || 0} already-dispatched command(s) remain awaiting device acknowledgement.`,
+      });
+      await refreshAll();
+    } catch (err) {
+      setFeedback({ tone: 'danger', text: err.message || 'Queue reconciliation failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRetryFailed = async (commandIds = []) => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await biometricService.retryCommandCenterCommands({ branchId, commandIds });
+      const tone = res.retriedCount > 0 ? 'success' : 'warning';
+      setFeedback({
+        tone,
+        text: `Re-queued ${res.retriedCount || 0} failed command(s)${res.skippedDeletedDevice ? ` (${res.skippedDeletedDevice} skipped — device removed/disabled)` : ''}.`,
+      });
+      await refreshAll();
+    } catch (err) {
+      setFeedback({ tone: 'danger', text: err.message || 'Retry failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCancelSingle = async (commandId) => {
+    if (!window.confirm('Cancel this pending command? Already-dispatched (SENT) commands cannot be recalled silently.')) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await biometricService.cancelCommandCenterCommands({ branchId, commandIds: [commandId] });
+      setFeedback({
+        tone: res.cancelledCount > 0 ? 'success' : 'warning',
+        text: res.cancelledCount > 0
+          ? 'Pending command cancelled safely.'
+          : 'Command was already dispatched or finalized and was not cancelled.',
+      });
+      await refreshAll();
+    } catch (err) {
+      setFeedback({ tone: 'danger', text: err.message || 'Cancel failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleReconcileQuarantine = async (numericIds = []) => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await biometricService.reconcileCommandCenterQuarantine({ numericIds });
+      const tone = res.retiredCount > 0 && res.stillBlockedCount === 0
+        ? 'success'
+        : res.stillBlockedCount > 0
+          ? 'warning'
+          : 'info';
+      setFeedback({
+        tone,
+        text: `Quarantine audit checked ${res.inspected || 0} ID(s): ${res.retiredCount || 0} obsolete reservation(s) retired, ${res.stillBlockedCount || 0} still genuinely blocked.`,
+      });
+      await refreshAll();
+    } catch (err) {
+      setFeedback({ tone: 'danger', text: err.message || 'Quarantine reconciliation failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openCommandDetail = async (id) => {
+    setDetailLoading(true);
+    setDetailData({ loading: true });
+    try {
+      const res = await biometricService.getCommandCenterDetail(id);
+      setDetailData(res);
+    } catch (err) {
+      setDetailData(null);
+      setFeedback({ tone: 'danger', text: err.message || 'Could not load command timeline.' });
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const counts = overview?.counts || {
+    total: 0, pending: 0, sent: 0, acknowledged: 0, completed: 0, failed: 0, cancelled: 0, superseded: 0, quarantinedIds: 0,
+  };
+  const tp = overview?.throughput || { commandsPerMinute: 0, estimatedRemainingMinutes: null, recentCompleted15m: 0 };
+  const devices = overview?.devices || [];
+  const batches = overview?.batches || [];
+  const dispatched = overview?.dispatched || [];
+
+  return (
+    <div className="space-y-4">
+      {/* Header Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg px-4 py-3">
+        <div className="flex items-center gap-1.5">
+          {[
+            { id: 'overview', label: 'Live Overview' },
+            { id: 'commands', label: `Command Explorer (${counts.total.toLocaleString()})` },
+            { id: 'quarantine', label: `Quarantine (${counts.quarantinedIds})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSubView(tab.id)}
+              className={`px-3 py-1.5 rounded-md text-[12.5px] font-medium cursor-pointer transition-colors ${
+                subView === tab.id
+                  ? 'bg-[var(--accent-solid)] text-white'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleReconcileQueue}
+            className="min-h-[32px] inline-flex items-center gap-1.5 px-3 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[12px] font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
+          >
+            <Wrench className="w-3.5 h-3.5" />
+            Optimize Queue
+          </button>
+          {counts.failed > 0 && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleRetryFailed([])}
+              className="min-h-[32px] inline-flex items-center gap-1.5 px-3 rounded-md border border-red-200 bg-red-50 hover:bg-red-100 text-[12px] font-medium text-red-700 cursor-pointer disabled:opacity-50"
+            >
+              <RotateCw className="w-3.5 h-3.5" />
+              Retry Failed ({counts.failed})
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={busy || loading}
+            onClick={refreshAll}
+            className="min-h-[32px] inline-flex items-center gap-1.5 px-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[12px] font-medium text-[var(--text-secondary)] cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {feedback && (
+        <div
+          className={`rounded-md border px-3.5 py-2.5 flex items-start justify-between gap-2 text-[12.5px] ${
+            feedback.tone === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : feedback.tone === 'warning'
+                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                : 'border-red-200 bg-red-50 text-red-800'
+          }`}
+        >
+          <span>{feedback.text}</span>
+          <button type="button" onClick={() => setFeedback(null)} className="cursor-pointer opacity-70 hover:opacity-100">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* LIVE OVERVIEW */}
+      {subView === 'overview' && (
+        <div className="space-y-4">
+          {/* Compact KPI Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 border border-[var(--border-primary)] rounded-lg bg-[var(--bg-card)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] overflow-hidden">
+            {[
+              { label: 'Total', val: counts.total },
+              { label: 'Pending', val: counts.pending },
+              { label: 'Sent (Awaiting Ack)', val: counts.sent, cls: counts.sent > 0 ? 'text-blue-600' : '' },
+              { label: 'Acknowledged', val: counts.acknowledged + counts.completed, cls: 'text-emerald-600' },
+              { label: 'Failed', val: counts.failed, cls: counts.failed > 0 ? 'text-red-600' : '' },
+              { label: 'Cancelled / Dup', val: counts.cancelled + counts.superseded },
+              { label: 'Quarantined IDs', val: counts.quarantinedIds, cls: counts.quarantinedIds > 0 ? 'text-amber-600' : '' },
+            ].map((item) => (
+              <div key={item.label} className="px-3.5 py-3">
+                <div className="text-[11px] font-medium text-[var(--text-muted)] truncate">{item.label}</div>
+                <div className={`text-[19px] font-semibold tabular-nums leading-tight mt-0.5 text-[var(--text-primary)] ${item.cls || ''}`}>
+                  {Number(item.val || 0).toLocaleString()}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Real Queue Progress & Measured Throughput */}
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+              <div className="font-semibold text-[var(--text-primary)]">
+                Queue Progress: {overview?.progressPct ?? 0}%
+                <span className="ml-2 font-normal text-[var(--text-muted)]">
+                  ({overview?.remaining ?? 0} remaining)
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 text-[12px] text-[var(--text-secondary)]">
+                <span>Speed: <strong>{tp.commandsPerMinute}</strong> cmd/min (15m avg)</span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  ETA: <strong>{fmtEta(tp.estimatedRemainingMinutes)}</strong>
+                </span>
+              </div>
+            </div>
+            <div className="w-full h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+              <div
+                className="h-full bg-[var(--accent-solid)] transition-all"
+                style={{ width: `${overview?.progressPct ?? 0}%` }}
+              />
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)]">
+              Cloud backend is authoritative. <strong>Sent</strong> means dispatched to GymOS Connect / terminal and awaiting physical acknowledgement.
+            </div>
+          </div>
+
+          {/* Two-column: Batches & Devices */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[13px] font-semibold text-[var(--text-primary)]">
+                Operation Batches
+              </div>
+              {batches.length === 0 ? (
+                <div className="p-6 text-center text-[12.5px] text-[var(--text-muted)]">No command batches recorded yet.</div>
+              ) : (
+                <div className="divide-y divide-[var(--border-secondary)]">
+                  {batches.map((b) => (
+                    <div key={b.key} className="px-4 py-3 space-y-1.5 text-[12px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--text-primary)]">{b.label}</span>
+                        <span className="tabular-nums text-[var(--text-muted)]">
+                          {b.progressPct}% · {b.total} total
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                        <div className="h-full bg-emerald-600" style={{ width: `${b.progressPct}%` }} />
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 text-[11px] text-[var(--text-muted)] tabular-nums">
+                        <span className="text-emerald-700">{b.succeeded} ok</span>
+                        <span className={b.failed > 0 ? 'text-red-600 font-medium' : ''}>{b.failed} failed</span>
+                        <span>{b.remaining} remaining</span>
+                        <span>ETA: {fmtEta(b.estimatedRemainingMinutes)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[13px] font-semibold text-[var(--text-primary)]">
+                Device Queue &amp; Heartbeat Status ({devices.length})
+              </div>
+              {devices.length === 0 ? (
+                <div className="p-6 text-center text-[12.5px] text-[var(--text-muted)]">No biometric devices registered.</div>
+              ) : (
+                <div className="divide-y divide-[var(--border-secondary)]">
+                  {devices.map((d) => (
+                    <div key={d._id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-[12px]">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[var(--text-primary)] truncate">{d.name}</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          <span className="font-mono">{d.serialNumber || '—'}</span> · Heartbeat {fmtTime(d.lastHeartbeatAt)}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0 tabular-nums text-[11px]">
+                        <div className={`font-semibold ${d.status === 'ONLINE' ? 'text-emerald-600' : 'text-amber-600'}`}>
+                          {d.status}
+                        </div>
+                        <div className="text-[var(--text-muted)]">
+                          {d.pending}q · {d.sent}s · <span className={d.failed > 0 ? 'text-red-600 font-medium' : ''}>{d.failed}f</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Currently Dispatched */}
+          {dispatched.length > 0 && (
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[13px] font-semibold text-[var(--text-primary)]">
+                Currently Dispatched — Awaiting Device Acknowledgement ({dispatched.length})
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-[12px]">
+                  <thead className="border-b border-[var(--border-secondary)] text-[10.5px] uppercase text-[var(--text-muted)]">
+                    <tr>
+                      <th className="py-2 px-3">Command</th>
+                      <th className="py-2 px-3">PIN</th>
+                      <th className="py-2 px-3">Device</th>
+                      <th className="py-2 px-3">Sent At</th>
+                      <th className="py-2 px-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-secondary)]">
+                    {dispatched.map((c) => (
+                      <tr key={c._id} className="hover:bg-[var(--bg-hover)]/50">
+                        <td className="py-2 px-3 font-mono">{c.commandId}</td>
+                        <td className="py-2 px-3 font-mono">{c.targetPin || '—'}</td>
+                        <td className="py-2 px-3">{c.deviceName}</td>
+                        <td className="py-2 px-3 text-[var(--text-muted)]">{fmtTime(c.sentAt)}</td>
+                        <td className="py-2 px-3">
+                          <span className="px-2 py-0.5 rounded border text-[10.5px] font-medium bg-blue-50 text-blue-700 border-blue-200">
+                            Awaiting device ack
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* COMMAND EXPLORER */}
+      {subView === 'commands' && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
+            <select
+              value={cmdDevice}
+              onChange={(e) => { setCmdPage(1); setCmdDevice(e.target.value); }}
+              className="min-h-[34px] px-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[12px]"
+            >
+              <option value="ALL">All devices</option>
+              {devices.map((d) => <option key={d._id} value={d._id}>{d.name}</option>)}
+            </select>
+            <select
+              value={cmdStatus}
+              onChange={(e) => { setCmdPage(1); setCmdStatus(e.target.value); }}
+              className="min-h-[34px] px-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[12px]"
+            >
+              <option value="ALL">All statuses</option>
+              {['PENDING', 'SENT', 'ACKNOWLEDGED', 'COMPLETED', 'FAILED', 'CANCELLED', 'SUPERSEDED', 'EXPIRED'].map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+            <select
+              value={cmdSource}
+              onChange={(e) => { setCmdPage(1); setCmdSource(e.target.value); }}
+              className="min-h-[34px] px-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[12px]"
+            >
+              <option value="ALL">All sources</option>
+              <option value="MEMBER_MIGRATION">Member migration</option>
+              <option value="EMPLOYEE_MIGRATION">Employee migration</option>
+              <option value="DELETION">Deletion</option>
+              <option value="ACCESS_SYNC">Access sync</option>
+              <option value="RENEWAL">Renewal</option>
+              <option value="REGISTRATION">Registration</option>
+              <option value="MANUAL">Manual</option>
+            </select>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={cmdSearch}
+                onChange={(e) => setCmdSearch(e.target.value)}
+                placeholder="Search command ID, PIN, error..."
+                className="w-full min-h-[34px] pl-8 pr-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[12px]"
+              />
+            </div>
+          </div>
+
+          <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[12px]">
+                <thead className="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] text-[10.5px] font-semibold uppercase text-[var(--text-muted)]">
+                  <tr>
+                    <th className="py-2.5 px-3">Command</th>
+                    <th className="py-2.5 px-3">Person / PIN</th>
+                    <th className="py-2.5 px-3">Device</th>
+                    <th className="py-2.5 px-3">Source</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3">Created</th>
+                    <th className="py-2.5 px-3">Retries</th>
+                    <th className="py-2.5 px-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-secondary)]">
+                  {commandsData.commands.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-8 text-center text-[var(--text-muted)]">
+                        No biometric commands match these filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    commandsData.commands.map((c) => (
+                      <tr key={c._id} className="hover:bg-[var(--bg-hover)]/50 align-top">
+                        <td className="py-2 px-3">
+                          <button
+                            type="button"
+                            onClick={() => openCommandDetail(c._id)}
+                            className="font-mono text-[11.5px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+                          >
+                            {c.commandId}
+                          </button>
+                          <div className="text-[10.5px] text-[var(--text-muted)]">{c.accessControlAction || c.commandType}</div>
+                        </td>
+                        <td className="py-2 px-3">
+                          <div className="font-medium text-[var(--text-primary)]">{c.personName || '—'}</div>
+                          <div className="font-mono text-[11px] text-[var(--text-muted)]">PIN: {c.targetPin || '—'}</div>
+                        </td>
+                        <td className="py-2 px-3">{c.deviceName}</td>
+                        <td className="py-2 px-3 text-[11px] text-[var(--text-secondary)]">{c.source.replace(/_/g, ' ')}</td>
+                        <td className="py-2 px-3">
+                          <span className={`inline-flex px-2 py-0.5 rounded border text-[10.5px] font-medium ${STATUS_BADGE[c.status] || STATUS_BADGE.PENDING}`}>
+                            {c.status}
+                          </span>
+                          {c.error && (
+                            <div className="text-[10.5px] text-red-600 mt-0.5 max-w-[220px] truncate" title={c.error}>
+                              {c.error}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2 px-3 text-[11px] text-[var(--text-muted)] whitespace-nowrap">{fmtTime(c.createdAt)}</td>
+                        <td className="py-2 px-3 tabular-nums text-[var(--text-secondary)]">{c.retryCount}</td>
+                        <td className="py-2 px-3 text-right whitespace-nowrap">
+                          {c.status === 'FAILED' && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleRetryFailed([c._id])}
+                              className="px-2 py-1 rounded border border-[var(--border-primary)] text-[11px] font-medium hover:bg-[var(--bg-hover)] cursor-pointer mr-1"
+                            >
+                              Retry
+                            </button>
+                          )}
+                          {c.status === 'PENDING' && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleCancelSingle(c._id)}
+                              className="p-1 rounded border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-red-600 cursor-pointer"
+                              title="Cancel pending command"
+                            >
+                              <Ban className="w-3 h-3" />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <div className="px-4 py-2.5 border-t border-[var(--border-secondary)] flex items-center justify-between text-[12px] text-[var(--text-muted)]">
+              <span>Page {commandsData.page} of {commandsData.totalPages} ({commandsData.total.toLocaleString()} total)</span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={commandsData.page <= 1}
+                  onClick={() => setCmdPage((p) => Math.max(1, p - 1))}
+                  className="p-1 rounded border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={commandsData.page >= commandsData.totalPages}
+                  onClick={() => setCmdPage((p) => Math.min(commandsData.totalPages, p + 1))}
+                  className="p-1 rounded border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* QUARANTINE MANAGEMENT */}
+      {subView === 'quarantine' && (
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+          <div className="px-4 py-3 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                Quarantined Biometric IDs ({quarantineData.total})
+              </div>
+              <div className="text-[11.5px] text-[var(--text-muted)]">
+                {quarantineData.obsoleteCount} obsolete (safe to retire) · {quarantineData.blockedCount} genuinely blocked
+              </div>
+            </div>
+            {quarantineData.obsoleteCount > 0 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleReconcileQuarantine([])}
+                className="min-h-[32px] px-3 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+              >
+                Reconcile Obsolete Quarantines
+              </button>
+            )}
+          </div>
+
+          {quarantineData.items.length === 0 ? (
+            <div className="p-8 text-center space-y-1.5">
+              <CheckCircle2 className="w-7 h-7 text-emerald-600 mx-auto" />
+              <div className="text-[13px] font-semibold text-[var(--text-primary)]">No quarantined biometric IDs</div>
+              <div className="text-[12px] text-[var(--text-muted)]">All numeric IDs and biometric PINs are clean.</div>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[12px]">
+                <thead className="border-b border-[var(--border-secondary)] text-[10.5px] uppercase text-[var(--text-muted)]">
+                  <tr>
+                    <th className="py-2.5 px-3">PIN / ID</th>
+                    <th className="py-2.5 px-3">Live Owner</th>
+                    <th className="py-2.5 px-3">Blocking Device Commands</th>
+                    <th className="py-2.5 px-3">Reason</th>
+                    <th className="py-2.5 px-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-secondary)]">
+                  {quarantineData.items.map((item) => (
+                    <tr key={item._id} className="hover:bg-[var(--bg-hover)]/50 align-top">
+                      <td className="py-2.5 px-3 font-mono font-semibold text-[var(--text-primary)]">
+                        {item.numericId}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        {item.liveOwner ? (
+                          <span className="text-red-600 font-medium">{item.liveOwner.name} ({item.liveOwner.type})</span>
+                        ) : (
+                          <span className="text-[var(--text-muted)]">None</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        {item.blockingCommands.length === 0 ? (
+                          <span className="text-emerald-700 font-medium">No active blockers</span>
+                        ) : (
+                          <div className="space-y-0.5 text-[11px]">
+                            {item.blockingCommands.map((bc) => (
+                              <div key={bc._id}>
+                                <strong>{bc.deviceName}</strong>: {bc.status} {bc.error ? `(${bc.error})` : ''}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-[11.5px] text-[var(--text-muted)] max-w-[260px]">
+                        {item.quarantineReason || 'Biometric cleanup incomplete'}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        {item.isObsolete ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleReconcileQuarantine([item.numericId])}
+                            className="px-2.5 py-1 rounded border border-emerald-300 bg-emerald-50 text-emerald-700 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Retire Obsolete
+                          </button>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 font-medium">
+                            <ShieldAlert className="w-3.5 h-3.5" />
+                            Blocked
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Command Lifecycle Detail Modal */}
+      {detailData && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-2xl bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--border-primary)] flex items-center justify-between bg-[var(--bg-secondary)]">
+              <div className="font-semibold text-[13.5px] text-[var(--text-primary)]">
+                Command Lifecycle {detailData.command ? `— ${detailData.command.commandId}` : ''}
+              </div>
+              <button type="button" onClick={() => setDetailData(null)} className="p-1 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-4 max-h-[75vh] overflow-y-auto text-[12.5px]">
+              {detailLoading ? (
+                <div className="py-8 text-center text-[var(--text-muted)]">Loading lifecycle timeline…</div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div><span className="text-[var(--text-muted)]">Device:</span> <strong>{detailData.command?.deviceName}</strong></div>
+                    <div><span className="text-[var(--text-muted)]">PIN:</span> <strong className="font-mono">{detailData.command?.targetPin || '—'}</strong></div>
+                    <div><span className="text-[var(--text-muted)]">Source:</span> <strong>{detailData.command?.source}</strong></div>
+                    <div><span className="text-[var(--text-muted)]">Status:</span> <strong>{detailData.command?.status}</strong></div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="text-[12px] font-semibold text-[var(--text-primary)]">Timeline</div>
+                    <div className="border-l-2 border-[var(--border-primary)] pl-3 space-y-2.5">
+                      {(detailData.timeline || []).map((ev, i) => (
+                        <div key={i}>
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-[11.5px]">{ev.event}</span>
+                            <span className="text-[11px] text-[var(--text-muted)]">{fmtTime(ev.at)}</span>
+                          </div>
+                          <div className="text-[11.5px] text-[var(--text-secondary)]">{ev.detail}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

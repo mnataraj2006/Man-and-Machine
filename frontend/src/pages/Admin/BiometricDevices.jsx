@@ -40,6 +40,7 @@ import BiometricDeviceSetupWizard from '../../components/Admin/BiometricDeviceSe
 import BridgeManagerPanel from '../../components/Admin/BridgeManagerPanel.jsx';
 import GymOsConnectHub from '../../components/Admin/GymOsConnectHub.jsx';
 import FailedDeletionsPanel from '../../components/Admin/FailedDeletionsPanel.jsx';
+import BiometricCommandCenter from '../../components/Admin/BiometricCommandCenter.jsx';
 
 const formatLastSeen = (lastSeenAt, lastSeenSecondsAgo = null) => {
   if (!lastSeenAt) return 'Not Connected (Never seen)';
@@ -139,7 +140,7 @@ const getStatusPill = (effectiveStatus, diagnosticState = null) => {
   }
 };
 
-const PRIMARY_TABS = new Set(['devices', 'users-enrollment', 'diagnostics']);
+const PRIMARY_TABS = new Set(['devices', 'command-center', 'users-enrollment', 'diagnostics']);
 const VALID_USERS_SUBS = new Set(['enrollments', 'device-users', 'requests', 'manual', 'migration']);
 const VALID_DIAG_SUBS = new Set(['health', 'failed-deletions', 'access-control']);
 const VALID_ENROLLMENT_SUBS = new Set(['requests', 'manual', 'migration']);
@@ -154,7 +155,9 @@ export default function BiometricDevices({ onNavigate = null }) {
   const primaryTab =
     rawTab === 'devices'
       ? 'devices'
-      : rawTab === 'users-enrollment' ||
+      : rawTab === 'command-center' || rawTab === 'commands' || rawTab === 'queue'
+        ? 'command-center'
+        : rawTab === 'users-enrollment' ||
           rawTab === 'device-users' ||
           rawTab === 'enrollments' ||
           rawTab === 'manual' ||
@@ -1465,6 +1468,7 @@ export default function BiometricDevices({ onNavigate = null }) {
         <nav aria-label="Biometric sections" className="flex items-center gap-1 min-w-max">
           {[
             { key: 'devices', label: `Devices (${devices.length})` },
+            { key: 'command-center', label: 'Command Center' },
             { key: 'users-enrollment', label: 'Users & Enrollment' },
             { key: 'diagnostics', label: failedDeletions?.length > 0 ? `Diagnostics (${failedDeletions.length})` : 'Diagnostics' },
           ].map((t) => (
@@ -1484,6 +1488,10 @@ export default function BiometricDevices({ onNavigate = null }) {
           ))}
         </nav>
       </div>
+
+      {primaryTab === 'command-center' && (
+        <BiometricCommandCenter branchId={branchFilter || selectedBranch || ''} />
+      )}
 
       {/* Sub-navigation inside Users & Enrollment */}
       {primaryTab === 'users-enrollment' && (
