@@ -893,6 +893,7 @@ const listCommandCenterCommandsHandler = async (req, res) => {
       branchId: req.query.branchId || null,
       deviceId: req.query.deviceId || null,
       status: req.query.status || 'ALL',
+      commandType: req.query.commandType || 'ALL',
       source: req.query.source || 'ALL',
       queueScope: req.query.queueScope || 'ALL',
       search: req.query.search || '',

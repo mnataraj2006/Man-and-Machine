@@ -64,6 +64,7 @@ export default function BiometricCommandCenter({ branchId = '' }) {
   // Command Explorer filters
   const [cmdDevice, setCmdDevice] = useState('ALL');
   const [cmdStatus, setCmdStatus] = useState('ALL');
+  const [cmdType, setCmdType] = useState('ALL');
   const [cmdSource, setCmdSource] = useState('ALL');
   const [cmdScope, setCmdScope] = useState('ACTIVE'); // 'ACTIVE' | 'HISTORICAL' | 'ALL'
   const [cmdSearch, setCmdSearch] = useState('');
@@ -77,6 +78,7 @@ export default function BiometricCommandCenter({ branchId = '' }) {
   // Post-migration Full Sync preview modal
   const [fullSyncPreview, setFullSyncPreview] = useState(null);
   const [selectedPilotPins, setSelectedPilotPins] = useState([]);
+  const [infoQueryCmd, setInfoQueryCmd] = useState(null);
 
   // Command detail modal
   const [detailData, setDetailData] = useState(null);
@@ -99,6 +101,7 @@ export default function BiometricCommandCenter({ branchId = '' }) {
         branchId,
         deviceId: cmdDevice,
         status: cmdStatus,
+        commandType: cmdType,
         source: cmdSource,
         queueScope: cmdScope,
         search: appliedSearch,
@@ -114,7 +117,7 @@ export default function BiometricCommandCenter({ branchId = '' }) {
     } catch (err) {
       setFeedback({ tone: 'danger', text: err.message || 'Failed to load command explorer.' });
     }
-  }, [branchId, cmdDevice, cmdStatus, cmdSource, cmdScope, appliedSearch, cmdPage]);
+  }, [branchId, cmdDevice, cmdStatus, cmdType, cmdSource, cmdScope, appliedSearch, cmdPage]);
 
   const loadQuarantine = useCallback(async () => {
     try {
@@ -672,7 +675,20 @@ export default function BiometricCommandCenter({ branchId = '' }) {
       {/* COMMAND EXPLORER */}
       {subView === 'commands' && (
         <div className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
+            <select
+              aria-label="Command type"
+              value={cmdType}
+              onChange={(e) => { setCmdPage(1); setCmdType(e.target.value); }}
+              className="min-h-[34px] px-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[12px] font-medium"
+            >
+              <option value="ALL">All types</option>
+              <option value="INFO">INFO</option>
+              <option value="CHECK">CHECK</option>
+              <option value="DATA_QUERY_USERINFO">DATA_QUERY_USERINFO</option>
+              <option value="DATA_UPDATE_USERINFO">DATA_UPDATE_USERINFO</option>
+              <option value="DATA_DELETE_USERINFO">DELETE_USER</option>
+            </select>
             <select
               aria-label="Queue scope"
               value={cmdScope}
@@ -1130,8 +1146,12 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                       onClick={async () => {
                         try {
                           setBusy(true);
-                          await biometricService.queueDeviceCommand(fullSyncPreview.device._id, { commandType: 'INFO' });
-                          setFeedback({ tone: 'success', text: 'Read-only INFO capacity query queued (mutation queue remains paused). Refresh preview after device replies.' });
+                          const res = await biometricService.queueDeviceCommand(fullSyncPreview.device._id, { commandType: 'INFO' });
+                          if (res?.command) setInfoQueryCmd(res.command);
+                          setFeedback({
+                            tone: 'success',
+                            text: `Queued read-only INFO command ${res?.command?.commandId || ''} (mutation queue remains paused).`,
+                          });
                         } catch (err) {
                           setFeedback({ tone: 'danger', text: err.message || 'Could not queue INFO query.' });
                         } finally {
@@ -1143,10 +1163,42 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                       Query Capacity (INFO)
                     </button>
                   </div>
+                  {infoQueryCmd && (
+                    <div className="p-1.5 rounded border border-blue-200 bg-blue-50 text-[10.5px] text-blue-900 flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        INFO CMD <strong className="font-mono">{infoQueryCmd.commandId}</strong>: <strong>{infoQueryCmd.status}</strong>
+                        {infoQueryCmd.response ? ` — ${infoQueryCmd.response}` : ''}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const detail = await biometricService.getCommandCenterDetail(infoQueryCmd._id || infoQueryCmd.commandId);
+                            if (detail?.command) setInfoQueryCmd(detail.command);
+                            const fresh = await biometricService.previewCommandCenterFullSync(fullSyncPreview.device._id);
+                            setFullSyncPreview(fresh);
+                          } catch {
+                            // non-fatal
+                          }
+                        }}
+                        className="underline font-medium cursor-pointer"
+                      >
+                        Refresh status
+                      </button>
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-3 text-[11px] text-[var(--text-secondary)]">
                     <span>
-                      Users: <strong>{fullSyncPreview.device.capacityReport.userCount ?? 'Unknown'}</strong> / <strong>{fullSyncPreview.device.capacityReport.userCapacity ?? 'Unknown'}</strong>
-                      {fullSyncPreview.device.capacityReport.availableUserSlots !== null ? ` (${fullSyncPreview.device.capacityReport.availableUserSlots} free)` : ''}
+                      Users: <strong>{fullSyncPreview.device.capacityReport.userCount ?? 'Unknown'}</strong> /{' '}
+                      <strong>
+                        {fullSyncPreview.device.capacityReport.capacitySource === 'DEFAULT_CONFIGURED'
+                          ? `${fullSyncPreview.device.capacityReport.userCapacity} (unverified default)`
+                          : (fullSyncPreview.device.capacityReport.userCapacity ?? 'Unknown')}
+                      </strong>
+                      {fullSyncPreview.device.capacityReport.capacitySource !== 'DEFAULT_CONFIGURED' &&
+                      fullSyncPreview.device.capacityReport.availableUserSlots !== null
+                        ? ` (${fullSyncPreview.device.capacityReport.availableUserSlots} free)`
+                        : ''}
                     </span>
                     <span>
                       Faces: <strong>{fullSyncPreview.device.capacityReport.faceCount ?? 'Unknown'}</strong> / <strong>{fullSyncPreview.device.capacityReport.faceCapacity ?? 'Unknown'}</strong>

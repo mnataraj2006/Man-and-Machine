@@ -323,6 +323,7 @@ async function listCommands({
   branchId = null,
   deviceId = null,
   status = 'ALL',
+  commandType = 'ALL',
   source = 'ALL',
   queueScope = 'ALL',
   search = '',
@@ -330,6 +331,9 @@ async function listCommands({
   limit = 25,
 }) {
   const filter = buildScopeFilter(tenantId, branchId, deviceId);
+  if (commandType && commandType !== 'ALL') {
+    filter.commandType = String(commandType).toUpperCase();
+  }
   if (status && status !== 'ALL') {
     filter.status = String(status).toUpperCase();
   } else if (queueScope === 'ACTIVE') {
