@@ -1836,12 +1836,11 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null, retentio
   const physicalByPin = new Map();
   const protectedAdmins = [];
 
-  const PROTECTED_RESERVED_PINS = new Set(['1', '2']);
   for (const u of discoveredUsers) {
     const pin = normStaffPin(u.pin || u.biometricUserId);
     if (!pin) continue;
     const pri = Number(u.pri ?? u.privilege ?? 0);
-    const isAdmin = pri > 0 || u.isAdmin === true || PROTECTED_RESERVED_PINS.has(pin);
+    const isAdmin = pri > 0 || u.isAdmin === true;
     const rawGrp = u.accessGroup !== undefined && u.accessGroup !== null && u.accessGroup !== ''
       ? u.accessGroup
       : (u.grp !== undefined && u.grp !== null && u.grp !== '' ? u.grp : null);
@@ -1860,15 +1859,9 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null, retentio
         pin,
         name: entry.name,
         pri,
-        reservedBlock: PROTECTED_RESERVED_PINS.has(pin),
         hasFace: entry.hasFace,
         hasFingerprint: entry.hasFingerprint,
       });
-    }
-  }
-  for (const rp of PROTECTED_RESERVED_PINS) {
-    if (!physicalByPin.has(rp) && !protectedAdmins.some((a) => a.pin === rp)) {
-      protectedAdmins.push({ pin: rp, name: 'Reserved Admin / Protected PIN', pri: 0, reservedBlock: true });
     }
   }
 
@@ -2581,6 +2574,158 @@ async function applyFullSync({
   };
 }
 
+/**
+ * Resolves a single verified identity conflict (e.g., obsolete sequential-ID migration name mismatch)
+ * after confirming the physical entry has no elevated administrator privileges.
+ * Queues a single sequential DATA_UPDATE_USERINFO command without touching unrelated device users.
+ */
+async function resolveIdentityConflict({
+  tenantId,
+  deviceId,
+  pin,
+  confirmClearCredentials = false,
+  actorUserId = null,
+}) {
+  const cleanPin = normStaffPin(pin);
+  if (!cleanPin || !deviceId || !mongoose.Types.ObjectId.isValid(deviceId)) {
+    const err = new Error('Valid deviceId and PIN are required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const device = await BiometricDevice.findOne({ _id: deviceId, tenantId, ...ACTIVE_DEVICE_FILTER }).lean();
+  if (!device) {
+    const err = new Error('Active biometric device not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const discovered = Array.isArray(device.discoveredUsers) ? device.discoveredUsers : [];
+  const phys = discovered.find((u) => normStaffPin(u.pin || u.biometricUserId) === cleanPin) || null;
+  if (phys && (Number(phys.pri ?? phys.privilege ?? 0) > 0 || phys.isAdmin === true)) {
+    const err = new Error(`PIN ${cleanPin} has elevated administrator privileges on the device and cannot be overwritten.`);
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const hasExistingEnrolled = Boolean(phys?.faceEnrolled === true || phys?.fingerprintEnrolled === true);
+  if (hasExistingEnrolled && confirmClearCredentials !== true) {
+    const err = new Error(`PIN ${cleanPin} has existing biometric enrollment data. Confirm credential removal/overwrite explicitly before proceeding.`);
+    err.statusCode = 409;
+    err.code = 'EXISTING_CREDENTIALS_REQUIRE_CONFIRMATION';
+    throw err;
+  }
+
+  const client = await ClientProfile.findOne({
+    tenantId,
+    isDeleted: { $ne: true },
+    $or: [{ biometricUserId: cleanPin }, { legacyMemberId: cleanPin }, { clientId: cleanPin }],
+  })
+    .select('_id name biometricAccessDisabled')
+    .lean();
+
+  if (!client) {
+    const err = new Error(`No live GymOS member profile found for PIN ${cleanPin}.`);
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const now = new Date();
+  const activeMem = await Membership.findOne({
+    tenantId,
+    clientProfileId: client._id,
+    status: 'ACTIVE',
+    expiryDate: { $gte: now },
+    $or: [{ startDate: null }, { startDate: { $exists: false } }, { startDate: { $lte: now } }],
+  })
+    .select('_id')
+    .lean();
+
+  const accessCfg = resolveDeviceAccessConfig(device) || {};
+  const validGrp = Number(accessCfg.allowedGroup ?? accessCfg.validGroup ?? 1);
+  const invalidGrp = Number(accessCfg.deniedGroup ?? accessCfg.invalidGroup ?? 2);
+  const validTz = String(accessCfg.allowedTimezone ?? accessCfg.validTimezone ?? '0000000100000000');
+  const invalidTz = String(accessCfg.deniedTimezone ?? accessCfg.invalidTimezone ?? '0000000000000000');
+
+  const isEligible = Boolean(activeMem) && client.biometricAccessDisabled !== true;
+  const targetGrp = isEligible ? validGrp : invalidGrp;
+  const targetTz = isEligible ? validTz : invalidTz;
+
+  const built = buildDataUpdateUserInfoPayload({
+    pin: cleanPin,
+    name: client.name,
+    grp: targetGrp,
+    tz: targetTz,
+    preserveCredentials: !confirmClearCredentials,
+  });
+
+  // Supersede any conflicting existing PENDING update command for this PIN
+  await BiometricDeviceCommand.updateMany(
+    {
+      tenantId,
+      deviceId: device._id,
+      targetPin: cleanPin,
+      commandType: 'DATA_UPDATE_USERINFO',
+      status: 'PENDING',
+    },
+    {
+      $set: {
+        status: 'SUPERSEDED',
+        completedAt: now,
+        error: 'Superseded by explicit identity conflict resolution.',
+      },
+    }
+  );
+
+  const cmd = await BiometricDeviceCommand.create({
+    tenantId,
+    deviceId: device._id,
+    branchId: device.branchId,
+    commandId: `${generateSyncCommandId(0)}9`,
+    commandType: 'DATA_UPDATE_USERINFO',
+    commandPayload: built.payload,
+    subjectType: 'CLIENT',
+    targetPin: cleanPin,
+    accessControlAction: isEligible ? 'RESTORE_ACCESS' : 'REVOKE_ACCESS',
+    desiredAccessGroup: targetGrp,
+    desiredTimezone: targetTz,
+    status: 'PENDING',
+    metadata: {
+      source: 'CONFLICT_RESOLUTION',
+      pilotApproved: true,
+      syncHold: false,
+      previousDeviceName: phys?.name || '',
+      confirmClearCredentials: Boolean(confirmClearCredentials),
+      createdBy: actorUserId ? String(actorUserId) : null,
+    },
+  });
+
+  await recordAuditEvent({
+    action: 'BIOMETRIC_IDENTITY_CONFLICT_RESOLVED',
+    targetType: 'BiometricDevice',
+    targetId: device._id,
+    actorUserId,
+    tenantId,
+    newState: {
+      pin: cleanPin,
+      previousDeviceName: phys?.name || '',
+      newName: client.name,
+      accessGroup: targetGrp,
+      commandId: cmd.commandId,
+    },
+  }).catch(() => {});
+
+  return {
+    commandId: cmd.commandId,
+    pin: cleanPin,
+    previousDeviceName: phys?.name || '',
+    newName: client.name,
+    accessLabel: isEligible ? 'VALID' : 'INVALID',
+    accessGroup: targetGrp,
+    message: `Queued conflict resolution for PIN ${cleanPin}: "${phys?.name || '—'}" → "${client.name}" (${isEligible ? 'VALID' : 'INVALID'}, CMD ${cmd.commandId}).`,
+  };
+}
+
 module.exports = {
   getCommandCenterOverview,
   listCommands,
@@ -2597,4 +2742,5 @@ module.exports = {
   executeDeviceUsersAction,
   previewFullSync,
   applyFullSync,
+  resolveIdentityConflict,
 };

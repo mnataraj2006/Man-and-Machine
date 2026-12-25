@@ -1330,7 +1330,54 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                 <div className="p-2.5 rounded border border-red-200 bg-red-50 text-[11.5px] text-red-800 space-y-1">
                   <div className="font-semibold">Identity conflicts skipped from auto-sync ({fullSyncPreview.counts.identityConflicts}):</div>
                   {fullSyncPreview.identityConflicts.slice(0, 6).map((c, idx) => (
-                    <div key={`${c.pin}-${idx}`}>• PIN {c.pin}: {c.reason}</div>
+                    <div key={`${c.pin}-${idx}`} className="flex flex-wrap items-center justify-between gap-2">
+                      <span>• PIN {c.pin}: {c.reason}</span>
+                      {c.type === 'DEVICE_NAME_MISMATCH' && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={async () => {
+                            const ok = window.confirm(
+                              `Resolve identity conflict on PIN ${c.pin}?\n\n` +
+                                `• Replaces obsolete device name "${c.deviceName}" with "${c.gymNames?.[0]}"\n` +
+                                '• Applies current membership access eligibility (VALID/INVALID)\n' +
+                                '• Does not modify unrelated users or GymOS history'
+                            );
+                            if (!ok) return;
+                            try {
+                              setBusy(true);
+                              const res = await biometricService.resolveCommandCenterIdentityConflict(
+                                fullSyncPreview.device._id,
+                                { pin: c.pin, confirmClearCredentials: false }
+                              );
+                              setFeedback({ tone: 'success', text: res.message || `Queued conflict resolution for PIN ${c.pin}.` });
+                              await refreshAll();
+                            } catch (err) {
+                              if (err?.code === 'EXISTING_CREDENTIALS_REQUIRE_CONFIRMATION') {
+                                const force = window.confirm(
+                                  `${err.message}\n\nProceed and replace old credentials on PIN ${c.pin}?`
+                                );
+                                if (force) {
+                                  const res = await biometricService.resolveCommandCenterIdentityConflict(
+                                    fullSyncPreview.device._id,
+                                    { pin: c.pin, confirmClearCredentials: true }
+                                  );
+                                  setFeedback({ tone: 'success', text: res.message });
+                                  await refreshAll();
+                                }
+                              } else {
+                                setFeedback({ tone: 'danger', text: err.message || 'Could not resolve conflict.' });
+                              }
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                          className="px-2 py-0.5 rounded bg-red-700 hover:bg-red-800 text-white text-[10.5px] font-medium cursor-pointer disabled:opacity-50"
+                        >
+                          Resolve
+                        </button>
+                      )}
+                    </div>
                   ))}
                   {fullSyncPreview.identityConflicts.length > 6 && (
                     <div>…and {fullSyncPreview.identityConflicts.length - 6} more</div>
@@ -1424,7 +1471,7 @@ export default function BiometricCommandCenter({ branchId = '' }) {
               )}
 
               <div className="text-[11px] text-[var(--text-muted)]">
-                <strong>Safety guarantees:</strong> PINs <strong>1</strong> and <strong>2</strong> plus all elevated-privilege admins are blocked from auto-sync. Clicking <em>Apply Cleanup + Pilot</em> holds all other pending commands (<code>syncHold=true</code>), approves only the selected verified pilot users (<code>pilotApproved=true</code>), keeps the queue <strong>PAUSED</strong>, and stops dispatching automatically once complete.
+                <strong>Safety guarantees:</strong> All elevated-privilege administrators (<code>Pri &gt; 0</code>) and unresolved identity conflicts are blocked from auto-sync. Clicking <em>Apply Cleanup + Pilot</em> holds all other pending commands (<code>syncHold=true</code>), approves only the selected verified pilot users (<code>pilotApproved=true</code>), keeps the queue <strong>PAUSED</strong>, and stops dispatching automatically once complete.
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--border-secondary)]">

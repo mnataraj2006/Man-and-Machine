@@ -1075,6 +1075,22 @@ const applyCommandCenterFullSyncHandler = async (req, res) => {
   }
 };
 
+const resolveCommandCenterIdentityConflictHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const data = await commandCenterService.resolveIdentityConflict({
+      tenantId,
+      deviceId: req.params.id,
+      pin: req.body?.pin,
+      confirmClearCredentials: Boolean(req.body?.confirmClearCredentials),
+      actorUserId: req.user?._id || null,
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message, code: err.code });
+  }
+};
+
 const previewInventoryQuarantineHandler = async (req, res) => {
   try {
     const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
@@ -1174,6 +1190,7 @@ module.exports = {
   executeCommandCenterDeviceUsersActionHandler,
   previewCommandCenterFullSyncHandler,
   applyCommandCenterFullSyncHandler,
+  resolveCommandCenterIdentityConflictHandler,
   previewInventoryQuarantineHandler,
   applyInventoryQuarantineHandler,
 };

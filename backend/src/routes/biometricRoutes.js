@@ -114,6 +114,7 @@ router.post('/command-center/devices/:id/queue-state', biometricController.setCo
 router.post('/command-center/devices/:id/users/action', biometricController.executeCommandCenterDeviceUsersActionHandler);
 router.get('/command-center/devices/:id/full-sync/preview', biometricController.previewCommandCenterFullSyncHandler);
 router.post('/command-center/devices/:id/full-sync/apply', biometricController.applyCommandCenterFullSyncHandler);
+router.post('/command-center/devices/:id/resolve-conflict', biometricController.resolveCommandCenterIdentityConflictHandler);
 router.get('/failed-deletions', biometricController.listFailedEmployeeDeletionsHandler);
 router.post('/failed-deletions/retry', biometricController.retryFailedEmployeeDeletionsHandler);
 router.get('/devices/:id/users', biometricController.getReconciledDeviceUsersHandler);

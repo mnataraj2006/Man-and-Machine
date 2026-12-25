@@ -523,6 +523,13 @@ class BiometricService {
       body: JSON.stringify(payload),
     });
   }
+
+  resolveCommandCenterIdentityConflict(deviceId, payload = {}) {
+    return this.request(`/command-center/devices/${encodeURIComponent(deviceId)}/resolve-conflict`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
 }
 
 export default new BiometricService();
