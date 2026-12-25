@@ -4111,13 +4111,15 @@ const retryFailedMigrationRecords = async ({
           $or: [
             { legacyMemberId: { $in: refArr } },
             { clientId: { $in: refArr } },
+            { biometricUserId: { $in: refArr } },
           ],
-        }).select('_id legacyMemberId clientId').lean()
+        }).select('_id legacyMemberId clientId biometricUserId').lean()
       : [];
     const liveRefSet = new Set();
     for (const lp of liveProfiles) {
       if (lp.legacyMemberId) liveRefSet.add(String(lp.legacyMemberId).trim().toUpperCase());
       if (lp.clientId) liveRefSet.add(String(lp.clientId).trim().toUpperCase());
+      if (lp.biometricUserId) liveRefSet.add(String(lp.biometricUserId).trim().toUpperCase());
     }
 
     const waitingUpdates = [];

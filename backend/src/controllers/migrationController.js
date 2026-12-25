@@ -2095,6 +2095,43 @@ exports.listFailedRecords = async (req, res) => {
     const session = await MigrationSession.findOne({ _id: req.params.id, tenantId }).lean();
     if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
 
+    // Auto-mark verified DUPLICATE rows as intentionally SKIPPED when their original row
+    // is already PROCESSED or the duplicate is explicitly marked SKIP (prevents false failures).
+    const dupCandidates = await MigrationStagingRecord.find({
+      sessionId: session._id,
+      tenantId,
+      validationStatus: 'DUPLICATE',
+      executionStatus: { $ne: 'SKIPPED' },
+    })
+      .select('_id resolutionAction duplicateOfRecordId')
+      .lean();
+    if (dupCandidates.length > 0) {
+      const origIds = dupCandidates.map((d) => d.duplicateOfRecordId).filter(Boolean);
+      const processedOrigs = origIds.length > 0
+        ? await MigrationStagingRecord.find({
+            _id: { $in: origIds },
+            tenantId,
+            executionStatus: 'PROCESSED',
+          }).select('_id').lean()
+        : [];
+      const processedOrigSet = new Set(processedOrigs.map((p) => String(p._id)));
+      const toSkipIds = dupCandidates
+        .filter((d) => d.resolutionAction === 'SKIP' || (d.duplicateOfRecordId && processedOrigSet.has(String(d.duplicateOfRecordId))))
+        .map((d) => d._id);
+      if (toSkipIds.length > 0) {
+        await MigrationStagingRecord.updateMany(
+          { _id: { $in: toSkipIds }, tenantId, executionStatus: { $ne: 'PROCESSED' } },
+          {
+            $set: {
+              executionStatus: 'SKIPPED',
+              retryEligible: false,
+              executionError: 'Duplicate row intentionally skipped (original record already imported).',
+            },
+          }
+        );
+      }
+    }
+
     const baseOr = [
       { executionStatus: 'FAILED' },
       { validationStatus: { $in: ['INVALID', 'DUPLICATE'] }, executionStatus: { $ne: 'SKIPPED' } },
