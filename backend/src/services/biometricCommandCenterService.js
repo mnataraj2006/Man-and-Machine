@@ -1838,14 +1838,17 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null, retentio
 
   const PROTECTED_RESERVED_PINS = new Set(['1', '2']);
   for (const u of discoveredUsers) {
-    const pin = normPin(u.pin || u.biometricUserId);
+    const pin = normStaffPin(u.pin || u.biometricUserId);
     if (!pin) continue;
     const pri = Number(u.pri ?? u.privilege ?? 0);
     const isAdmin = pri > 0 || u.isAdmin === true || PROTECTED_RESERVED_PINS.has(pin);
+    const rawGrp = u.accessGroup !== undefined && u.accessGroup !== null && u.accessGroup !== ''
+      ? u.accessGroup
+      : (u.grp !== undefined && u.grp !== null && u.grp !== '' ? u.grp : null);
     const entry = {
       pin,
       name: String(u.name || '').trim(),
-      grp: u.grp !== undefined && u.grp !== null && u.grp !== '' ? Number(u.grp) : null,
+      grp: rawGrp !== null && Number.isFinite(Number(rawGrp)) ? Number(rawGrp) : null,
       pri,
       isAdmin,
       hasFace: Boolean(u.hasFace || u.faceEnrolled),
@@ -2103,8 +2106,24 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null, retentio
     : Number(device.userCapacity || 0) > 0
       ? (Number(device.userCapacity) === 1000 ? 'DEFAULT_CONFIGURED' : 'DEVICE_REPORTED')
       : 'UNKNOWN';
+  const lifecycleSummary = {
+    retentionDays: safeRetentionDays,
+    p1ActiveMembers: [...createUsers, ...accessCorrectionUsers, ...preserveUsers].filter((u) => u.subjectType === 'CLIENT' && u.desiredLabel === 'VALID').length,
+    p1EligibleEmployees: [...createUsers, ...accessCorrectionUsers, ...preserveUsers].filter((u) => u.subjectType !== 'CLIENT' && u.desiredLabel === 'VALID').length,
+    p2RecentlyExpiredRetain: recentlyExpiredRetainUsers.length,
+    p3LongExpiredRemovable: longExpiredRemovableUsers.length,
+    skippedAbsentInactive: skippedAbsentInactiveUsers.length,
+    unnecessaryPendingCreates: obsoleteUpdateCommands.filter((c) => c.status === 'PENDING' && skippedAbsentPins.has(normPin(c.targetPin))).length,
+    estimatedSlotsSaved: skippedAbsentInactiveUsers.length + longExpiredRemovableUsers.length,
+    protectedUsers: protectedAdmins.length,
+    identityConflicts: identityConflicts.length,
+  };
+  const priorityRequiredIdentities =
+    lifecycleSummary.p1ActiveMembers +
+    lifecycleSummary.p1EligibleEmployees +
+    lifecycleSummary.p2RecentlyExpiredRetain;
   const exceedsCapacity = Boolean(
-    capacitySource === 'DEVICE_REPORTED' && deviceCapacity && gymByPin.size > deviceCapacity
+    capacitySource === 'DEVICE_REPORTED' && deviceCapacity && priorityRequiredIdentities > deviceCapacity
   );
   const deviceCapacityReport = {
     manufacturer: device.manufacturer || '',
@@ -2118,21 +2137,9 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null, retentio
     fingerprintCount: Number(device.fingerprintCount || 0) > 0 ? Number(device.fingerprintCount) : null,
     faceCapacity: Number(device.faceCapacity || 0) || null,
     faceCount: Number(device.faceCount || 0) > 0 ? Number(device.faceCount) : null,
-    requiredIdentities: gymByPin.size,
-    canFit: deviceCapacity && capacitySource !== 'DEFAULT_CONFIGURED' ? gymByPin.size <= deviceCapacity : null,
-  };
-
-  const lifecycleSummary = {
-    retentionDays: safeRetentionDays,
-    p1ActiveMembers: [...createUsers, ...accessCorrectionUsers, ...preserveUsers].filter((u) => u.subjectType === 'CLIENT' && u.desiredLabel === 'VALID').length,
-    p1EligibleEmployees: [...createUsers, ...accessCorrectionUsers, ...preserveUsers].filter((u) => u.subjectType !== 'CLIENT' && u.desiredLabel === 'VALID').length,
-    p2RecentlyExpiredRetain: recentlyExpiredRetainUsers.length,
-    p3LongExpiredRemovable: longExpiredRemovableUsers.length,
-    skippedAbsentInactive: skippedAbsentInactiveUsers.length,
-    unnecessaryPendingCreates: obsoleteUpdateCommands.filter((c) => c.status === 'PENDING' && skippedAbsentPins.has(normPin(c.targetPin))).length,
-    estimatedSlotsSaved: skippedAbsentInactiveUsers.length + longExpiredRemovableUsers.length,
-    protectedUsers: protectedAdmins.length,
-    identityConflicts: identityConflicts.length,
+    requiredIdentities: priorityRequiredIdentities,
+    totalDbIdentities: gymByPin.size,
+    canFit: deviceCapacity && capacitySource !== 'DEFAULT_CONFIGURED' ? priorityRequiredIdentities <= deviceCapacity : null,
   };
 
   return {
