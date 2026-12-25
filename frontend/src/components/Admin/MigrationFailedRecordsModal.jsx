@@ -31,6 +31,7 @@ export default function MigrationFailedRecordsModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [noticeTone, setNoticeTone] = useState('success');
 
   const [selectedIds, setSelectedIds] = useState([]);
   const [allEligibleIds, setAllEligibleIds] = useState([]);
@@ -104,6 +105,8 @@ export default function MigrationFailedRecordsModal({
       const res = await migrationService.retryFailedImports(sessionId, {
         recordIds: selectedIds,
       });
+      const succeeded = Number(res.succeededCount ?? 0);
+      setNoticeTone(succeeded > 0 ? 'success' : 'warning');
       setNotice(res.message || 'Selected records retried.');
       setSelectedIds([]);
       await loadFailed();
@@ -124,12 +127,46 @@ export default function MigrationFailedRecordsModal({
       const res = await migrationService.retryFailedImports(sessionId, {
         retryAllEligible: true,
       });
+      const succeeded = Number(res.succeededCount ?? 0);
+      setNoticeTone(succeeded > 0 ? 'success' : 'warning');
       setNotice(res.message || 'Retried all eligible failed records.');
       setSelectedIds([]);
       await loadFailed();
       if (onCompleted) await onCompleted();
     } catch (err) {
       setError(err.message || 'Failed to retry eligible records.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRecoverFailedMigration = async () => {
+    if (busy || total === 0) return;
+    const confirmed = window.confirm(
+      `Run dependency-aware recovery for all ${total} failed record(s)?\n\n` +
+        'This will:\n' +
+        '• Check missing parent members (including skipped shared-phone records with no existing profile)\n' +
+        '• Recover verified parent identities first while preserving original Member IDs and PINs\n' +
+        '• Re-run dependent memberships/payments afterward and recalculate retry eligibility\n' +
+        '• Keep the biometric mutation queue paused'
+    );
+    if (!confirmed) return;
+
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await migrationService.retryFailedImports(sessionId, {
+        retryAllEligible: true,
+      });
+      const succeeded = Number(res.succeededCount ?? 0);
+      setNoticeTone(succeeded > 0 ? 'success' : 'warning');
+      setNotice(res.message || 'Dependency-aware migration recovery completed.');
+      setSelectedIds([]);
+      await loadFailed();
+      if (onCompleted) await onCompleted();
+    } catch (err) {
+      setError(err.message || 'Failed to run migration recovery.');
     } finally {
       setBusy(false);
     }
@@ -143,6 +180,8 @@ export default function MigrationFailedRecordsModal({
       const res = await migrationService.retryFailedImports(sessionId, {
         recordIds: [recordId],
       });
+      const succeeded = Number(res.succeededCount ?? 0);
+      setNoticeTone(succeeded > 0 ? 'success' : 'warning');
       setNotice(res.message || 'Record retried.');
       await loadFailed();
       if (onCompleted) await onCompleted();
@@ -252,8 +291,18 @@ export default function MigrationFailedRecordsModal({
               </div>
             )}
             {notice && (
-              <div className="px-3 py-2 rounded-md bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <div
+                className={`px-3 py-2 rounded-md border text-xs flex items-center gap-2 ${
+                  noticeTone === 'warning'
+                    ? 'bg-amber-50 border-amber-200 text-amber-800'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                }`}
+              >
+                {noticeTone === 'warning' ? (
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                )}
                 <span>{notice}</span>
               </div>
             )}
@@ -299,6 +348,16 @@ export default function MigrationFailedRecordsModal({
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Retry All Eligible ({allEligibleIds.length})</span>
+            </button>
+            <button
+              type="button"
+              disabled={busy || total === 0}
+              onClick={handleRecoverFailedMigration}
+              title="Runs full dependency-aware recovery including skipped shared-phone parents with no existing profile, even when retryEligible is 0"
+              className="px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <RotateCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
+              <span>Recover Failed Migration ({total})</span>
             </button>
             <button
               type="button"
