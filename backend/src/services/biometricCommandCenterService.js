@@ -609,32 +609,42 @@ async function listQuarantinedIdentities({ tenantId }) {
 }
 
 /**
- * Safely deduplicates PENDING commands and cancels obsolete PENDING DELETE_USER
- * commands that would delete a currently live restored member/employee.
- * Never cancels SENT commands awaiting hardware acknowledgement.
+ * Single authoritative classifier shared identically by Preview Optimization
+ * and Apply Safe Optimization. Zero DB writes.
  */
-async function reconcileQueueSafely({ tenantId, branchId = null, deviceId = null, actorUserId = null }) {
+async function classifyQueueForOptimization({ tenantId, branchId = null, deviceId = null }) {
   const scope = buildScopeFilter(tenantId, branchId, deviceId);
-  const pending = await BiometricDeviceCommand.find({
-    ...scope,
-    status: 'PENDING',
-    targetPin: { $ne: '' },
-  })
-    .sort({ createdAt: -1 })
-    .lean();
+  const [commands, devices, quarantinedDocs] = await Promise.all([
+    BiometricDeviceCommand.find({
+      ...scope,
+      status: { $in: ['PENDING', 'SENT', 'FAILED'] },
+    })
+      .select('_id deviceId commandId commandType accessControlAction targetPin status createdAt sentAt error')
+      .sort({ createdAt: -1 })
+      .lean(),
+    BiometricDevice.find({ ...(tenantId ? { tenantId } : {}) })
+      .select('_id status isDeleted')
+      .lean(),
+    IdentityReservation.find({ ...(tenantId ? { tenantId } : {}), status: 'QUARANTINED' })
+      .select('numericId')
+      .lean(),
+  ]);
 
-  let supersededDuplicates = 0;
-  let cancelledStaleDeletes = 0;
-  const seenLatestByKey = new Set();
+  const activeDeviceSet = new Set(
+    devices
+      .filter((d) => !d.isDeleted && !['DELETED', 'REPLACED', 'DISABLED'].includes(d.status))
+      .map((d) => String(d._id))
+  );
+  const quarantinedPinSet = new Set(quarantinedDocs.map((q) => String(q.numericId || '').trim()).filter(Boolean));
 
-  const pins = [...new Set(pending.map((p) => String(p.targetPin || '').trim()).filter(Boolean))];
+  const pins = [...new Set(commands.map((c) => String(c.targetPin || '').trim()).filter(Boolean))];
   const [liveClients, liveEmps] = await Promise.all([
     pins.length > 0
       ? ClientProfile.find({
           ...(tenantId ? { tenantId } : {}),
           $or: [{ clientId: { $in: pins } }, { biometricUserId: { $in: pins } }],
           isDeleted: { $ne: true },
-        }).select('clientId biometricUserId').lean()
+        }).select('clientId biometricUserId updatedAt').lean()
       : [],
     pins.length > 0
       ? Employee.find({
@@ -642,57 +652,205 @@ async function reconcileQueueSafely({ tenantId, branchId = null, deviceId = null
           biometricUserId: { $in: pins },
           isDeleted: { $ne: true },
           status: { $ne: 'DELETED' },
-        }).select('biometricUserId').lean()
+        }).select('biometricUserId updatedAt').lean()
       : [],
   ]);
 
-  const livePinSet = new Set();
+  const livePinUpdatedAt = new Map();
   for (const c of liveClients) {
-    if (c.clientId) livePinSet.add(String(c.clientId).trim());
-    if (c.biometricUserId) livePinSet.add(String(c.biometricUserId).trim());
+    const ts = new Date(c.updatedAt || 0).getTime();
+    if (c.clientId) livePinUpdatedAt.set(String(c.clientId), Math.max(livePinUpdatedAt.get(String(c.clientId)) || 0, ts));
+    if (c.biometricUserId) livePinUpdatedAt.set(String(c.biometricUserId), Math.max(livePinUpdatedAt.get(String(c.biometricUserId)) || 0, ts));
   }
   for (const e of liveEmps) {
-    if (e.biometricUserId) livePinSet.add(String(e.biometricUserId).trim());
+    const ts = new Date(e.updatedAt || 0).getTime();
+    if (e.biometricUserId) livePinUpdatedAt.set(String(e.biometricUserId), Math.max(livePinUpdatedAt.get(String(e.biometricUserId)) || 0, ts));
   }
 
-  for (const cmd of pending) {
+  // Pass 1: Identify newest valid PENDING command per {deviceId, targetPin, commandType}
+  const latestPendingByKey = new Map();
+  for (const cmd of commands) {
+    if (cmd.status !== 'PENDING') continue;
+    if (!activeDeviceSet.has(String(cmd.deviceId))) continue;
+    const pin = String(cmd.targetPin || '').trim();
+    if (!pin) continue;
+    const action = String(cmd.accessControlAction || cmd.commandType || '').toUpperCase();
+    const liveTs = livePinUpdatedAt.get(pin) || 0;
+    const cmdTs = new Date(cmd.createdAt || 0).getTime();
+    if (action === 'DELETE_USER' && liveTs && liveTs > cmdTs) continue;
+    const key = `${String(cmd.deviceId)}|${pin}|${cmd.commandType}`;
+    if (!latestPendingByKey.has(key)) {
+      latestPendingByKey.set(key, cmd);
+    }
+  }
+
+  const classification = {
+    necessary: 0,
+    obsolete: 0,
+    duplicate: 0,
+    superseded: 0,
+    conflicting: 0,
+    awaitingDeviceVerification: 0,
+    safeToRetry: 0,
+  };
+  const actions = {
+    cancelObsolete: [],     // { _id, commandId, status, pin, reason }
+    supersedeDuplicate: [], // { _id, commandId, supersededByCommandId, pin, reason }
+    supersedeFailed: [],    // { _id, commandId, supersededByCommandId, pin, reason }
+    conflicting: [],        // { commandId, pin, reason }
+  };
+  const quarantinedIdsInSuperseded = new Set();
+
+  // Pass 2: Classify every PENDING, SENT, and FAILED command identically for preview & apply
+  for (const cmd of commands) {
+    const devActive = activeDeviceSet.has(String(cmd.deviceId));
     const pin = String(cmd.targetPin || '').trim();
     const action = String(cmd.accessControlAction || cmd.commandType || '').toUpperCase();
+    const key = `${String(cmd.deviceId)}|${pin}|${cmd.commandType}`;
 
-    // Protect restored/live members from stale DELETE_USER commands
-    if (action === 'DELETE_USER' && livePinSet.has(pin)) {
-      await BiometricDeviceCommand.updateOne(
-        { _id: cmd._id, status: 'PENDING' },
-        {
-          $set: {
-            status: 'CANCELLED',
-            error: 'Cancelled automatically: PIN belongs to a currently active member/employee identity.',
-          },
-        }
-      );
-      cancelledStaleDeletes += 1;
+    if (cmd.status === 'SENT') {
+      classification.awaitingDeviceVerification += 1;
       continue;
     }
 
-    // Deduplicate older PENDING commands for the same {deviceId, targetPin, commandType}
-    const dedupeKey = `${String(cmd.deviceId)}|${pin}|${cmd.commandType}`;
-    if (seenLatestByKey.has(dedupeKey)) {
-      await BiometricDeviceCommand.updateOne(
-        { _id: cmd._id, status: 'PENDING' },
-        {
-          $set: {
-            status: 'SUPERSEDED',
-            error: 'Superseded by a newer queued command for the same device and PIN.',
-          },
-        }
-      );
-      supersededDuplicates += 1;
-    } else {
-      seenLatestByKey.add(dedupeKey);
+    if (!devActive) {
+      classification.obsolete += 1;
+      actions.cancelObsolete.push({
+        _id: cmd._id,
+        commandId: cmd.commandId,
+        status: cmd.status,
+        pin,
+        reason: 'Target device deleted, replaced, or disabled.',
+      });
+      continue;
+    }
+
+    if (cmd.status === 'PENDING') {
+      const liveTs = pin ? livePinUpdatedAt.get(pin) : 0;
+      const cmdTs = new Date(cmd.createdAt || 0).getTime();
+      if (action === 'DELETE_USER' && liveTs && liveTs > cmdTs) {
+        classification.obsolete += 1;
+        actions.cancelObsolete.push({
+          _id: cmd._id,
+          commandId: cmd.commandId,
+          status: 'PENDING',
+          pin,
+          reason: 'Restored/active identity exists after deletion command was queued.',
+        });
+        continue;
+      }
+      const winner = pin ? latestPendingByKey.get(key) : null;
+      if (winner && String(winner._id) !== String(cmd._id)) {
+        classification.duplicate += 1;
+        actions.supersedeDuplicate.push({
+          _id: cmd._id,
+          commandId: cmd.commandId,
+          supersededByCommandId: winner.commandId,
+          pin,
+          reason: `Superseded by newer queued command ${winner.commandId}.`,
+        });
+      } else {
+        classification.necessary += 1;
+      }
+    } else if (cmd.status === 'FAILED') {
+      const winner = pin ? latestPendingByKey.get(key) : null;
+      if (winner) {
+        classification.superseded += 1;
+        if (quarantinedPinSet.has(pin)) quarantinedIdsInSuperseded.add(pin);
+        actions.supersedeFailed.push({
+          _id: cmd._id,
+          commandId: cmd.commandId,
+          supersededByCommandId: winner.commandId,
+          pin,
+          reason: `Superseded by newer pending command ${winner.commandId} for the same device, PIN, and command type.`,
+        });
+      } else if (action === 'DELETE_USER' && pin && livePinUpdatedAt.has(pin)) {
+        classification.conflicting += 1;
+        actions.conflicting.push({
+          commandId: cmd.commandId,
+          pin,
+          reason: 'Failed DELETE_USER conflicts with currently live identity.',
+        });
+      } else {
+        classification.safeToRetry += 1;
+      }
     }
   }
 
-  const sentAwaitingAck = await BiometricDeviceCommand.countDocuments({ ...scope, status: 'SENT' });
+  return {
+    totalInspected: commands.length,
+    classification,
+    willRetain: classification.necessary + classification.awaitingDeviceVerification + classification.safeToRetry,
+    willCancelOrSupersede: classification.obsolete + classification.duplicate + classification.superseded,
+    requiresInvestigation: classification.conflicting,
+    quarantinedIdsInSuperseded: [...quarantinedIdsInSuperseded],
+    actions,
+    samples: {
+      obsolete: actions.cancelObsolete.slice(0, 10).map(({ commandId, pin, reason }) => ({ commandId, pin, reason })),
+      duplicate: actions.supersedeDuplicate.slice(0, 10).map(({ commandId, pin, reason }) => ({ commandId, pin, reason })),
+      superseded: actions.supersedeFailed.slice(0, 10).map(({ commandId, pin, reason }) => ({ commandId, pin, reason })),
+      conflicting: actions.conflicting.slice(0, 10),
+    },
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Applies the exact same classification produced by Preview Optimization.
+ * Never deletes command history, never modifies ACKNOWLEDGED/COMPLETED/SENT commands,
+ * and never auto-cancels conflicting DELETE_USER commands.
+ */
+async function reconcileQueueSafely({ tenantId, branchId = null, deviceId = null, actorUserId = null }) {
+  const plan = await classifyQueueForOptimization({ tenantId, branchId, deviceId });
+  const ops = [];
+
+  for (const item of plan.actions.cancelObsolete) {
+    ops.push({
+      updateOne: {
+        filter: { _id: item._id, status: item.status },
+        update: { $set: { status: 'CANCELLED', error: item.reason } },
+      },
+    });
+  }
+  for (const item of plan.actions.supersedeDuplicate) {
+    ops.push({
+      updateOne: {
+        filter: { _id: item._id, status: 'PENDING' },
+        update: {
+          $set: {
+            status: 'SUPERSEDED',
+            supersededByCommandId: item.supersededByCommandId,
+            error: item.reason,
+          },
+        },
+      },
+    });
+  }
+  for (const item of plan.actions.supersedeFailed) {
+    ops.push({
+      updateOne: {
+        filter: { _id: item._id, status: 'FAILED' },
+        update: {
+          $set: {
+            status: 'SUPERSEDED',
+            supersededByCommandId: item.supersededByCommandId,
+            error: item.reason,
+          },
+        },
+      },
+    });
+  }
+
+  let modifiedCount = 0;
+  if (ops.length > 0) {
+    const res = await BiometricDeviceCommand.bulkWrite(ops, { ordered: false });
+    modifiedCount = res.modifiedCount || 0;
+  }
+
+  const cancelledStaleDeletes = plan.actions.cancelObsolete.length;
+  const supersededDuplicates = plan.actions.supersedeDuplicate.length;
+  const supersededFailed = plan.actions.supersedeFailed.length;
+  const sentAwaitingAck = plan.classification.awaitingDeviceVerification;
 
   await recordAuditEvent({
     actorUserId,
@@ -700,10 +858,24 @@ async function reconcileQueueSafely({ tenantId, branchId = null, deviceId = null
     module: 'BIOMETRIC_COMMAND_CENTER',
     targetEntity: 'BiometricDeviceCommand',
     tenantId,
-    newState: { supersededDuplicates, cancelledStaleDeletes, sentAwaitingAck },
+    newState: {
+      cancelledStaleDeletes,
+      supersededDuplicates,
+      supersededFailed,
+      modifiedCount,
+      sentAwaitingAck,
+      quarantinedIdsInSupersededCount: plan.quarantinedIdsInSuperseded.length,
+    },
   }).catch(() => {});
 
-  return { supersededDuplicates, cancelledStaleDeletes, sentAwaitingAck };
+  return {
+    cancelledStaleDeletes,
+    supersededDuplicates,
+    supersededFailed,
+    modifiedCount,
+    sentAwaitingAck,
+    quarantinedIdsInSuperseded: plan.quarantinedIdsInSuperseded,
+  };
 }
 
 async function retryFailedCommands({ tenantId, branchId = null, deviceId = null, commandIds = [], actorUserId = null }) {
@@ -855,127 +1027,8 @@ async function setDeviceQueuePaused({ tenantId, deviceId, paused, actorUserId = 
 }
 
 async function previewQueueOptimization({ tenantId, branchId = null, deviceId = null }) {
-  const scope = buildScopeFilter(tenantId, branchId, deviceId);
-  const [commands, devices] = await Promise.all([
-    BiometricDeviceCommand.find({
-      ...scope,
-      status: { $in: ['PENDING', 'SENT', 'FAILED'] },
-    })
-      .select('_id deviceId commandId commandType accessControlAction targetPin status createdAt sentAt error')
-      .sort({ createdAt: -1 })
-      .lean(),
-    BiometricDevice.find({
-      ...(tenantId ? { tenantId } : {}),
-    })
-      .select('_id status isDeleted')
-      .lean(),
-  ]);
-
-  const activeDeviceSet = new Set(
-    devices
-      .filter((d) => !d.isDeleted && !['DELETED', 'REPLACED', 'DISABLED'].includes(d.status))
-      .map((d) => String(d._id))
-  );
-
-  const pins = [...new Set(commands.map((c) => String(c.targetPin || '').trim()).filter(Boolean))];
-  const [liveClients, liveEmps] = await Promise.all([
-    pins.length > 0
-      ? ClientProfile.find({
-          ...(tenantId ? { tenantId } : {}),
-          $or: [{ clientId: { $in: pins } }, { biometricUserId: { $in: pins } }],
-          isDeleted: { $ne: true },
-        }).select('clientId biometricUserId updatedAt').lean()
-      : [],
-    pins.length > 0
-      ? Employee.find({
-          ...(tenantId ? { tenantId } : {}),
-          biometricUserId: { $in: pins },
-          isDeleted: { $ne: true },
-          status: { $ne: 'DELETED' },
-        }).select('biometricUserId updatedAt').lean()
-      : [],
-  ]);
-
-  const livePinUpdatedAt = new Map();
-  for (const c of liveClients) {
-    const ts = new Date(c.updatedAt || 0).getTime();
-    if (c.clientId) livePinUpdatedAt.set(String(c.clientId), Math.max(livePinUpdatedAt.get(String(c.clientId)) || 0, ts));
-    if (c.biometricUserId) livePinUpdatedAt.set(String(c.biometricUserId), Math.max(livePinUpdatedAt.get(String(c.biometricUserId)) || 0, ts));
-  }
-  for (const e of liveEmps) {
-    const ts = new Date(e.updatedAt || 0).getTime();
-    if (e.biometricUserId) livePinUpdatedAt.set(String(e.biometricUserId), Math.max(livePinUpdatedAt.get(String(e.biometricUserId)) || 0, ts));
-  }
-
-  const seenLatestPending = new Set();
-  const classification = {
-    necessary: 0,
-    obsolete: 0,
-    duplicate: 0,
-    superseded: 0,
-    conflicting: 0,
-    awaitingDeviceVerification: 0,
-    safeToRetry: 0,
-  };
-  const samples = {
-    obsolete: [],
-    duplicate: [],
-    conflicting: [],
-  };
-
-  for (const cmd of commands) {
-    const devActive = activeDeviceSet.has(String(cmd.deviceId));
-    const pin = String(cmd.targetPin || '').trim();
-    const action = String(cmd.accessControlAction || cmd.commandType || '').toUpperCase();
-    const key = `${String(cmd.deviceId)}|${pin}|${cmd.commandType}`;
-
-    if (cmd.status === 'SENT') {
-      classification.awaitingDeviceVerification += 1;
-      continue;
-    }
-
-    if (!devActive) {
-      classification.obsolete += 1;
-      if (samples.obsolete.length < 10) samples.obsolete.push({ commandId: cmd.commandId, pin, reason: 'Target device deleted/replaced/disabled' });
-      continue;
-    }
-
-    if (cmd.status === 'PENDING') {
-      const liveTs = pin ? livePinUpdatedAt.get(pin) : 0;
-      const cmdTs = new Date(cmd.createdAt || 0).getTime();
-      if (action === 'DELETE_USER' && liveTs && liveTs > cmdTs) {
-        classification.obsolete += 1;
-        if (samples.obsolete.length < 10) samples.obsolete.push({ commandId: cmd.commandId, pin, reason: 'Restored/active identity exists after delete was queued' });
-        continue;
-      }
-      if (pin && seenLatestPending.has(key)) {
-        classification.duplicate += 1;
-        if (samples.duplicate.length < 10) samples.duplicate.push({ commandId: cmd.commandId, pin, reason: 'Older duplicate queued command' });
-      } else {
-        if (pin) seenLatestPending.add(key);
-        classification.necessary += 1;
-      }
-    } else if (cmd.status === 'FAILED') {
-      if (pin && seenLatestPending.has(key)) {
-        classification.superseded += 1;
-      } else if (action === 'DELETE_USER' && pin && livePinUpdatedAt.has(pin)) {
-        classification.conflicting += 1;
-        if (samples.conflicting.length < 10) samples.conflicting.push({ commandId: cmd.commandId, pin, reason: 'Failed DELETE_USER conflicts with currently live identity' });
-      } else {
-        classification.safeToRetry += 1;
-      }
-    }
-  }
-
-  return {
-    totalInspected: commands.length,
-    classification,
-    willRetain: classification.necessary + classification.awaitingDeviceVerification + classification.safeToRetry,
-    willCancelOrSupersede: classification.obsolete + classification.duplicate + classification.superseded,
-    requiresInvestigation: classification.conflicting,
-    samples,
-    generatedAt: new Date().toISOString(),
-  };
+  const { actions, ...summary } = await classifyQueueForOptimization({ tenantId, branchId, deviceId });
+  return summary;
 }
 
 module.exports = {

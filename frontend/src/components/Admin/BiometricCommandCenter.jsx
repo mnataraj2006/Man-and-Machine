@@ -185,7 +185,7 @@ export default function BiometricCommandCenter({ branchId = '' }) {
       setOptPreview(null);
       setFeedback({
         tone: 'success',
-        text: `Queue reconciled: ${res.supersededDuplicates || 0} duplicate(s) superseded, ${res.cancelledStaleDeletes || 0} stale DELETE_USER command(s) cancelled. ${res.sentAwaitingAck || 0} already-dispatched command(s) remain awaiting device acknowledgement.`,
+        text: `Queue reconciled: ${res.supersededFailed || 0} superseded failed command(s), ${res.supersededDuplicates || 0} duplicate(s) superseded, ${res.cancelledStaleDeletes || 0} obsolete command(s) cancelled. ${res.sentAwaitingAck || 0} SENT command(s) remain awaiting device acknowledgement.${res.quarantinedIdsInSuperseded?.length > 0 ? ` (${res.quarantinedIdsInSuperseded.length} quarantined ID(s) overlapped superseded commands — run Quarantine Reconcile next.)` : ''}`,
       });
       await refreshAll();
     } catch (err) {
@@ -853,6 +853,12 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                 <div>Superseded: <strong>{optPreview.classification?.superseded || 0}</strong></div>
                 <div>Awaiting Device Ack: <strong>{optPreview.classification?.awaitingDeviceVerification || 0}</strong></div>
               </div>
+              {optPreview.quarantinedIdsInSuperseded?.length > 0 && (
+                <div className="p-2 rounded border border-amber-200 bg-amber-50/70 text-[11.5px] text-amber-900">
+                  <strong>{optPreview.quarantinedIdsInSuperseded.length} quarantined ID(s)</strong> overlap superseded commands:{' '}
+                  <span className="font-mono">{optPreview.quarantinedIdsInSuperseded.slice(0, 15).join(', ')}{optPreview.quarantinedIdsInSuperseded.length > 15 ? '…' : ''}</span>
+                </div>
+              )}
               <div className="text-[11.5px] text-[var(--text-muted)]">
                 Historical acknowledged/completed commands and already-dispatched (SENT) commands are never modified.
               </div>
