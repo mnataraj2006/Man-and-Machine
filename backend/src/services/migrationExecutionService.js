@@ -13,6 +13,7 @@ const BiometricEnrollment = require('../models/BiometricEnrollment');
 const BiometricUserMapping = require('../models/BiometricUserMapping');
 const BiometricDeviceSyncJob = require('../models/BiometricDeviceSyncJob');
 const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
+const IdentityReservation = require('../models/IdentityReservation');
 const OutboxEvent = require('../models/OutboxEvent');
 const MigrationSession = require('../models/MigrationSession');
 const MigrationStagingRecord = require('../models/MigrationStagingRecord');

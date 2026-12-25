@@ -515,9 +515,9 @@ const reserveSpecificMemberId = async ({
     // Atomically reclaim an existing RETIRED/RELEASED reservation doc for verified
     // original-ID re-import, or insert a new reservation. Never overwrites RESERVED,
     // COMMITTED, or QUARANTINED reservations.
-    const existingResv = await attach(
-      IdentityReservation.findOne({ tenantId: tenantObjId, numericId: cleanId }).select('_id status').lean()
-    );
+    const existingResvQuery = IdentityReservation.findOne({ tenantId: tenantObjId, numericId: cleanId }).select('_id status');
+    if (session) existingResvQuery.session(session);
+    const existingResv = await existingResvQuery.lean();
     if (existingResv) {
       if (existingResv.status === 'RETIRED' || existingResv.status === 'RELEASED') {
         const updated = await IdentityReservation.findOneAndUpdate(
