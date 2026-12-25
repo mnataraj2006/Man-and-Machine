@@ -1523,7 +1523,9 @@ const generateSyncCommandId = (seq = 0) => {
  * Shared classifier for BOTH Preview Full Sync and Apply Full Sync.
  * Never modifies data or resumes the queue.
  */
-async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
+async function buildFullSyncPlan({ tenantId, deviceId, branchId = null, retentionDays = 90 }) {
+  const safeRetentionDays = Math.max(1, Math.min(3650, Number(retentionDays) || 90));
+  const retentionCutoff = new Date(Date.now() - safeRetentionDays * 86400 * 1000);
   if (!deviceId || !mongoose.Types.ObjectId.isValid(deviceId)) {
     const err = new Error('A valid deviceId is required for full synchronization planning.');
     err.statusCode = 400;
@@ -1547,7 +1549,7 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
   const invalidTz = String(accessCfg.deniedTimezone ?? accessCfg.invalidTimezone ?? '0000000000000000');
 
   const now = new Date();
-  const [clients, employees, trainers, activeMemberships, existingCommands] = await Promise.all([
+  const [clients, employees, trainers, activeMemberships, allMembershipLatest, existingCommands] = await Promise.all([
     ClientProfile.find({ tenantId, isDeleted: { $ne: true } })
       .select('_id name clientId legacyMemberId biometricUserId biometricAccessDisabled branchId')
       .lean(),
@@ -1566,6 +1568,11 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
     })
       .select('clientProfileId startDate expiryDate')
       .lean(),
+    Membership.aggregate([
+      { $match: { tenantId: new mongoose.Types.ObjectId(tenantId), clientProfileId: { $ne: null } } },
+      { $sort: { expiryDate: -1 } },
+      { $group: { _id: '$clientProfileId', latestExpiry: { $first: '$expiryDate' }, latestStatus: { $first: '$status' } } },
+    ]),
     BiometricDeviceCommand.find({
       tenantId,
       deviceId: device._id,
@@ -1575,6 +1582,11 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       .sort({ createdAt: -1 })
       .lean(),
   ]);
+
+  const latestMembershipByClient = new Map();
+  for (const row of allMembershipLatest || []) {
+    if (row._id) latestMembershipByClient.set(String(row._id), row);
+  }
 
   const activeClientIds = new Set(activeMemberships.map((m) => String(m.clientProfileId || '')));
 
@@ -1590,6 +1602,10 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
     if (!pin) continue;
     memberCountWithPin += 1;
     const isActiveMember = activeClientIds.has(String(c._id)) && c.biometricAccessDisabled !== true;
+    const latestMem = latestMembershipByClient.get(String(c._id)) || null;
+    const latestExpiry = latestMem?.latestExpiry ? new Date(latestMem.latestExpiry) : null;
+    const isExpiredLongAgo = Boolean(!isActiveMember && latestExpiry && latestExpiry < retentionCutoff);
+    const isExpiredRecently = Boolean(!isActiveMember && latestExpiry && latestExpiry >= retentionCutoff);
     const desired = {
       subjectType: 'CLIENT',
       subjectId: String(c._id),
@@ -1598,7 +1614,21 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       desiredGroup: isActiveMember ? validGrp : invalidGrp,
       desiredLabel: isActiveMember ? 'VALID' : 'INVALID',
       desiredTz: isActiveMember ? validTz : invalidTz,
-      reason: isActiveMember ? 'ACTIVE_MEMBERSHIP' : 'NO_ACTIVE_MEMBERSHIP',
+      latestExpiry,
+      lifecycleStage: isActiveMember
+        ? 'ACTIVE'
+        : isExpiredLongAgo
+          ? 'EXPIRED_OVER_RETENTION'
+          : isExpiredRecently
+            ? 'EXPIRED_WITHIN_RETENTION'
+            : 'NO_MEMBERSHIP',
+      reason: isActiveMember
+        ? 'ACTIVE_MEMBERSHIP'
+        : isExpiredLongAgo
+          ? `EXPIRED_OVER_${safeRetentionDays}D`
+          : isExpiredRecently
+            ? `EXPIRED_WITHIN_${safeRetentionDays}D`
+            : 'NO_ACTIVE_MEMBERSHIP',
     };
     if (gymByPin.has(pin)) {
       const existing = gymByPin.get(pin);
@@ -1760,16 +1790,28 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
 
   const protectedAdminPins = new Set(protectedAdmins.map((a) => a.pin));
 
-  // Classify every desired GymOS user vs physical inventory
+  // Classify every desired GymOS user vs physical inventory using Lifecycle Policy
   const preserveUsers = [];
   const createUsers = [];
   const nameUpdateUsers = [];
   const accessCorrectionUsers = [];
+  const recentlyExpiredRetainUsers = [];
+  const longExpiredRemovableUsers = [];
+  const skippedAbsentInactiveUsers = [];
 
   for (const [pin, desired] of gymByPin.entries()) {
     if (protectedAdminPins.has(pin) || conflictPins.has(pin)) continue;
     const phys = physicalByPin.get(pin);
     if (!phys) {
+      // Do NOT create expired or no-membership users who are absent from the physical device
+      if (desired.subjectType === 'CLIENT' && desired.desiredLabel !== 'VALID') {
+        skippedAbsentInactiveUsers.push(desired);
+        continue;
+      }
+      if (desired.subjectType === 'EMPLOYEE' && desired.desiredLabel !== 'VALID') {
+        skippedAbsentInactiveUsers.push(desired);
+        continue;
+      }
       createUsers.push(desired);
       continue;
     }
@@ -1784,6 +1826,13 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       conflictPins.add(pin);
       continue;
     }
+    if (desired.lifecycleStage === 'EXPIRED_OVER_RETENTION') {
+      longExpiredRemovableUsers.push({ ...desired, currentGroup: phys.grp, deviceName: phys.name });
+      continue;
+    }
+    if (desired.lifecycleStage === 'EXPIRED_WITHIN_RETENTION') {
+      recentlyExpiredRetainUsers.push({ ...desired, currentGroup: phys.grp, deviceName: phys.name });
+    }
     const nameDiff = phys.name.toLowerCase() !== desired.name.toLowerCase();
     const grpUnknown = phys.grp === null || Number.isNaN(phys.grp);
     const grpDiff = grpUnknown || phys.grp !== desired.desiredGroup;
@@ -1796,6 +1845,8 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       preserveUsers.push({ ...desired, currentGroup: phys.grp, deviceName: phys.name });
     }
   }
+
+  const skippedAbsentPins = new Set(skippedAbsentInactiveUsers.map((u) => u.pin));
 
   // Classify ONLY unresolved eligible commands (NEVER ACKNOWLEDGED, COMPLETED, SENT, CANCELLED, SUPERSEDED)
   const CLEANUP_ELIGIBLE_STATUSES = new Set(['PENDING', 'FAILED', 'EXPIRED']);
@@ -1819,7 +1870,7 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
 
     if (cmd.commandType === 'DATA_UPDATE_USERINFO') {
       const desired = gymByPin.get(pin);
-      if (!desired || protectedAdminPins.has(pin) || conflictPins.has(pin)) {
+      if (!desired || protectedAdminPins.has(pin) || conflictPins.has(pin) || skippedAbsentPins.has(pin)) {
         obsoleteUpdateCommands.push(cmd);
         continue;
       }
@@ -1990,6 +2041,19 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
     canFit: deviceCapacity && capacitySource !== 'DEFAULT_CONFIGURED' ? gymByPin.size <= deviceCapacity : null,
   };
 
+  const lifecycleSummary = {
+    retentionDays: safeRetentionDays,
+    p1ActiveMembers: [...createUsers, ...accessCorrectionUsers, ...preserveUsers].filter((u) => u.subjectType === 'CLIENT' && u.desiredLabel === 'VALID').length,
+    p1EligibleEmployees: [...createUsers, ...accessCorrectionUsers, ...preserveUsers].filter((u) => u.subjectType !== 'CLIENT' && u.desiredLabel === 'VALID').length,
+    p2RecentlyExpiredRetain: recentlyExpiredRetainUsers.length,
+    p3LongExpiredRemovable: longExpiredRemovableUsers.length,
+    skippedAbsentInactive: skippedAbsentInactiveUsers.length,
+    unnecessaryPendingCreates: obsoleteUpdateCommands.filter((c) => c.status === 'PENDING' && skippedAbsentPins.has(normPin(c.targetPin))).length,
+    estimatedSlotsSaved: skippedAbsentInactiveUsers.length + longExpiredRemovableUsers.length,
+    protectedUsers: protectedAdmins.length,
+    identityConflicts: identityConflicts.length,
+  };
+
   return {
     device: {
       _id: String(device._id),
@@ -2037,6 +2101,7 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
     },
     excludedEmployees: excludedEmployees.slice(0, 50),
     cleanupBreakdown,
+    lifecycleSummary,
     pilotCandidates,
     pilotProgress,
     protectedAdmins: protectedAdmins.slice(0, 50),
@@ -2058,8 +2123,8 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
   };
 }
 
-async function previewFullSync({ tenantId, deviceId, branchId = null }) {
-  const plan = await buildFullSyncPlan({ tenantId, deviceId, branchId });
+async function previewFullSync({ tenantId, deviceId, branchId = null, retentionDays = 90 }) {
+  const plan = await buildFullSyncPlan({ tenantId, deviceId, branchId, retentionDays });
   const { _internal, ...publicPlan } = plan;
   return {
     ...publicPlan,
@@ -2099,9 +2164,10 @@ async function applyFullSync({
   mode = 'PILOT',
   pilotLimit = 10,
   pilotPins = [],
+  retentionDays = 90,
   actorUserId = null,
 }) {
-  const plan = await buildFullSyncPlan({ tenantId, deviceId, branchId });
+  const plan = await buildFullSyncPlan({ tenantId, deviceId, branchId, retentionDays });
   const {
     device,
     gymByPin,

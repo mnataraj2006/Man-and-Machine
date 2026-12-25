@@ -1217,6 +1217,26 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                 </div>
               )}
 
+              {fullSyncPreview.lifecycleSummary && (
+                <div className="p-2.5 rounded border border-emerald-200 bg-emerald-50/60 space-y-1 text-[11.5px] text-emerald-950">
+                  <div className="font-semibold">
+                    Priority Lifecycle Plan ({fullSyncPreview.lifecycleSummary.retentionDays}-day retention policy)
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-0.5 text-[11px]">
+                    <div>P1 Active Members: <strong>{fullSyncPreview.lifecycleSummary.p1ActiveMembers}</strong></div>
+                    <div>P1 Eligible Staff: <strong>{fullSyncPreview.lifecycleSummary.p1EligibleEmployees}</strong></div>
+                    <div>P2 Retain (INVALID): <strong>{fullSyncPreview.lifecycleSummary.p2RecentlyExpiredRetain}</strong></div>
+                    <div>P3 Removable (&gt;{fullSyncPreview.lifecycleSummary.retentionDays}d): <strong>{fullSyncPreview.lifecycleSummary.p3LongExpiredRemovable}</strong></div>
+                    <div>Skipped (absent inactive): <strong>{fullSyncPreview.lifecycleSummary.skippedAbsentInactive}</strong></div>
+                    <div>Unnecessary pending: <strong>{fullSyncPreview.lifecycleSummary.unnecessaryPendingCreates}</strong></div>
+                  </div>
+                  <div className="text-[10.5px] text-emerald-800">
+                    Estimated device slots saved: <strong>{fullSyncPreview.lifecycleSummary.estimatedSlotsSaved}</strong>.
+                    Expired or no-membership users absent from the terminal are not created. Physical deletion may require re-enrollment after renewal and never deletes GymOS records.
+                  </div>
+                </div>
+              )}
+
               {!fullSyncPreview.device?.isInventoryComplete && (
                 <div className="p-2.5 rounded border border-amber-300 bg-amber-50 text-[11.5px] text-amber-900">
                   <strong>Incomplete inventory ({fullSyncPreview.device?.inventoryStatus}):</strong> The physical device has not confirmed its total user count yet, so users labeled &ldquo;Not in cached inventory&rdquo; are not guaranteed physically absent. Existing credentials are always preserved (<code>preserveCredentials=true</code>).
@@ -1427,7 +1447,7 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                   onClick={() => handleApplyFullSync('FULL')}
                   className="min-h-[32px] px-3.5 rounded bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
                 >
-                  Apply Cleanup + Queue All ({fullSyncPreview.counts?.additionalCommandsRequired || 0})
+                  Apply Priority Sync ({fullSyncPreview.counts?.additionalCommandsRequired || 0})
                 </button>
               </div>
             </div>

@@ -1038,10 +1038,12 @@ const previewCommandCenterFullSyncHandler = async (req, res) => {
   try {
     const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
     const branchId = req.query?.branchId || null;
+    const retentionDays = req.query?.retentionDays || 90;
     const data = await commandCenterService.previewFullSync({
       tenantId,
       deviceId: req.params.id,
       branchId,
+      retentionDays,
     });
     res.json({ success: true, ...data });
   } catch (err) {
@@ -1056,6 +1058,7 @@ const applyCommandCenterFullSyncHandler = async (req, res) => {
     const mode = req.body?.mode || 'PILOT';
     const pilotLimit = req.body?.pilotLimit || 10;
     const pilotPins = Array.isArray(req.body?.pilotPins) ? req.body.pilotPins : [];
+    const retentionDays = req.body?.retentionDays || 90;
     const data = await commandCenterService.applyFullSync({
       tenantId,
       deviceId: req.params.id,
@@ -1063,6 +1066,7 @@ const applyCommandCenterFullSyncHandler = async (req, res) => {
       mode,
       pilotLimit,
       pilotPins,
+      retentionDays,
       actorUserId: req.user?._id || null,
     });
     res.json({ success: true, ...data });
