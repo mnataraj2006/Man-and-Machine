@@ -239,6 +239,17 @@ export const migrationService = {
     return handleRes(res);
   },
 
+  getMemberPreview: async (sessionId, params = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+    });
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/member-preview?${qs.toString()}`, {
+      headers: jsonHeaders(),
+    });
+    return handleRes(res);
+  },
+
   getConflictDetail: async (sessionId, recordId) => {
     const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/staging/${recordId}/detail`, {
       headers: jsonHeaders(),

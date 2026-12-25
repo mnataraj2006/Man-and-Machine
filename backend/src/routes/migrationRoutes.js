@@ -82,6 +82,7 @@ router.get('/sessions/:id/errors.csv', migrationController.downloadErrorReport);
 router.post('/sessions/:id/device-users', migrationController.importDeviceUsersToSession);
 router.put('/sessions/:id/config', migrationController.updateMappingsAndConfig);
 router.get('/sessions/:id/staging', migrationController.listStagingRecords);
+router.get('/sessions/:id/member-preview', migrationController.getMemberCentricPreview);
 router.get('/sessions/:id/staging/:recordId/detail', migrationController.getConflictDetail);
 router.post('/sessions/:id/staging/:recordId/validate-identifier', migrationController.validateConflictIdentifier);
 router.post('/sessions/:id/staging/:recordId/resolve', migrationController.resolveConflict);

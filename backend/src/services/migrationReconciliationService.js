@@ -173,13 +173,12 @@ const evaluateImportedMembershipStatus = ({
 
   if (expiryKey < todayKey) {
     if (isExplicitlyActive) {
-      hasConflict = true;
-      conflictReason = `Imported status is ACTIVE but membership expired on ${expiryKey} (today is ${todayKey}).`;
+      conflictReason = `Source status was ACTIVE, but expiry date (${expiryKey}) has passed (today is ${todayKey}). Evaluated as EXPIRED (INVALID access).`;
     }
     return {
       status: 'EXPIRED',
       eligibilityStatus: 'EXPIRED',
-      hasConflict,
+      hasConflict: false,
       conflictReason,
     };
   }
@@ -1257,9 +1256,9 @@ const stageAndReconcileSourceRows = async ({
             matchEvidence.push(`Deleted Member — Recoverable member (${matchedExisting.name}, ID ${existingIdStr || '—'}) exists in Deleted Members via phone (${phone}).`);
           } else if (incomingIdDiffers && !sameName) {
             matchStatus = 'SHARED_CONTACT_MATCH';
-            resolutionAction = 'PENDING';
+            resolutionAction = 'CREATE_NEW';
             matchEvidence.push(
-              `Shared Phone Number — Phone ${phone} belongs to existing member ${matchedExisting.name} (GymOS ID: ${existingIdStr || '—'}), but incoming record "${normalized.fullName || 'Unknown'}" has a different name and Member ID (${legId || pin}). Confirm whether this is a different person (shared family/friend phone) or the same member.`
+              `Shared phone number (${phone}) with existing member ${matchedExisting.name} (GymOS ID: ${existingIdStr || '—'}), but Member ID (${legId || pin}) and name ("${normalized.fullName || 'Unknown'}") are distinct. Automatically set to create a new record.`
             );
           } else if (incomingIdDiffers && sameName) {
             matchStatus = 'MANUAL_REVIEW';
@@ -1283,11 +1282,22 @@ const stageAndReconcileSourceRows = async ({
           matchStatus = 'UNMATCHED_BIOMETRIC';
           matchEvidence.push('Biometric device user without software member match.');
         } else if (conflictingPhonePeer) {
-          matchStatus = 'SHARED_CONTACT_MATCH';
-          resolutionAction = 'PENDING';
-          matchEvidence.push(
-            `Shared Phone Number — Phone ${phone} also appears in "${conflictingPhonePeer.fileName}" (row ${conflictingPhonePeer.rowNumber}, "${conflictingPhonePeer.fullName || 'Unknown'}"). Never auto-merged; confirm whether these are different people.`
+          const peerHasDistinctId = Boolean(
+            (legId || pin) &&
+            !areNamesLikelySamePerson(normalized.fullName, conflictingPhonePeer.fullName)
           );
+          matchStatus = 'SHARED_CONTACT_MATCH';
+          if (peerHasDistinctId) {
+            resolutionAction = 'CREATE_NEW';
+            matchEvidence.push(
+              `Shared phone number (${phone}) with "${conflictingPhonePeer.fullName || 'Unknown'}" (${conflictingPhonePeer.fileName} row ${conflictingPhonePeer.rowNumber}), but Member ID (${legId || pin}) and name are distinct. Automatically set to create a new record.`
+            );
+          } else {
+            resolutionAction = 'PENDING';
+            matchEvidence.push(
+              `Shared Phone Number — Phone ${phone} also appears in "${conflictingPhonePeer.fileName}" (row ${conflictingPhonePeer.rowNumber}, "${conflictingPhonePeer.fullName || 'Unknown'}"). Never auto-merged; confirm whether these are different people.`
+            );
+          }
         } else if (!isPriorImported && !softDeletedPrior) {
           matchStatus = 'NEW_MEMBER';
           resolutionAction = 'CREATE_NEW';
@@ -2732,6 +2742,14 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
     migratedCount: 0,
     failedCount: 0,
     byCategory: {},
+    decisionCounts: {
+      createNew: 0,
+      updateExisting: 0,
+      keepExisting: 0,
+      skipDuplicate: 0,
+      requiresReview: 0,
+      invalidBlocked: 0,
+    },
     membershipEligibility: {
       active: 0,
       expired: 0,
@@ -2746,6 +2764,27 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
   };
 
   for (const r of rows) {
+    // Explicit 6-state decision tally matching the Migration Center UX
+    if (r.validationStatus === 'INVALID') {
+      summary.decisionCounts.invalidBlocked += 1;
+    } else if (r.validationStatus === 'DUPLICATE' || (r.resolutionAction === 'SKIP' && r.validationStatus === 'DUPLICATE')) {
+      summary.decisionCounts.skipDuplicate += 1;
+    } else if (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER') {
+      summary.decisionCounts.keepExisting += 1;
+    } else if (
+      r.resolutionAction === 'PENDING' &&
+      (BLOCKING_MATCH_STATUSES.includes(r.matchStatus) || r.matchStatus === 'SUGGESTED_MATCH')
+    ) {
+      summary.decisionCounts.requiresReview += 1;
+    } else if (
+      ['UPDATE_EXISTING', 'MERGE_EXISTING', 'LINK_EXISTING', 'CONFIRM_MATCH', 'RESTORE_ARCHIVED', 'ASSOCIATE_DEVICE_USER'].includes(r.resolutionAction) ||
+      (r.matchedClientProfileId && r.resolutionAction !== 'CREATE_NEW')
+    ) {
+      summary.decisionCounts.updateExisting += 1;
+    } else {
+      summary.decisionCounts.createNew += 1;
+    }
+
     const catKey = getLogicalCategory(r.category || 'MEMBERS');
     summary.byCategory[catKey] = (summary.byCategory[catKey] || 0) + 1;
     if (r.category === 'MEMBERSHIPS') {
