@@ -1226,7 +1226,7 @@ async function evaluateInventoryBasedQuarantine({ tenantId, numericIds = [] }) {
   const [quarantinedDocs, activeDevices] = await Promise.all([
     IdentityReservation.find(resvFilter).select('_id numericId quarantineReason quarantinedAt').lean(),
     BiometricDevice.find({ ...(tenantId ? { tenantId } : {}), ...ACTIVE_DEVICE_FILTER })
-      .select('_id deviceName name serialNumber discoveredUsers lastInventoryFetchedAt status')
+      .select('_id deviceName name serialNumber userCount discoveredUsers lastInventoryFetchedAt status')
       .lean(),
   ]);
 
@@ -1236,17 +1236,36 @@ async function evaluateInventoryBasedQuarantine({ tenantId, numericIds = [] }) {
     const fetchedAt = d.lastInventoryFetchedAt ? new Date(d.lastInventoryFetchedAt).getTime() : 0;
     const isFresh = Boolean(fetchedAt && (nowMs - fetchedAt) <= maxAgeMs);
     const pinSet = new Set((d.discoveredUsers || []).map((u) => String(u.biometricUserId || '').trim()).filter(Boolean));
+    const reportedUserCount = Number(d.userCount || 0);
+    const receivedUserCount = pinSet.size;
+    // Complete only when received inventory covers device-reported userCount (when known)
+    const isComplete = reportedUserCount > 0
+      ? receivedUserCount >= reportedUserCount
+      : isFresh && receivedUserCount > 0;
+    const verificationStatus =
+      receivedUserCount === 0
+        ? 'UNVERIFIED'
+        : !isFresh
+          ? 'STALE'
+          : reportedUserCount > 0 && receivedUserCount < reportedUserCount
+            ? 'PARTIAL_INVENTORY'
+            : 'VERIFIED_COMPLETE';
     return {
       deviceId: String(d._id),
       deviceName: d.deviceName || d.name || d.serialNumber,
       lastInventoryFetchedAt: d.lastInventoryFetchedAt || null,
-      userCount: pinSet.size,
+      reportedUserCount,
+      receivedUserCount,
+      userCount: receivedUserCount,
       isFresh,
+      isComplete,
+      verificationStatus,
       pinSet,
     };
   });
 
   const allInventoriesFresh = activeDevices.length > 0 && deviceInventoryStatus.every((d) => d.isFresh);
+  const allInventoriesComplete = activeDevices.length > 0 && deviceInventoryStatus.every((d) => d.isFresh && d.isComplete);
   const pins = quarantinedDocs.map((q) => String(q.numericId || '').trim()).filter(Boolean);
 
   const [liveClients, liveEmps, liveTrainers, deleteCmds] = await Promise.all([
@@ -1314,6 +1333,12 @@ async function evaluateInventoryBasedQuarantine({ tenantId, numericIds = [] }) {
       retained.push({ numericId: pin, reason: `Live owner exists: ${liveOwner}` });
     } else if (!allInventoriesFresh) {
       retained.push({ numericId: pin, reason: 'Physical device inventory is missing or older than 24h.' });
+    } else if (!allInventoriesComplete) {
+      const partial = deviceInventoryStatus
+        .filter((d) => !d.isComplete)
+        .map((d) => `${d.deviceName}: ${d.receivedUserCount}/${d.reportedUserCount || '?'}`)
+        .join(', ');
+      retained.push({ numericId: pin, reason: `Incomplete physical device inventory (${partial}). Release blocked until complete.` });
     } else if (presentOnDevices.length > 0) {
       retained.push({ numericId: pin, reason: `Still present on physical device(s): ${presentOnDevices.join(', ')}` });
     } else if (hasSentDelete) {
@@ -1331,6 +1356,7 @@ async function evaluateInventoryBasedQuarantine({ tenantId, numericIds = [] }) {
   return {
     totalQuarantined: quarantinedDocs.length,
     allInventoriesFresh,
+    allInventoriesComplete,
     devices: deviceInventoryStatus.map(({ pinSet, ...rest }) => rest),
     safeToReleaseCount: safeToRelease.length,
     retainedCount: retained.length,

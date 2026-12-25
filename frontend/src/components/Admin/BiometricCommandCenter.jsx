@@ -897,10 +897,24 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                   <div className="text-[18px] font-semibold tabular-nums text-amber-800">{invQPreview.retainedCount}</div>
                 </div>
                 <div className="p-2.5 rounded border border-slate-200 bg-slate-50">
-                  <div className="text-[11px] text-slate-600">Inventories Fresh</div>
-                  <div className="text-[14px] font-semibold mt-1 text-slate-800">{invQPreview.allInventoriesFresh ? 'Yes (< 24h)' : 'No (Stale)'}</div>
+                  <div className="text-[11px] text-slate-600">Inventory Verified</div>
+                  <div className="text-[13px] font-semibold mt-1 text-slate-800">
+                    {invQPreview.allInventoriesComplete ? 'Complete' : invQPreview.allInventoriesFresh ? 'Partial' : 'Stale'}
+                  </div>
                 </div>
               </div>
+              {Array.isArray(invQPreview.devices) && invQPreview.devices.length > 0 && (
+                <div className="space-y-1 text-[11px] border-t border-[var(--border-secondary)] pt-2">
+                  {invQPreview.devices.map((d) => (
+                    <div key={d.deviceId} className="flex items-center justify-between gap-2">
+                      <span><strong>{d.deviceName}</strong></span>
+                      <span className="font-mono text-[var(--text-secondary)]">
+                        {d.receivedUserCount ?? d.userCount} received / {d.reportedUserCount || '?'} reported · {d.verificationStatus || (d.isFresh ? 'FRESH' : 'STALE')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
               {invQPreview.safeToRelease?.length > 0 && (
                 <div>
                   <div className="font-semibold mb-1">Will Release (Absent from all verified devices, no live owner):</div>
