@@ -47,9 +47,23 @@ const DRAFT_STATUSES = new Set([
 function resolveStepForSession(sess, viewMode = 'auto') {
   if (!sess) return 1;
   if (viewMode === 'report') return 5;
-  if (['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK', 'RUNNING'].includes(sess.status)) return 5;
+  const st = String(sess.status || '').toUpperCase();
+  if (['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK', 'RUNNING', 'PAUSED'].includes(st)) return 5;
   if ((sess.sources || []).length === 0) return 1;
-  return Math.min(4, Math.max(2, Number(sess.currentStep || 2)));
+  if (st === 'READY' || st === 'APPROVED') return 4;
+  if (st === 'REVIEW_REQUIRED') return 3;
+  return 2;
+}
+
+function resolveMaxCompletedStep(sess) {
+  if (!sess) return 0;
+  const st = String(sess.status || '').toUpperCase();
+  if (['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK', 'RUNNING', 'PAUSED'].includes(st)) return 5;
+  if ((sess.sources || []).length === 0) return 0;
+  if (st === 'READY' || st === 'APPROVED') return 3;
+  if (st === 'REVIEW_REQUIRED') return 2;
+  // MAPPING / VALIDATING / DRAFT with uploaded files
+  return 1;
 }
 
 export default function MigrationCenter() {
@@ -436,6 +450,30 @@ export default function MigrationCenter() {
     }
   };
 
+  const handleContinueFromMatchValidate = async () => {
+    if (!activeSession?._id) return;
+    setBusy(true);
+    setError('');
+    try {
+      const prevRes = await migrationService.generatePreview(activeSession._id);
+      const updated = prevRes.session;
+      setActiveSession(updated);
+      await refreshActiveSession(activeSession._id);
+      if (updated?.status === 'READY' || updated?.status === 'APPROVED') {
+        setNotice('Validation complete — no blocking conflicts remain.');
+      } else if (updated?.status === 'REVIEW_REQUIRED') {
+        setNotice(
+          `${Number(prevRes.previewSummary?.recordsRequiringReview || 0)} record(s) require review before importing.`
+        );
+      }
+      setStep(3);
+    } catch (err) {
+      setError(err.message || 'Could not validate records.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleProceedToConfirm = async () => {
     if (!activeSession?._id) return;
     setBusy(true);
@@ -443,6 +481,7 @@ export default function MigrationCenter() {
     try {
       if (selectedBranchId) {
         await migrationService.updateConfig(activeSession._id, {
+          currentStep: 4,
           config: {
             destinationBranchId: selectedBranchId,
             selectedDeviceIds: syncBiometrics ? selectedDeviceIds : [],
@@ -452,8 +491,21 @@ export default function MigrationCenter() {
         });
       }
       const prevRes = await migrationService.generatePreview(activeSession._id);
-      setActiveSession(prevRes.session);
+      const updated = prevRes.session;
+      setActiveSession(updated);
       await refreshActiveSession(activeSession._id);
+      if (updated?.status === 'REVIEW_REQUIRED') {
+        const pendingCount = Number(prevRes.previewSummary?.recordsRequiringReview || 0);
+        setError(
+          `Cannot advance to Confirm & Import yet: ${pendingCount} record(s) still require review or resolution.`
+        );
+        setStep(3);
+        return;
+      }
+      if (updated?.status !== 'READY' && updated?.status !== 'APPROVED') {
+        setError(`Migration session is in ${updated?.status || 'UNKNOWN'} state and is not ready for import.`);
+        return;
+      }
       setStep(4);
     } catch (err) {
       setError(err.message || 'Could not generate pre-import summary.');
@@ -467,7 +519,10 @@ export default function MigrationCenter() {
     setBusy(true);
     setError('');
     try {
-      await migrationService.updateConfig(activeSession._id, {
+      // 1. Persist branch & biometric device configuration first.
+      // Note: updateConfig intentionally resets READY/APPROVED -> MAPPING so approval always matches saved config.
+      const cfgRes = await migrationService.updateConfig(activeSession._id, {
+        currentStep: 4,
         config: {
           destinationBranchId: selectedBranchId,
           selectedDeviceIds: syncBiometrics ? selectedDeviceIds : [],
@@ -475,15 +530,47 @@ export default function MigrationCenter() {
           biometricMode: 'MEMBER_ONLY',
         },
       });
-      if (activeSession.status !== 'APPROVED') {
-        await migrationService.approveSession(activeSession._id, 'Confirmed via Migration Center');
+      let currentSession = cfgRes.session || activeSession;
+
+      // 2. Always transition through preview validation (MAPPING/VALIDATING/REVIEW_REQUIRED -> READY | REVIEW_REQUIRED)
+      //    so we never attempt MAPPING -> APPROVED.
+      if (currentSession.status !== 'READY' && currentSession.status !== 'APPROVED') {
+        const prevRes = await migrationService.generatePreview(activeSession._id);
+        currentSession = prevRes.session;
+        setActiveSession(currentSession);
+        if (currentSession?.status === 'REVIEW_REQUIRED') {
+          const pendingCount = Number(prevRes.previewSummary?.recordsRequiringReview || 0);
+          setError(
+            `Cannot approve migration: ${pendingCount} record(s) still require review. Please resolve them first.`
+          );
+          setStep(3);
+          await refreshActiveSession(activeSession._id);
+          return;
+        }
       }
+
+      // 3. Approve only when session is genuinely READY
+      if (currentSession.status === 'READY') {
+        const approveRes = await migrationService.approveSession(
+          activeSession._id,
+          'Confirmed via Migration Center'
+        );
+        currentSession = approveRes.session || currentSession;
+        setActiveSession(currentSession);
+      } else if (currentSession.status !== 'APPROVED') {
+        throw new Error(
+          `Cannot approve migration from ${currentSession.status} state. Complete validation first.`
+        );
+      }
+
+      // 4. Execute approved session
       await migrationService.executeSession(activeSession._id);
       setStep(5);
       setNotice('Migration started. Database import and biometric synchronization run separately.');
       await refreshActiveSession(activeSession._id);
     } catch (err) {
       setError(err.message || 'Failed to start migration execution.');
+      await refreshActiveSession(activeSession._id).catch(() => {});
     } finally {
       setBusy(false);
     }
@@ -575,14 +662,7 @@ export default function MigrationCenter() {
     );
   };
 
-  const hasSources = (activeSession?.sources || []).length > 0;
-  const maxCompletedStep = activeSession
-    ? ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK', 'RUNNING'].includes(activeSession.status)
-      ? 5
-      : hasSources
-        ? Math.max(step, 3)
-        : 1
-    : 0;
+  const maxCompletedStep = resolveMaxCompletedStep(activeSession);
 
   // Dedicated secondary wizards (preserved so existing routes/links continue to work)
   if (staffWizardOpen) {
@@ -711,6 +791,8 @@ export default function MigrationCenter() {
               onStepSelect={(nextStep) => {
                 if (nextStep === 4 && activeSession?._id) {
                   handleProceedToConfirm();
+                } else if (nextStep === 3 && activeSession?._id && ['DRAFT', 'MAPPING', 'VALIDATING'].includes(activeSession.status)) {
+                  handleContinueFromMatchValidate();
                 } else {
                   setStep(nextStep);
                 }
@@ -751,7 +833,7 @@ export default function MigrationCenter() {
               reconciliationSummary={reconciliationSummary}
               onOpenConflict={(id) => setConflictDrawerRecordId(id)}
               onBack={() => setStep(1)}
-              onContinueToIssues={() => setStep(3)}
+              onContinueToIssues={handleContinueFromMatchValidate}
               busy={busy}
             />
           )}
