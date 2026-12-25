@@ -1093,13 +1093,19 @@ export default function BiometricCommandCenter({ branchId = '' }) {
             <div className="p-4 space-y-3 overflow-y-auto text-[12px]">
               <div className="p-2.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  Inventory: <strong>{fullSyncPreview.device?.receivedUserCount}</strong> / {fullSyncPreview.device?.reportedUserCount || '?'} users
+                  Inventory: <strong>{fullSyncPreview.device?.receivedUserCount}</strong> / {fullSyncPreview.device?.reportedUserCount > 0 ? fullSyncPreview.device.reportedUserCount : 'unknown'} users
                   {' • '}Last verified: <strong>{fmtTime(fullSyncPreview.device?.lastInventoryFetchedAt)}</strong>
                 </div>
-                <span className={`px-2 py-0.5 rounded border text-[11px] font-medium ${fullSyncPreview.device?.queuePaused ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-emerald-50 border-emerald-200 text-emerald-700'}`}>
-                  Queue: {fullSyncPreview.device?.queuePaused ? 'PAUSED' : 'ACTIVE'}
+                <span className={`px-2 py-0.5 rounded border text-[11px] font-medium ${Boolean(fullSyncPreview.device?.commandQueuePaused ?? fullSyncPreview.device?.queuePaused) ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-emerald-50 border-emerald-200 text-emerald-700'}`}>
+                  Queue: {Boolean(fullSyncPreview.device?.commandQueuePaused ?? fullSyncPreview.device?.queuePaused) ? 'PAUSED' : 'ACTIVE'}
                 </span>
               </div>
+
+              {!fullSyncPreview.device?.isInventoryComplete && (
+                <div className="p-2.5 rounded border border-amber-300 bg-amber-50 text-[11.5px] text-amber-900">
+                  <strong>Incomplete inventory ({fullSyncPreview.device?.inventoryStatus}):</strong> The physical device has not confirmed its total user count yet, so users labeled &ldquo;Not in cached inventory&rdquo; are not guaranteed physically absent. Existing credentials are always preserved (<code>preserveCredentials=true</code>).
+                </div>
+              )}
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 <div className="p-2.5 rounded border border-emerald-200 bg-emerald-50">
@@ -1107,7 +1113,9 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                   <div className="text-[16px] font-semibold tabular-nums text-emerald-900">{fullSyncPreview.counts?.preserveUsers || 0}</div>
                 </div>
                 <div className="p-2.5 rounded border border-blue-200 bg-blue-50">
-                  <div className="text-[11px] text-blue-700">Create Missing</div>
+                  <div className="text-[11px] text-blue-700">
+                    {fullSyncPreview.device?.isInventoryComplete ? 'Create Missing' : 'Not in Cached Inventory'}
+                  </div>
                   <div className="text-[16px] font-semibold tabular-nums text-blue-900">{fullSyncPreview.counts?.createUsers || 0}</div>
                 </div>
                 <div className="p-2.5 rounded border border-amber-200 bg-amber-50">
@@ -1133,9 +1141,18 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                 <div>Obsolete/Failed UPDATE: <strong>{fullSyncPreview.counts?.obsoleteUpdateCommands || 0}</strong></div>
                 <div>Duplicate Pending: <strong>{fullSyncPreview.counts?.duplicateCommands || 0}</strong></div>
                 <div>Necessary Existing: <strong>{fullSyncPreview.counts?.necessaryExistingCommands || 0}</strong></div>
-                <div className="col-span-2 pt-1 border-t border-[var(--border-secondary)]">
-                  Additional commands required: <strong>{fullSyncPreview.counts?.additionalCommandsRequired || 0}</strong>
-                  {' • '}Total GymOS users with PIN: <strong>{fullSyncPreview.counts?.totalGymUsersWithPin || 0}</strong>
+                <div>Conflict-Blocked Pending: <strong>{fullSyncPreview.counts?.conflictBlockedCommands || 0}</strong></div>
+                <div>Held Pending (Sync Hold): <strong>{fullSyncPreview.counts?.heldPendingCount || 0}</strong></div>
+                <div className="col-span-2 pt-1 border-t border-[var(--border-secondary)] space-y-0.5">
+                  <div>
+                    Additional commands required: <strong>{fullSyncPreview.counts?.additionalCommandsRequired || 0}</strong>
+                    {' • '}Total GymOS users with PIN: <strong>{fullSyncPreview.counts?.totalGymUsersWithPin || 0}</strong>
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    Members: <strong>{fullSyncPreview.counts?.memberCountWithPin ?? 0}</strong>
+                    {' • '}Employees: <strong>{fullSyncPreview.counts?.employeeCountWithPin ?? 0}</strong>
+                    {' • '}Trainers: <strong>{fullSyncPreview.counts?.trainerCountWithPin ?? 0}</strong>
+                  </div>
                 </div>
               </div>
 
@@ -1152,7 +1169,7 @@ export default function BiometricCommandCenter({ branchId = '' }) {
               )}
 
               <div className="text-[11px] text-[var(--text-muted)]">
-                Existing face/fingerprint enrollments and card/password credentials are preserved (<code>preserveCredentials=true</code>). Protected administrators and identity conflicts are never modified. Queue remains paused until you explicitly resume it.
+                <strong>Pilot isolation:</strong> Clicking <em>Apply Cleanup + Pilot (10)</em> holds all other pending commands (<code>syncHold=true</code>), approves only 10 verified pilot commands (<code>pilotApproved=true</code>), keeps the queue <strong>PAUSED</strong>, and automatically stops dispatching once those 10 complete. Existing face/fingerprint enrollments and card/password credentials are preserved (<code>preserveCredentials=true</code>).
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--border-secondary)]">

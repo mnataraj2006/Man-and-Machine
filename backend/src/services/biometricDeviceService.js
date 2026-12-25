@@ -4445,12 +4445,21 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
   const now = new Date();
   await recoverStaleDeviceCommands(device._id, now);
 
-  // Dispatch up to 20 PENDING allowlisted commands, prioritized by operational urgency
-  const rawPending = await BiometricDeviceCommand.find({
+  // Dispatch up to 20 PENDING allowlisted commands, prioritized by operational urgency.
+  // Never dispatch commands marked metadata.syncHold === true.
+  // When commandQueuePaused is true, allow ONLY read-only queries OR explicitly approved pilot commands.
+  const dispatchFilter = {
     deviceId: device._id,
     status: 'PENDING',
-    ...(queuePaused ? { commandType: { $in: Object.keys(ALLOWED_READ_ONLY_COMMANDS) } } : {}),
-  })
+    'metadata.syncHold': { $ne: true },
+  };
+  if (queuePaused) {
+    dispatchFilter.$or = [
+      { commandType: { $in: Object.keys(ALLOWED_READ_ONLY_COMMANDS) } },
+      { 'metadata.pilotApproved': true },
+    ];
+  }
+  const rawPending = await BiometricDeviceCommand.find(dispatchFilter)
     .sort({ createdAt: 1 })
     .limit(60);
 

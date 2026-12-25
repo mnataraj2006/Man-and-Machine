@@ -1500,12 +1500,15 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
   const invalidTz = String(accessCfg.deniedTimezone ?? accessCfg.invalidTimezone ?? '0000000000000000');
 
   const now = new Date();
-  const [clients, employees, activeMemberships, existingCommands] = await Promise.all([
+  const [clients, employees, trainers, activeMemberships, existingCommands] = await Promise.all([
     ClientProfile.find({ tenantId, isDeleted: { $ne: true } })
       .select('_id name clientId legacyMemberId biometricUserId biometricAccessDisabled branchId')
       .lean(),
     Employee.find({ tenantId, isDeleted: { $ne: true } })
       .select('_id name employeeId biometricUserId status biometricAccessEnabled branchId')
+      .lean(),
+    TrainerProfile.find({ tenantId, isDeleted: { $ne: true } })
+      .select('_id name employeeId biometricUserId status')
       .lean(),
     Membership.find({
       tenantId,
@@ -1519,7 +1522,7 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       deviceId: device._id,
       status: { $in: ['PENDING', 'SENT', 'FAILED', 'EXPIRED'] },
     })
-      .select('_id commandId commandType targetPin status desiredAccessGroup accessControlAction createdAt')
+      .select('_id commandId commandType commandPayload targetPin status desiredAccessGroup accessControlAction metadata createdAt')
       .sort({ createdAt: -1 })
       .lean(),
   ]);
@@ -1529,10 +1532,14 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
   // Build desired GymOS identity map by numeric PIN
   const gymByPin = new Map();
   const identityConflicts = [];
+  let memberCountWithPin = 0;
+  let employeeCountWithPin = 0;
+  let trainerCountWithPin = 0;
 
   for (const c of clients) {
     const pin = normPin(c.biometricUserId || c.legacyMemberId || c.clientId);
     if (!pin) continue;
+    memberCountWithPin += 1;
     const isActiveMember = activeClientIds.has(String(c._id)) && c.biometricAccessDisabled !== true;
     const desired = {
       subjectType: 'CLIENT',
@@ -1563,6 +1570,7 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
   for (const emp of employees) {
     const pin = normPin(emp.biometricUserId || emp.employeeId);
     if (!pin) continue;
+    employeeCountWithPin += 1;
     const empAllowed =
       String(emp.status || 'ACTIVE').toUpperCase() === 'ACTIVE' &&
       emp.biometricAccessEnabled !== false;
@@ -1588,6 +1596,39 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       continue;
     }
     gymByPin.set(pin, desired);
+  }
+
+  for (const tr of trainers) {
+    const pin = normPin(tr.biometricUserId || tr.employeeId);
+    if (!pin) continue;
+    if (gymByPin.has(pin)) {
+      const existing = gymByPin.get(pin);
+      if (existing.subjectType === 'EMPLOYEE' && namesReasonablyMatch(existing.name, tr.name)) {
+        continue; // Same trainer linked to Employee record
+      }
+      if (existing.subjectId !== String(tr._id)) {
+        identityConflicts.push({
+          pin,
+          type: 'TRAINER_PIN_CONFLICT',
+          deviceName: '',
+          gymNames: [existing.name, String(tr.name || '').trim()],
+          reason: `PIN ${pin} collides between ${existing.subjectType} "${existing.name}" and TRAINER "${tr.name}".`,
+        });
+      }
+      continue;
+    }
+    trainerCountWithPin += 1;
+    const trAllowed = String(tr.status || 'ACTIVE').toUpperCase() === 'ACTIVE';
+    gymByPin.set(pin, {
+      subjectType: 'TRAINER',
+      subjectId: String(tr._id),
+      pin,
+      name: String(tr.name || '').trim(),
+      desiredGroup: trAllowed ? validGrp : invalidGrp,
+      desiredLabel: trAllowed ? 'VALID' : 'INVALID',
+      desiredTz: trAllowed ? validTz : invalidTz,
+      reason: trAllowed ? 'ACTIVE_TRAINER' : 'INACTIVE_TRAINER',
+    });
   }
 
   const conflictPins = new Set(identityConflicts.map((c) => c.pin));
@@ -1729,18 +1770,38 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
   const reportedUserCount = Number(device.userCount ?? 0);
   const lastVerifiedAt = device.lastInventoryFetchedAt || null;
   const isInventoryComplete =
-    Boolean(lastVerifiedAt) && (reportedUserCount <= 0 || receivedUserCount >= reportedUserCount);
+    Boolean(lastVerifiedAt) && reportedUserCount > 0 && receivedUserCount >= reportedUserCount;
+  const inventoryStatus = !lastVerifiedAt
+    ? 'NEVER_FETCHED'
+    : reportedUserCount <= 0
+      ? 'INCOMPLETE_COUNT_UNKNOWN'
+      : receivedUserCount < reportedUserCount
+        ? 'PARTIAL'
+        : 'COMPLETE';
+
+  // Count how many existing PENDING commands are currently held / pilot-approved
+  const heldPendingCount = existingCommands.filter(
+    (c) => c.status === 'PENDING' && c.metadata?.syncHold === true
+  ).length;
+  const pilotApprovedPendingCount = existingCommands.filter(
+    (c) => c.status === 'PENDING' && c.metadata?.pilotApproved === true && c.metadata?.syncHold !== true
+  ).length;
+  const conflictBlockedCommands = existingCommands.filter(
+    (c) => c.status === 'PENDING' && conflictPins.has(normPin(c.targetPin))
+  );
 
   return {
     device: {
       _id: String(device._id),
       deviceName: device.deviceName || device.serialNumber,
       serialNumber: device.serialNumber || '',
-      queuePaused: Boolean(device.queuePaused),
+      commandQueuePaused: Boolean(device.commandQueuePaused),
+      queuePaused: Boolean(device.commandQueuePaused),
       lastInventoryFetchedAt: lastVerifiedAt,
       reportedUserCount,
       receivedUserCount,
       isInventoryComplete,
+      inventoryStatus,
       validGroup: validGrp,
       invalidGroup: invalidGrp,
       validTz,
@@ -1758,8 +1819,14 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       obsoleteUpdateCommands: obsoleteUpdateCommands.length,
       duplicateCommands: duplicateCommands.length,
       necessaryExistingCommands: necessaryExistingCommands.length,
+      conflictBlockedCommands: conflictBlockedCommands.length,
+      heldPendingCount,
+      pilotApprovedPendingCount,
       additionalCommandsRequired: mutationTargets.length,
       totalGymUsersWithPin: gymByPin.size,
+      memberCountWithPin,
+      employeeCountWithPin,
+      trainerCountWithPin,
     },
     protectedAdmins: protectedAdmins.slice(0, 50),
     identityConflicts: identityConflicts.slice(0, 50),
@@ -1769,7 +1836,10 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       obsoleteDeleteCommands,
       obsoleteUpdateCommands,
       duplicateCommands,
+      necessaryExistingCommands,
+      conflictBlockedCommands,
       mutationTargets,
+      activePendingUpdatePins,
     },
   };
 }
@@ -1793,7 +1863,16 @@ async function applyFullSync({
   actorUserId = null,
 }) {
   const plan = await buildFullSyncPlan({ tenantId, deviceId, branchId });
-  const { device, obsoleteDeleteCommands, obsoleteUpdateCommands, duplicateCommands, mutationTargets } = plan._internal;
+  const {
+    device,
+    obsoleteDeleteCommands,
+    obsoleteUpdateCommands,
+    duplicateCommands,
+    necessaryExistingCommands,
+    conflictBlockedCommands,
+    mutationTargets,
+    activePendingUpdatePins,
+  } = plan._internal;
 
   const supersedeIds = [
     ...obsoleteDeleteCommands.map((c) => c._id),
@@ -1815,14 +1894,173 @@ async function applyFullSync({
     supersededCount = Number(bulkRes?.modifiedCount ?? 0);
   }
 
+  // Always hold any command targeting an unresolved identity conflict
+  if (conflictBlockedCommands.length > 0) {
+    await BiometricDeviceCommand.updateMany(
+      { _id: { $in: conflictBlockedCommands.map((c) => c._id) }, tenantId, status: 'PENDING' },
+      { $set: { 'metadata.syncHold': true, 'metadata.pilotApproved': false, 'metadata.blockedByConflict': true } }
+    );
+  }
+
   const normalizedMode = String(mode || 'PILOT').toUpperCase() === 'FULL' ? 'FULL' : 'PILOT';
-  const batchLimit = normalizedMode === 'PILOT' ? Math.max(1, Math.min(100, Number(pilotLimit) || 10)) : mutationTargets.length;
-  const batchTargets = mutationTargets.slice(0, batchLimit);
+  const pilotBatchId = `pilot-${Date.now()}`;
+
+  if (normalizedMode === 'PILOT') {
+    const limit = Math.max(1, Math.min(100, Number(pilotLimit) || 10));
+
+    // 1. Force commandQueuePaused = true and put ALL existing PENDING mutation commands on syncHold
+    await BiometricDevice.updateOne(
+      { _id: device._id, tenantId },
+      {
+        $set: {
+          commandQueuePaused: true,
+          commandQueuePausedAt: device.commandQueuePausedAt || new Date(),
+          commandQueuePausedBy: actorUserId || device.commandQueuePausedBy || null,
+        },
+      }
+    );
+    const holdRes = await BiometricDeviceCommand.updateMany(
+      {
+        tenantId,
+        deviceId: device._id,
+        status: 'PENDING',
+        commandType: { $in: ['DATA_UPDATE_USERINFO', 'DATA_DELETE_USERINFO'] },
+      },
+      {
+        $set: {
+          'metadata.syncHold': true,
+          'metadata.pilotApproved': false,
+        },
+      }
+    );
+    const heldCount = Number(holdRes?.modifiedCount ?? 0);
+
+    // 2. Approve up to `limit` pilot commands: reuse verified existing PENDING commands first,
+    //    then create missing ones only if needed to reach `limit`.
+    const pilotExistingIds = necessaryExistingCommands
+      .filter((c) => !conflictBlockedCommands.some((bc) => String(bc._id) === String(c._id)))
+      .slice(0, limit)
+      .map((c) => c._id);
+
+    let pilotReusedCount = 0;
+    if (pilotExistingIds.length > 0) {
+      const approveRes = await BiometricDeviceCommand.updateMany(
+        { _id: { $in: pilotExistingIds }, tenantId, status: 'PENDING' },
+        {
+          $set: {
+            'metadata.syncHold': false,
+            'metadata.pilotApproved': true,
+            'metadata.pilotBatchId': pilotBatchId,
+          },
+        }
+      );
+      pilotReusedCount = Number(approveRes?.modifiedCount ?? 0);
+    }
+
+    const needNew = Math.max(0, limit - pilotReusedCount);
+    const newTargets = mutationTargets.slice(0, needNew);
+    const docsToInsert = [];
+    for (let i = 0; i < newTargets.length; i += 1) {
+      const t = newTargets[i];
+      let built;
+      try {
+        built = buildDataUpdateUserInfoPayload({
+          pin: t.pin,
+          name: t.name,
+          grp: t.desiredGroup,
+          tz: t.desiredTz,
+          preserveCredentials: true,
+        });
+      } catch {
+        continue;
+      }
+      docsToInsert.push({
+        tenantId,
+        deviceId: device._id,
+        branchId: device.branchId,
+        commandId: `${generateSyncCommandId(i)}${i % 10}`,
+        commandType: 'DATA_UPDATE_USERINFO',
+        commandPayload: built.payload,
+        subjectType: t.subjectType,
+        employeeId: t.subjectType === 'EMPLOYEE' ? t.subjectId : null,
+        targetPin: t.pin,
+        accessControlAction: t.desiredLabel === 'VALID' ? 'RESTORE_ACCESS' : 'REVOKE_ACCESS',
+        desiredAccessGroup: t.desiredGroup,
+        desiredTimezone: t.desiredTz,
+        status: 'PENDING',
+        metadata: {
+          source: 'POST_MIGRATION_SYNC',
+          syncMode: 'PILOT',
+          pilotBatchId,
+          pilotApproved: true,
+          syncHold: false,
+          reason: t.reason,
+          subjectId: t.subjectId,
+          createdBy: actorUserId ? String(actorUserId) : null,
+        },
+      });
+    }
+    let pilotCreatedCount = 0;
+    if (docsToInsert.length > 0) {
+      const inserted = await BiometricDeviceCommand.insertMany(docsToInsert, { ordered: false });
+      pilotCreatedCount = inserted.length;
+    }
+
+    const totalPilot = pilotReusedCount + pilotCreatedCount;
+    await recordAuditEvent({
+      action: 'BIOMETRIC_FULL_SYNC_PILOT_APPROVED',
+      targetType: 'BiometricDevice',
+      targetId: device._id,
+      actorUserId,
+      tenantId,
+      newState: {
+        pilotBatchId,
+        supersededCount,
+        heldCount,
+        pilotReusedCount,
+        pilotCreatedCount,
+        totalPilot,
+        commandQueuePaused: true,
+      },
+    }).catch(() => {});
+
+    return {
+      mode: 'PILOT',
+      pilotBatchId,
+      supersededCount,
+      heldCount,
+      queuedCount: totalPilot,
+      pilotReusedCount,
+      pilotCreatedCount,
+      remainingAfterBatch: Math.max(0, heldCount - pilotReusedCount + mutationTargets.length - pilotCreatedCount),
+      skippedProtectedAdmins: plan.counts.protectedAdmins,
+      skippedIdentityConflicts: plan.counts.identityConflicts,
+      commandQueuePaused: true,
+      queuePaused: true,
+      message:
+        `Pilot isolated (${totalPilot} approved command(s): ${pilotReusedCount} reused, ${pilotCreatedCount} new). ` +
+        `Superseded ${supersededCount} obsolete command(s). All other ${Math.max(0, heldCount - pilotReusedCount)} pending command(s) remain HELD. ` +
+        'Queue stays PAUSED for all non-pilot commands; pilot dispatches automatically and stops when complete.',
+    };
+  }
+
+  // FULL mode: release syncHold on verified necessary commands only (never conflict/obsolete)
+  const releaseIds = necessaryExistingCommands
+    .filter((c) => !conflictBlockedCommands.some((bc) => String(bc._id) === String(c._id)))
+    .map((c) => c._id);
+  let releasedCount = 0;
+  if (releaseIds.length > 0) {
+    const relRes = await BiometricDeviceCommand.updateMany(
+      { _id: { $in: releaseIds }, tenantId, status: 'PENDING' },
+      { $set: { 'metadata.syncHold': false } }
+    );
+    releasedCount = Number(relRes?.modifiedCount ?? 0);
+  }
 
   const docsToInsert = [];
-  const skippedInvalidTargets = [];
-  for (let i = 0; i < batchTargets.length; i += 1) {
-    const t = batchTargets[i];
+  for (let i = 0; i < mutationTargets.length; i += 1) {
+    const t = mutationTargets[i];
+    if (activePendingUpdatePins.has(t.pin)) continue;
     let built;
     try {
       built = buildDataUpdateUserInfoPayload({
@@ -1832,8 +2070,7 @@ async function applyFullSync({
         tz: t.desiredTz,
         preserveCredentials: true,
       });
-    } catch (buildErr) {
-      skippedInvalidTargets.push({ pin: t.pin, name: t.name, reason: buildErr.message });
+    } catch {
       continue;
     }
     docsToInsert.push({
@@ -1852,7 +2089,8 @@ async function applyFullSync({
       status: 'PENDING',
       metadata: {
         source: 'POST_MIGRATION_SYNC',
-        syncMode: normalizedMode,
+        syncMode: 'FULL',
+        syncHold: false,
         reason: t.reason,
         subjectId: t.subjectId,
         createdBy: actorUserId ? String(actorUserId) : null,
@@ -1866,6 +2104,7 @@ async function applyFullSync({
     queuedCount = inserted.length;
   }
 
+  const isPaused = Boolean(device.commandQueuePaused);
   await recordAuditEvent({
     action: 'BIOMETRIC_FULL_SYNC_APPLIED',
     targetType: 'BiometricDevice',
@@ -1873,25 +2112,27 @@ async function applyFullSync({
     actorUserId,
     tenantId,
     newState: {
-      mode: normalizedMode,
+      mode: 'FULL',
       supersededCount,
+      releasedCount,
       queuedCount,
-      remainingAfterBatch: Math.max(0, mutationTargets.length - queuedCount),
-      queuePaused: Boolean(device.queuePaused),
+      commandQueuePaused: isPaused,
     },
   }).catch(() => {});
 
   return {
-    mode: normalizedMode,
+    mode: 'FULL',
     supersededCount,
+    releasedCount,
     queuedCount,
-    remainingAfterBatch: Math.max(0, mutationTargets.length - queuedCount),
+    remainingAfterBatch: 0,
     skippedProtectedAdmins: plan.counts.protectedAdmins,
     skippedIdentityConflicts: plan.counts.identityConflicts,
-    queuePaused: Boolean(device.queuePaused),
+    commandQueuePaused: isPaused,
+    queuePaused: isPaused,
     message:
-      `Superseded ${supersededCount} obsolete/duplicate command(s) and queued ${queuedCount} ${normalizedMode === 'PILOT' ? 'pilot' : 'necessary'} command(s). ` +
-      `${Math.max(0, mutationTargets.length - queuedCount)} remaining. Queue remains ${device.queuePaused ? 'PAUSED' : 'ACTIVE'}.`,
+      `Superseded ${supersededCount} obsolete command(s), released ${releasedCount} verified pending command(s), and queued ${queuedCount} new command(s). ` +
+      `Queue remains ${isPaused ? 'PAUSED' : 'ACTIVE'}.`,
   };
 }
 
