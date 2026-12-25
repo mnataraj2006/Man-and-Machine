@@ -1715,7 +1715,8 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
     }
   }
 
-  // Classify existing PENDING / FAILED / EXPIRED commands against current desired state
+  // Classify ONLY unresolved eligible commands (NEVER ACKNOWLEDGED, COMPLETED, SENT, CANCELLED, SUPERSEDED)
+  const CLEANUP_ELIGIBLE_STATUSES = new Set(['PENDING', 'FAILED', 'EXPIRED']);
   const obsoleteDeleteCommands = [];
   const obsoleteUpdateCommands = [];
   const duplicateCommands = [];
@@ -1723,7 +1724,7 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
   const activePendingUpdatePins = new Map();
 
   for (const cmd of existingCommands) {
-    if (cmd.status === 'SENT') continue; // never touch in-flight dispatched commands
+    if (!CLEANUP_ELIGIBLE_STATUSES.has(cmd.status)) continue;
     const pin = normPin(cmd.targetPin);
     if (!pin) continue;
 
@@ -1757,6 +1758,18 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       }
     }
   }
+
+  const byStatus = (arr) => ({
+    total: arr.length,
+    PENDING: arr.filter((c) => c.status === 'PENDING').length,
+    FAILED: arr.filter((c) => c.status === 'FAILED').length,
+    EXPIRED: arr.filter((c) => c.status === 'EXPIRED').length,
+  });
+  const cleanupBreakdown = {
+    obsoleteDelete: byStatus(obsoleteDeleteCommands),
+    obsoleteUpdate: byStatus(obsoleteUpdateCommands),
+    duplicatePending: byStatus(duplicateCommands),
+  };
 
   // Additional commands needed (not already covered by a matching PENDING command)
   const mutationTargets = [
@@ -1818,6 +1831,9 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       action,
       existingCommandId: existingCmd ? existingCmd.commandId : '',
       existingCommandObjectId: existingCmd ? String(existingCmd._id) : '',
+      preservesCredentials: existingCmd
+        ? !(/\bCard=\t|\bPasswd=\t/i.test(String(existingCmd.commandPayload || '')))
+        : true,
       currentDeviceState: phys
         ? `On device (Grp=${phys.grp !== null && !Number.isNaN(phys.grp) ? phys.grp : '?'}${phys.name ? `, "${phys.name}"` : ''})`
         : 'Not in cached inventory',
@@ -1900,7 +1916,10 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       memberCountWithPin,
       employeeCountWithPin,
       trainerCountWithPin,
+      totalEmployeesInDb: employees.length,
+      totalTrainersInDb: trainers.length,
     },
+    cleanupBreakdown,
     pilotCandidates,
     pilotProgress,
     protectedAdmins: protectedAdmins.slice(0, 50),

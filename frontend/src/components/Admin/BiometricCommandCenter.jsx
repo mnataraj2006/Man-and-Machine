@@ -1153,8 +1153,22 @@ export default function BiometricCommandCenter({ branchId = '' }) {
               </div>
 
               <div className="p-2.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] grid grid-cols-2 gap-1.5 text-[11.5px]">
-                <div>Obsolete DELETE_USER: <strong>{fullSyncPreview.counts?.obsoleteDeleteCommands || 0}</strong></div>
-                <div>Obsolete/Failed UPDATE: <strong>{fullSyncPreview.counts?.obsoleteUpdateCommands || 0}</strong></div>
+                <div>
+                  Obsolete DELETE_USER: <strong>{fullSyncPreview.counts?.obsoleteDeleteCommands || 0}</strong>
+                  {fullSyncPreview.cleanupBreakdown?.obsoleteDelete && (
+                    <span className="text-[10.5px] text-[var(--text-muted)] ml-1">
+                      (P:{fullSyncPreview.cleanupBreakdown.obsoleteDelete.PENDING} F:{fullSyncPreview.cleanupBreakdown.obsoleteDelete.FAILED} E:{fullSyncPreview.cleanupBreakdown.obsoleteDelete.EXPIRED})
+                    </span>
+                  )}
+                </div>
+                <div>
+                  Obsolete/Failed UPDATE: <strong>{fullSyncPreview.counts?.obsoleteUpdateCommands || 0}</strong>
+                  {fullSyncPreview.cleanupBreakdown?.obsoleteUpdate && (
+                    <span className="text-[10.5px] text-[var(--text-muted)] ml-1">
+                      (P:{fullSyncPreview.cleanupBreakdown.obsoleteUpdate.PENDING} F:{fullSyncPreview.cleanupBreakdown.obsoleteUpdate.FAILED} E:{fullSyncPreview.cleanupBreakdown.obsoleteUpdate.EXPIRED})
+                    </span>
+                  )}
+                </div>
                 <div>Duplicate Pending: <strong>{fullSyncPreview.counts?.duplicateCommands || 0}</strong></div>
                 <div>Necessary Existing: <strong>{fullSyncPreview.counts?.necessaryExistingCommands || 0}</strong></div>
                 <div>Conflict-Blocked Pending: <strong>{fullSyncPreview.counts?.conflictBlockedCommands || 0}</strong></div>
@@ -1167,7 +1181,9 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                   <div className="text-[11px] text-[var(--text-muted)]">
                     Members: <strong>{fullSyncPreview.counts?.memberCountWithPin ?? 0}</strong>
                     {' • '}Employees: <strong>{fullSyncPreview.counts?.employeeCountWithPin ?? 0}</strong>
+                    {' '}(DB total: {fullSyncPreview.counts?.totalEmployeesInDb ?? '?'})
                     {' • '}Trainers: <strong>{fullSyncPreview.counts?.trainerCountWithPin ?? 0}</strong>
+                    {' '}(DB total: {fullSyncPreview.counts?.totalTrainersInDb ?? '?'})
                   </div>
                 </div>
               </div>
