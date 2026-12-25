@@ -76,6 +76,7 @@ export default function BiometricCommandCenter({ branchId = '' }) {
   const [invQPreview, setInvQPreview] = useState(null);
   // Post-migration Full Sync preview modal
   const [fullSyncPreview, setFullSyncPreview] = useState(null);
+  const [selectedPilotPins, setSelectedPilotPins] = useState([]);
 
   // Command detail modal
   const [detailData, setDetailData] = useState(null);
@@ -196,6 +197,10 @@ export default function BiometricCommandCenter({ branchId = '' }) {
     try {
       const res = await biometricService.previewCommandCenterFullSync(targetDeviceId);
       setFullSyncPreview(res);
+      const defaults = (res.pilotCandidates || [])
+        .filter((c) => c.selectedByDefault)
+        .map((c) => c.pin);
+      setSelectedPilotPins(defaults);
     } catch (err) {
       setFeedback({ tone: 'danger', text: err.message || 'Could not preview full synchronization.' });
     } finally {
@@ -203,15 +208,25 @@ export default function BiometricCommandCenter({ branchId = '' }) {
     }
   };
 
+  const togglePilotPin = (pin) => {
+    setSelectedPilotPins((prev) =>
+      prev.includes(pin) ? prev.filter((p) => p !== pin) : [...prev, pin]
+    );
+  };
+
   const handleApplyFullSync = async (mode = 'PILOT') => {
     const targetDeviceId = fullSyncPreview?.device?._id;
     if (!targetDeviceId) return;
-    const label = mode === 'PILOT' ? 'cleanup + 10-user pilot batch' : 'cleanup + ALL necessary commands';
+    if (mode === 'PILOT' && selectedPilotPins.length === 0) {
+      setFeedback({ tone: 'warning', text: 'Select at least 1 pilot user before applying the pilot batch.' });
+      return;
+    }
+    const label = mode === 'PILOT' ? `cleanup + ${selectedPilotPins.length}-user pilot batch` : 'cleanup + ALL necessary commands';
     const confirmed = window.confirm(
       `Apply ${label} for ${fullSyncPreview.device.deviceName}?\n\n` +
         `• Supersedes ${fullSyncPreview.counts.obsoleteDeleteCommands + fullSyncPreview.counts.obsoleteUpdateCommands + fullSyncPreview.counts.duplicateCommands} obsolete/duplicate command(s)\n` +
-        `• Preserves ${fullSyncPreview.counts.protectedAdmins} protected admin(s) and skips ${fullSyncPreview.counts.identityConflicts} identity conflict(s)\n` +
-        `• Keeps the mutation queue ${fullSyncPreview.device.queuePaused ? 'PAUSED' : 'in its current state'} until you explicitly resume it`
+        `• Preserves ${fullSyncPreview.counts.protectedAdmins} protected admin(s) (incl. PINs 1 & 2) and skips ${fullSyncPreview.counts.identityConflicts} identity conflict(s)\n` +
+        `• Keeps all non-pilot pending commands HELD until full sync is approved`
     );
     if (!confirmed) return;
 
@@ -221,7 +236,8 @@ export default function BiometricCommandCenter({ branchId = '' }) {
       const res = await biometricService.applyCommandCenterFullSync(targetDeviceId, {
         branchId,
         mode,
-        pilotLimit: 10,
+        pilotLimit: selectedPilotPins.length || 10,
+        pilotPins: mode === 'PILOT' ? selectedPilotPins : [],
       });
       setFullSyncPreview(null);
       setFeedback({ tone: 'success', text: res.message || 'Full sync plan applied.' });
@@ -1168,8 +1184,93 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                 </div>
               )}
 
+              {fullSyncPreview.pilotProgress?.total > 0 && (
+                <div className="p-2.5 rounded border border-blue-200 bg-blue-50 text-[11.5px] text-blue-900 space-y-1">
+                  <div className="font-semibold">
+                    Pilot Batch Progress {fullSyncPreview.pilotProgress.latestBatchId ? `(${fullSyncPreview.pilotProgress.latestBatchId})` : ''}
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    <span>Total: <strong>{fullSyncPreview.pilotProgress.total}</strong></span>
+                    <span>Pending: <strong>{fullSyncPreview.pilotProgress.pending}</strong></span>
+                    <span>Sent: <strong>{fullSyncPreview.pilotProgress.sent}</strong></span>
+                    <span>Ack: <strong>{fullSyncPreview.pilotProgress.acknowledged}</strong></span>
+                    <span>Completed: <strong>{fullSyncPreview.pilotProgress.completed}</strong></span>
+                    <span className={fullSyncPreview.pilotProgress.failed > 0 ? 'text-red-700 font-semibold' : ''}>
+                      Failed: <strong>{fullSyncPreview.pilotProgress.failed}</strong>
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {fullSyncPreview.pilotCandidates?.length > 0 && (
+                <div className="border border-[var(--border-primary)] rounded overflow-hidden">
+                  <div className="px-3 py-2 bg-[var(--bg-elevated)] border-b border-[var(--border-primary)] flex items-center justify-between text-[11.5px]">
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      Proposed Pilot Users — Select verified users ({selectedPilotPins.length} selected; balanced VALID &amp; INVALID defaults)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedPilotPins(
+                          (fullSyncPreview.pilotCandidates || [])
+                            .filter((c) => c.selectedByDefault)
+                            .map((c) => c.pin)
+                        )
+                      }
+                      className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+                    >
+                      Reset default 10
+                    </button>
+                  </div>
+                  <div className="max-h-56 overflow-auto">
+                    <table className="w-full text-left text-[11px] border-collapse">
+                      <thead className="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] sticky top-0 text-[var(--text-secondary)]">
+                        <tr>
+                          <th className="py-1.5 px-2 w-7" />
+                          <th className="py-1.5 px-2">PIN</th>
+                          <th className="py-1.5 px-2">Name</th>
+                          <th className="py-1.5 px-2">Type</th>
+                          <th className="py-1.5 px-2">Command</th>
+                          <th className="py-1.5 px-2">Current Device State</th>
+                          <th className="py-1.5 px-2">Expected Group</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border-secondary)]">
+                        {fullSyncPreview.pilotCandidates.map((c) => {
+                          const checked = selectedPilotPins.includes(c.pin);
+                          return (
+                            <tr key={c.pin} className={checked ? 'bg-amber-50/50' : 'hover:bg-[var(--bg-elevated)]'}>
+                              <td className="py-1.5 px-2">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => togglePilotPin(c.pin)}
+                                />
+                              </td>
+                              <td className="py-1.5 px-2 font-mono font-medium">{c.pin}</td>
+                              <td className="py-1.5 px-2 font-medium">{c.name || '—'}</td>
+                              <td className="py-1.5 px-2">{c.subjectType}</td>
+                              <td className="py-1.5 px-2">
+                                {c.commandType}
+                                <span className="ml-1 text-[10px] text-[var(--text-muted)]">
+                                  ({c.action === 'REUSE_EXISTING' ? `reuse ${c.existingCommandId}` : 'new'})
+                                </span>
+                              </td>
+                              <td className="py-1.5 px-2 text-[var(--text-secondary)]">{c.currentDeviceState}</td>
+                              <td className={`py-1.5 px-2 font-semibold ${c.expectedLabel === 'VALID' ? 'text-emerald-700' : 'text-red-700'}`}>
+                                {c.expectedAccessGroup}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
               <div className="text-[11px] text-[var(--text-muted)]">
-                <strong>Pilot isolation:</strong> Clicking <em>Apply Cleanup + Pilot (10)</em> holds all other pending commands (<code>syncHold=true</code>), approves only 10 verified pilot commands (<code>pilotApproved=true</code>), keeps the queue <strong>PAUSED</strong>, and automatically stops dispatching once those 10 complete. Existing face/fingerprint enrollments and card/password credentials are preserved (<code>preserveCredentials=true</code>).
+                <strong>Safety guarantees:</strong> PINs <strong>1</strong> and <strong>2</strong> plus all elevated-privilege admins are blocked from auto-sync. Clicking <em>Apply Cleanup + Pilot</em> holds all other pending commands (<code>syncHold=true</code>), approves only the selected verified pilot users (<code>pilotApproved=true</code>), keeps the queue <strong>PAUSED</strong>, and stops dispatching automatically once complete.
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--border-secondary)]">
@@ -1182,11 +1283,11 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                 </button>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || selectedPilotPins.length === 0}
                   onClick={() => handleApplyFullSync('PILOT')}
                   className="min-h-[32px] px-3 rounded bg-amber-600 hover:bg-amber-700 text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
                 >
-                  Apply Cleanup + Pilot (10)
+                  Apply Cleanup + Pilot ({selectedPilotPins.length})
                 </button>
                 <button
                   type="button"

@@ -1505,10 +1505,11 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       .select('_id name clientId legacyMemberId biometricUserId biometricAccessDisabled branchId')
       .lean(),
     Employee.find({ tenantId, isDeleted: { $ne: true } })
-      .select('_id name employeeId biometricUserId status biometricAccessEnabled branchId')
+      .select('_id fullName employeeId legacyEmployeeId biometricUserId employmentStatus biometricAccessStatus branchId')
       .lean(),
     TrainerProfile.find({ tenantId, isDeleted: { $ne: true } })
-      .select('_id name employeeId biometricUserId status')
+      .populate('userId', 'name fullName')
+      .select('_id userId biometricUserId employmentStatus')
       .lean(),
     Membership.find({
       tenantId,
@@ -1520,9 +1521,9 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
     BiometricDeviceCommand.find({
       tenantId,
       deviceId: device._id,
-      status: { $in: ['PENDING', 'SENT', 'FAILED', 'EXPIRED'] },
+      status: { $in: ['PENDING', 'SENT', 'ACKNOWLEDGED', 'COMPLETED', 'FAILED', 'EXPIRED'] },
     })
-      .select('_id commandId commandType commandPayload targetPin status desiredAccessGroup accessControlAction metadata createdAt')
+      .select('_id commandId commandType commandPayload targetPin status desiredAccessGroup accessControlAction metadata createdAt acknowledgedAt errorMessage')
       .sort({ createdAt: -1 })
       .lean(),
   ]);
@@ -1568,21 +1569,24 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
   }
 
   for (const emp of employees) {
-    const pin = normPin(emp.biometricUserId || emp.employeeId);
+    const pin = normPin(emp.biometricUserId || emp.legacyEmployeeId || emp.employeeId);
     if (!pin) continue;
     employeeCountWithPin += 1;
+    const empName = String(emp.fullName || '').trim();
+    const empStatus = String(emp.employmentStatus || 'ACTIVE').toUpperCase();
+    const bioAccess = String(emp.biometricAccessStatus || '').toUpperCase();
     const empAllowed =
-      String(emp.status || 'ACTIVE').toUpperCase() === 'ACTIVE' &&
-      emp.biometricAccessEnabled !== false;
+      ['ACTIVE', 'ON_PROBATION', 'ACTIVE_NOTICE'].includes(empStatus) &&
+      !['DENIED', 'REVOKED', 'BLOCKED', 'SUSPENDED', 'DISABLED'].includes(bioAccess);
     const desired = {
       subjectType: 'EMPLOYEE',
       subjectId: String(emp._id),
       pin,
-      name: String(emp.name || '').trim(),
+      name: empName,
       desiredGroup: empAllowed ? validGrp : invalidGrp,
       desiredLabel: empAllowed ? 'VALID' : 'INVALID',
       desiredTz: empAllowed ? validTz : invalidTz,
-      reason: empAllowed ? 'ACTIVE_EMPLOYEE' : 'INACTIVE_EMPLOYEE',
+      reason: empAllowed ? `ACTIVE_EMPLOYEE (${empStatus})` : `INACTIVE_EMPLOYEE (${empStatus}/${bioAccess || 'DENIED'})`,
     };
     if (gymByPin.has(pin)) {
       const existing = gymByPin.get(pin);
@@ -1599,11 +1603,12 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
   }
 
   for (const tr of trainers) {
-    const pin = normPin(tr.biometricUserId || tr.employeeId);
+    const pin = normPin(tr.biometricUserId);
     if (!pin) continue;
+    const trName = String(tr.userId?.fullName || tr.userId?.name || '').trim();
     if (gymByPin.has(pin)) {
       const existing = gymByPin.get(pin);
-      if (existing.subjectType === 'EMPLOYEE' && namesReasonablyMatch(existing.name, tr.name)) {
+      if (existing.subjectType === 'EMPLOYEE' && namesReasonablyMatch(existing.name, trName)) {
         continue; // Same trainer linked to Employee record
       }
       if (existing.subjectId !== String(tr._id)) {
@@ -1611,19 +1616,19 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
           pin,
           type: 'TRAINER_PIN_CONFLICT',
           deviceName: '',
-          gymNames: [existing.name, String(tr.name || '').trim()],
-          reason: `PIN ${pin} collides between ${existing.subjectType} "${existing.name}" and TRAINER "${tr.name}".`,
+          gymNames: [existing.name, trName],
+          reason: `PIN ${pin} collides between ${existing.subjectType} "${existing.name}" and TRAINER "${trName}".`,
         });
       }
       continue;
     }
     trainerCountWithPin += 1;
-    const trAllowed = String(tr.status || 'ACTIVE').toUpperCase() === 'ACTIVE';
+    const trAllowed = String(tr.employmentStatus || 'ACTIVE').toUpperCase() === 'ACTIVE';
     gymByPin.set(pin, {
       subjectType: 'TRAINER',
       subjectId: String(tr._id),
       pin,
-      name: String(tr.name || '').trim(),
+      name: trName,
       desiredGroup: trAllowed ? validGrp : invalidGrp,
       desiredLabel: trAllowed ? 'VALID' : 'INVALID',
       desiredTz: trAllowed ? validTz : invalidTz,
@@ -1638,11 +1643,12 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
   const physicalByPin = new Map();
   const protectedAdmins = [];
 
+  const PROTECTED_RESERVED_PINS = new Set(['1', '2']);
   for (const u of discoveredUsers) {
     const pin = normPin(u.pin || u.biometricUserId);
     if (!pin) continue;
     const pri = Number(u.pri ?? u.privilege ?? 0);
-    const isAdmin = pri > 0 || u.isAdmin === true;
+    const isAdmin = pri > 0 || u.isAdmin === true || PROTECTED_RESERVED_PINS.has(pin);
     const entry = {
       pin,
       name: String(u.name || '').trim(),
@@ -1658,9 +1664,15 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
         pin,
         name: entry.name,
         pri,
+        reservedBlock: PROTECTED_RESERVED_PINS.has(pin),
         hasFace: entry.hasFace,
         hasFingerprint: entry.hasFingerprint,
       });
+    }
+  }
+  for (const rp of PROTECTED_RESERVED_PINS) {
+    if (!physicalByPin.has(rp) && !protectedAdmins.some((a) => a.pin === rp)) {
+      protectedAdmins.push({ pin: rp, name: 'Reserved Admin / Protected PIN', pri: 0, reservedBlock: true });
     }
   }
 
@@ -1790,6 +1802,67 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
     (c) => c.status === 'PENDING' && conflictPins.has(normPin(c.targetPin))
   );
 
+  // Build curated pilot candidates mixing BOTH VALID and INVALID access cases
+  const allCandidateEntries = [];
+  const seenCandPins = new Set();
+  const pushCandidate = (desired, action, existingCmd = null) => {
+    if (!desired || seenCandPins.has(desired.pin)) return;
+    if (protectedAdminPins.has(desired.pin) || conflictPins.has(desired.pin)) return;
+    seenCandPins.add(desired.pin);
+    const phys = physicalByPin.get(desired.pin) || null;
+    allCandidateEntries.push({
+      pin: desired.pin,
+      name: desired.name,
+      subjectType: desired.subjectType,
+      commandType: 'DATA_UPDATE_USERINFO',
+      action,
+      existingCommandId: existingCmd ? existingCmd.commandId : '',
+      existingCommandObjectId: existingCmd ? String(existingCmd._id) : '',
+      currentDeviceState: phys
+        ? `On device (Grp=${phys.grp !== null && !Number.isNaN(phys.grp) ? phys.grp : '?'}${phys.name ? `, "${phys.name}"` : ''})`
+        : 'Not in cached inventory',
+      expectedAccessGroup: `${desired.desiredLabel} (Grp=${desired.desiredGroup})`,
+      expectedLabel: desired.desiredLabel,
+      desiredGroup: desired.desiredGroup,
+      reason: desired.reason,
+      selectedByDefault: false,
+    });
+  };
+  for (const cmd of necessaryExistingCommands) {
+    const pin = normPin(cmd.targetPin);
+    if (!pin || conflictPins.has(pin)) continue;
+    pushCandidate(gymByPin.get(pin), 'REUSE_EXISTING', cmd);
+  }
+  for (const t of mutationTargets) {
+    pushCandidate(t, 'CREATE_NEW', null);
+  }
+
+  const validCands = allCandidateEntries.filter((c) => c.expectedLabel === 'VALID').slice(0, 15);
+  const invalidCands = allCandidateEntries.filter((c) => c.expectedLabel === 'INVALID').slice(0, 15);
+  const pilotCandidates = [];
+  const validDefaults = validCands.slice(0, 5);
+  const invalidDefaults = invalidCands.slice(0, 5);
+  for (const c of validDefaults) pilotCandidates.push({ ...c, selectedByDefault: true });
+  for (const c of invalidDefaults) pilotCandidates.push({ ...c, selectedByDefault: true });
+  for (const c of validCands.slice(5)) pilotCandidates.push(c);
+  for (const c of invalidCands.slice(5)) pilotCandidates.push(c);
+
+  // Pilot batch progress metrics across any previously approved pilot commands
+  const pilotCmds = existingCommands.filter((c) => c.metadata?.pilotApproved === true);
+  const pilotProgress = {
+    total: pilotCmds.length,
+    pending: pilotCmds.filter((c) => c.status === 'PENDING').length,
+    sent: pilotCmds.filter((c) => c.status === 'SENT').length,
+    acknowledged: pilotCmds.filter((c) => c.status === 'ACKNOWLEDGED').length,
+    completed: pilotCmds.filter((c) => c.status === 'COMPLETED').length,
+    failed: pilotCmds.filter((c) => c.status === 'FAILED').length,
+    latestBatchId: pilotCmds[0]?.metadata?.pilotBatchId || '',
+    failures: pilotCmds
+      .filter((c) => c.status === 'FAILED')
+      .slice(0, 10)
+      .map((c) => ({ pin: c.targetPin, commandId: c.commandId, error: c.errorMessage || '' })),
+  };
+
   return {
     device: {
       _id: String(device._id),
@@ -1828,11 +1901,16 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       employeeCountWithPin,
       trainerCountWithPin,
     },
+    pilotCandidates,
+    pilotProgress,
     protectedAdmins: protectedAdmins.slice(0, 50),
     identityConflicts: identityConflicts.slice(0, 50),
     extraDeviceUsers: extraDeviceUsers.slice(0, 50),
     _internal: {
       device,
+      gymByPin,
+      protectedAdminPins,
+      conflictPins,
       obsoleteDeleteCommands,
       obsoleteUpdateCommands,
       duplicateCommands,
@@ -1860,11 +1938,15 @@ async function applyFullSync({
   branchId = null,
   mode = 'PILOT',
   pilotLimit = 10,
+  pilotPins = [],
   actorUserId = null,
 }) {
   const plan = await buildFullSyncPlan({ tenantId, deviceId, branchId });
   const {
     device,
+    gymByPin,
+    protectedAdminPins,
+    conflictPins,
     obsoleteDeleteCommands,
     obsoleteUpdateCommands,
     duplicateCommands,
@@ -1935,15 +2017,25 @@ async function applyFullSync({
     );
     const heldCount = Number(holdRes?.modifiedCount ?? 0);
 
-    // 2. Approve up to `limit` pilot commands: reuse verified existing PENDING commands first,
-    //    then create missing ones only if needed to reach `limit`.
+    // 2. Approve selected pilot PINs (if manually specified), or balanced default candidates up to `limit`
+    const requestedPins = Array.isArray(pilotPins)
+      ? Array.from(new Set(pilotPins.map(normPin).filter((p) => p && !protectedAdminPins.has(p) && !conflictPins.has(p) && gymByPin.has(p))))
+      : [];
+    const selectedPins = requestedPins.length > 0
+      ? requestedPins
+      : plan.pilotCandidates.filter((c) => c.selectedByDefault).slice(0, limit).map((c) => c.pin);
+    const selectedPinSet = new Set(selectedPins);
+
     const pilotExistingIds = necessaryExistingCommands
-      .filter((c) => !conflictBlockedCommands.some((bc) => String(bc._id) === String(c._id)))
-      .slice(0, limit)
+      .filter((c) => selectedPinSet.has(normPin(c.targetPin)) && !conflictBlockedCommands.some((bc) => String(bc._id) === String(c._id)))
       .map((c) => c._id);
 
     let pilotReusedCount = 0;
+    const reusedPinSet = new Set();
     if (pilotExistingIds.length > 0) {
+      for (const c of necessaryExistingCommands) {
+        if (pilotExistingIds.some((id) => String(id) === String(c._id))) reusedPinSet.add(normPin(c.targetPin));
+      }
       const approveRes = await BiometricDeviceCommand.updateMany(
         { _id: { $in: pilotExistingIds }, tenantId, status: 'PENDING' },
         {
@@ -1957,8 +2049,9 @@ async function applyFullSync({
       pilotReusedCount = Number(approveRes?.modifiedCount ?? 0);
     }
 
-    const needNew = Math.max(0, limit - pilotReusedCount);
-    const newTargets = mutationTargets.slice(0, needNew);
+    const newTargets = selectedPins
+      .filter((p) => !reusedPinSet.has(p) && gymByPin.has(p))
+      .map((p) => gymByPin.get(p));
     const docsToInsert = [];
     for (let i = 0; i < newTargets.length; i += 1) {
       const t = newTargets[i];

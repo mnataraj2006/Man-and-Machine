@@ -1054,12 +1054,14 @@ const applyCommandCenterFullSyncHandler = async (req, res) => {
     const branchId = req.body?.branchId || null;
     const mode = req.body?.mode || 'PILOT';
     const pilotLimit = req.body?.pilotLimit || 10;
+    const pilotPins = Array.isArray(req.body?.pilotPins) ? req.body.pilotPins : [];
     const data = await commandCenterService.applyFullSync({
       tenantId,
       deviceId: req.params.id,
       branchId,
       mode,
       pilotLimit,
+      pilotPins,
       actorUserId: req.user?._id || null,
     });
     res.json({ success: true, ...data });
