@@ -25,14 +25,16 @@ const STATUS_FILTERS = [
 function classifyRow(u, quarantinedSet) {
   const pin = String(u.pin || u.biometricUserId || '').trim();
   if (quarantinedSet.has(pin)) return 'QUARANTINED';
-  const raw = String(u.reconciliationStatus || u.matchStatus || u.status || '').toUpperCase();
-  if (raw.includes('CONFLICT')) return 'CONFLICT';
+  const raw = String(u.classification || u.reconciliationStatus || u.matchStatus || '').toUpperCase();
+  if (raw === 'PIN_CONFLICT' || raw.includes('CONFLICT')) return 'CONFLICT';
   if (raw.includes('MISMATCH')) return 'ACCESS_MISMATCH';
-  if (raw.includes('DEVICE_ONLY') || raw.includes('ORPHAN') || (!u.memberName && !u.clientProfileId && !u.employeeId && pin)) {
+  if (raw === 'LINKED_MEMBER' || raw === 'LINKED_EMPLOYEE' || raw === 'PROTECTED_ADMIN') return 'MATCHED';
+  if (raw === 'UNLINKED_DEVICE_USER' || raw === 'DELETED_OWNER' || raw.includes('DEVICE_ONLY') || raw.includes('ORPHAN')) {
     return 'DEVICE_ONLY';
   }
   if (raw.includes('GYMOS_ONLY') || raw.includes('MISSING_ON_DEVICE')) return 'GYMOS_ONLY';
-  return 'MATCHED';
+  if (u.linkedEntity?.name) return 'MATCHED';
+  return 'DEVICE_ONLY';
 }
 
 const CLASS_BADGE = {
@@ -68,13 +70,15 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
   const [notice, setNotice] = useState('');
 
   const [rawUsers, setRawUsers] = useState([]);
+  const [totalDeviceUsers, setTotalDeviceUsers] = useState(0);
+  const [pendingQuery, setPendingQuery] = useState(false);
   const [lastVerifiedAt, setLastVerifiedAt] = useState(null);
   const [search, setSearch] = useState('');
   const [filterClass, setFilterClass] = useState('ALL');
   const [sortBy, setSortBy] = useState('pin'); // 'pin' | 'name' | 'group' | 'status'
   const [sortDir, setSortDir] = useState('asc');
   const [page, setPage] = useState(1);
-  const pageSize = 25;
+  const pageSize = 100;
   const [selectedPins, setSelectedPins] = useState([]);
 
   const [historyModal, setHistoryModal] = useState(null); // { pin, loading, commands }
@@ -96,40 +100,58 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
     [quarantinedItems]
   );
 
-  const loadInventory = useCallback(async (devId) => {
+  const loadInventory = useCallback(async (devId, { silent = false, targetPage = 1 } = {}) => {
     const id = devId || selectedDeviceId;
     if (!id) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError('');
     try {
-      const res = await biometricService.getDeviceUsers(id, { limit: 5000 });
+      const res = await biometricService.getDeviceUsers(id, {
+        page: targetPage,
+        limit: pageSize,
+        ...(search.trim() ? { search: search.trim() } : {}),
+      });
       const list = res.users || res.items || res.records || res.candidates || [];
       setRawUsers(Array.isArray(list) ? list : []);
-      setLastVerifiedAt(res.lastFetchedAt || res.lastVerifiedAt || res.fetchedAt || null);
-      setSelectedPins([]);
-      setPage(1);
+      setTotalDeviceUsers(Number(res.total ?? list.length));
+      setLastVerifiedAt(res.device?.lastInventoryFetchedAt || res.lastFetchedAt || res.lastVerifiedAt || res.fetchedAt || null);
+      setPendingQuery(Boolean(res.device?.pendingQuery));
+      if (!silent) setSelectedPins([]);
     } catch (err) {
-      setError(err.message || 'Could not load physical device user inventory.');
-      setRawUsers([]);
+      if (!silent) {
+        setError(err.message || 'Could not load physical device user inventory.');
+        setRawUsers([]);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, [selectedDeviceId]);
+  }, [selectedDeviceId, pageSize, search]);
 
   useEffect(() => {
-    if (selectedDeviceId) loadInventory(selectedDeviceId);
-  }, [selectedDeviceId, loadInventory]);
+    if (selectedDeviceId) loadInventory(selectedDeviceId, { targetPage: page });
+  }, [selectedDeviceId, page, loadInventory]);
+
+  // Auto-refresh while read-only DATA_QUERY_USERINFO fetch is awaiting device response
+  useEffect(() => {
+    if (!pendingQuery || !selectedDeviceId) return undefined;
+    const timer = setInterval(() => {
+      loadInventory(selectedDeviceId, { silent: true, targetPage: page });
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [pendingQuery, selectedDeviceId, page, loadInventory]);
 
   const enrichedRows = useMemo(() => {
     return rawUsers.map((u) => {
       const pin = String(u.pin || u.biometricUserId || '').trim();
       const cls = classifyRow(u, quarantinedSet);
+      const linked = u.linkedEntity || null;
       return {
         ...u,
         _pin: pin,
         _class: cls,
         _deviceName: u.deviceUserName || u.nameOnDevice || u.name || '',
-        _linkedName: u.memberName || u.employeeName || u.matchedName || '',
+        _linkedName: linked?.name || u.memberName || u.employeeName || u.matchedName || '',
+        _linkedType: linked?.type || '',
         _deviceGroup: u.deviceAccessGroup ?? u.accessGroup ?? u.group ?? null,
         _expectedGroup: u.expectedAccessGroup ?? u.desiredAccessGroup ?? null,
       };
@@ -160,9 +182,9 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
     else { setSortBy(col); setSortDir('asc'); }
   };
 
-  const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil((totalDeviceUsers || filteredRows.length) / pageSize));
   const safePage = Math.min(page, totalPages);
-  const pageRows = filteredRows.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const pageRows = filteredRows;
 
   const allFilteredSelected = filteredRows.length > 0 && filteredRows.every((r) => !r._pin || selectedPins.includes(r._pin));
 
@@ -295,7 +317,13 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
             ))}
           </select>
           <span className="text-[11.5px] text-[var(--text-muted)]">
-            Last verified: <strong>{fmtTime(lastVerifiedAt || activeDevice?.lastSyncedAt)}</strong>
+            <strong>{totalDeviceUsers.toLocaleString()}</strong> user(s) · Last verified:{' '}
+            <strong>{fmtTime(lastVerifiedAt || activeDevice?.lastSyncedAt)}</strong>
+            {pendingQuery && (
+              <span className="ml-2 px-1.5 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 text-[10.5px] font-medium">
+                Receiving inventory…
+              </span>
+            )}
           </span>
         </div>
 
@@ -447,7 +475,16 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
                     </td>
                     <td className="py-2 px-3 font-mono font-semibold">{u._pin || '—'}</td>
                     <td className="py-2 px-3">{u._deviceName || '—'}</td>
-                    <td className="py-2 px-3">{u._linkedName || <span className="text-[var(--text-muted)]">Unlinked</span>}</td>
+                    <td className="py-2 px-3">
+                      {u._linkedName ? (
+                        <div>
+                          <div className="font-medium text-[var(--text-primary)]">{u._linkedName}</div>
+                          {u._linkedType && <div className="text-[10.5px] text-[var(--text-muted)]">{u._linkedType}</div>}
+                        </div>
+                      ) : (
+                        <span className="text-[var(--text-muted)]">Unlinked</span>
+                      )}
+                    </td>
                     <td className="py-2 px-3 font-mono text-[11px] text-[var(--text-secondary)]">
                       {u._deviceGroup ?? '—'} / {u._expectedGroup ?? '—'}
                     </td>
@@ -519,7 +556,7 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
 
         <div className="px-4 py-2.5 border-t border-[var(--border-secondary)] flex items-center justify-between text-[12px] text-[var(--text-muted)]">
           <span>
-            Page {safePage} of {totalPages} ({filteredRows.length.toLocaleString()} users{selectedPins.length > 0 ? ` · ${selectedPins.length} selected` : ''})
+            Page {safePage} of {totalPages} ({totalDeviceUsers.toLocaleString()} total{selectedPins.length > 0 ? ` · ${selectedPins.length} selected` : ''})
           </span>
           <div className="flex items-center gap-1.5">
             <button
