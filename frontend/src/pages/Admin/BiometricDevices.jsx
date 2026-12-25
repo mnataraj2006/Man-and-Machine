@@ -187,15 +187,17 @@ export default function BiometricDevices({ onNavigate = null }) {
 
   // Keep effectiveTab compatible with existing data-loading hooks & render blocks
   const activeTab =
-    primaryTab === 'users-enrollment'
-      ? usersSection
-      : primaryTab === 'diagnostics'
-        ? diagSection === 'health'
-          ? 'diagnostics'
-          : diagSection
-        : rawTab === 'attendance'
-          ? 'attendance'
-          : 'devices';
+    primaryTab === 'command-center'
+      ? 'command-center'
+      : primaryTab === 'users-enrollment'
+        ? usersSection
+        : primaryTab === 'diagnostics'
+          ? diagSection === 'health'
+            ? 'diagnostics'
+            : diagSection
+          : rawTab === 'attendance'
+            ? 'attendance'
+            : 'devices';
 
   const resolvedEnrollmentSub =
     rawTab === 'manual'

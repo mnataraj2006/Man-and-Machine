@@ -432,82 +432,60 @@ class BiometricService {
     URL.revokeObjectURL(blobUrl);
   }
 
-  async getCommandCenterOverview(branchId = '') {
+  getCommandCenterOverview(branchId = '') {
     const qs = branchId && branchId !== 'ALL' ? `?branchId=${encodeURIComponent(branchId)}` : '';
-    const response = await fetch(`${API_BASE_URL}/biometric/command-center/overview${qs}`, {
-      headers: this.getAuthHeaders(),
-    });
-    return this.handleResponse(response);
+    return this.request(`/command-center/overview${qs}`);
   }
 
-  async listCommandCenterCommands(params = {}) {
+  listCommandCenterCommands(params = {}) {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
       if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
     });
-    const response = await fetch(`${API_BASE_URL}/biometric/command-center/commands?${qs.toString()}`, {
-      headers: this.getAuthHeaders(),
-    });
-    return this.handleResponse(response);
+    return this.request(`/command-center/commands${qs.toString() ? `?${qs.toString()}` : ''}`);
   }
 
-  async getCommandCenterDetail(id) {
-    const response = await fetch(`${API_BASE_URL}/biometric/command-center/commands/${encodeURIComponent(id)}`, {
-      headers: this.getAuthHeaders(),
-    });
-    return this.handleResponse(response);
+  getCommandCenterDetail(id) {
+    return this.request(`/command-center/commands/${encodeURIComponent(id)}`);
   }
 
-  async listCommandCenterQuarantine() {
-    const response = await fetch(`${API_BASE_URL}/biometric/command-center/quarantine`, {
-      headers: this.getAuthHeaders(),
-    });
-    return this.handleResponse(response);
+  listCommandCenterQuarantine() {
+    return this.request('/command-center/quarantine');
   }
 
-  async reconcileCommandCenterQueue(payload = {}) {
-    const response = await fetch(`${API_BASE_URL}/biometric/command-center/reconcile-queue`, {
+  reconcileCommandCenterQueue(payload = {}) {
+    return this.request('/command-center/reconcile-queue', {
       method: 'POST',
-      headers: this.getAuthHeaders(),
       body: JSON.stringify(payload),
     });
-    return this.handleResponse(response);
   }
 
-  async retryCommandCenterCommands(payload = {}) {
-    const response = await fetch(`${API_BASE_URL}/biometric/command-center/commands/retry`, {
+  retryCommandCenterCommands(payload = {}) {
+    return this.request('/command-center/commands/retry', {
       method: 'POST',
-      headers: this.getAuthHeaders(),
       body: JSON.stringify(payload),
     });
-    return this.handleResponse(response);
   }
 
-  async cancelCommandCenterCommands(payload = {}) {
-    const response = await fetch(`${API_BASE_URL}/biometric/command-center/commands/cancel`, {
+  cancelCommandCenterCommands(payload = {}) {
+    return this.request('/command-center/commands/cancel', {
       method: 'POST',
-      headers: this.getAuthHeaders(),
       body: JSON.stringify(payload),
     });
-    return this.handleResponse(response);
   }
 
-  async reconcileCommandCenterQuarantine(payload = {}) {
-    const response = await fetch(`${API_BASE_URL}/biometric/command-center/quarantine/reconcile`, {
+  reconcileCommandCenterQuarantine(payload = {}) {
+    return this.request('/command-center/quarantine/reconcile', {
       method: 'POST',
-      headers: this.getAuthHeaders(),
       body: JSON.stringify(payload),
     });
-    return this.handleResponse(response);
   }
 
-  async setCommandCenterQueuePaused(deviceId, paused) {
-    const response = await fetch(`${API_BASE_URL}/biometric/command-center/devices/${encodeURIComponent(deviceId)}/queue-state`, {
+  setCommandCenterQueuePaused(deviceId, paused) {
+    return this.request(`/command-center/devices/${encodeURIComponent(deviceId)}/queue-state`, {
       method: 'POST',
-      headers: this.getAuthHeaders(),
       body: JSON.stringify({ paused: Boolean(paused) }),
     });
-    return this.handleResponse(response);
   }
 }
 

@@ -57,6 +57,8 @@ export default function BiometricCommandCenter({ branchId = '' }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState(null); // { tone, text }
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
+  const [overviewError, setOverviewError] = useState('');
 
   // Command Explorer filters
   const [cmdDevice, setCmdDevice] = useState('ALL');
@@ -74,8 +76,10 @@ export default function BiometricCommandCenter({ branchId = '' }) {
     try {
       const res = await biometricService.getCommandCenterOverview(branchId);
       setOverview(res);
+      setOverviewError('');
+      setLastUpdatedAt(new Date());
     } catch (err) {
-      setFeedback({ tone: 'danger', text: err.message || 'Failed to load Command Center overview.' });
+      setOverviewError(err.message || 'Failed to load Command Center overview.');
     }
   }, [branchId]);
 
@@ -265,13 +269,12 @@ export default function BiometricCommandCenter({ branchId = '' }) {
     }
   };
 
-  const counts = overview?.counts || {
-    total: 0, pending: 0, sent: 0, acknowledged: 0, completed: 0, failed: 0, cancelled: 0, superseded: 0, quarantinedIds: 0,
-  };
-  const tp = overview?.throughput || { commandsPerMinute: 0, estimatedRemainingMinutes: null, recentCompleted15m: 0 };
+  const counts = overview?.counts || null;
+  const tp = overview?.throughput || null;
   const devices = overview?.devices || [];
   const batches = overview?.batches || [];
   const dispatched = overview?.dispatched || [];
+  const fmtMetric = (v) => (counts ? Number(v || 0).toLocaleString() : '—');
 
   return (
     <div className="space-y-4">
@@ -280,8 +283,8 @@ export default function BiometricCommandCenter({ branchId = '' }) {
         <div className="flex items-center gap-1.5">
           {[
             { id: 'overview', label: 'Live Overview' },
-            { id: 'commands', label: `Command Explorer (${counts.total.toLocaleString()})` },
-            { id: 'quarantine', label: `Quarantine (${counts.quarantinedIds})` },
+            { id: 'commands', label: `Command Explorer${counts ? ` (${counts.total.toLocaleString()})` : ''}` },
+            { id: 'quarantine', label: `Quarantine${counts ? ` (${counts.quarantinedIds})` : ''}` },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -308,7 +311,7 @@ export default function BiometricCommandCenter({ branchId = '' }) {
             <Wrench className="w-3.5 h-3.5" />
             Optimize Queue
           </button>
-          {counts.failed > 0 && (
+          {counts && counts.failed > 0 && (
             <button
               type="button"
               disabled={busy}
@@ -330,6 +333,18 @@ export default function BiometricCommandCenter({ branchId = '' }) {
           </button>
         </div>
       </div>
+
+      {overviewError && (
+        <div className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 flex items-start justify-between gap-2 text-[12.5px] text-red-800">
+          <span>
+            <strong>Unable to refresh Command Center data:</strong> {overviewError}
+            {overview ? ' Showing last loaded snapshot.' : ''}
+          </span>
+          <button type="button" onClick={() => setOverviewError('')} className="cursor-pointer opacity-70 hover:opacity-100">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {feedback && (
         <div
@@ -354,18 +369,18 @@ export default function BiometricCommandCenter({ branchId = '' }) {
           {/* Compact KPI Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 border border-[var(--border-primary)] rounded-lg bg-[var(--bg-card)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] overflow-hidden">
             {[
-              { label: 'Total', val: counts.total },
-              { label: 'Pending', val: counts.pending },
-              { label: 'Sent (Awaiting Ack)', val: counts.sent, cls: counts.sent > 0 ? 'text-blue-600' : '' },
-              { label: 'Acknowledged', val: counts.acknowledged + counts.completed, cls: 'text-emerald-600' },
-              { label: 'Failed', val: counts.failed, cls: counts.failed > 0 ? 'text-red-600' : '' },
-              { label: 'Cancelled / Dup', val: counts.cancelled + counts.superseded },
-              { label: 'Quarantined IDs', val: counts.quarantinedIds, cls: counts.quarantinedIds > 0 ? 'text-amber-600' : '' },
+              { label: 'Total', val: counts?.total },
+              { label: 'Pending', val: counts?.pending },
+              { label: 'Sent (Awaiting Ack)', val: counts?.sent, cls: counts?.sent > 0 ? 'text-blue-600' : '' },
+              { label: 'Acknowledged', val: counts ? counts.acknowledged + counts.completed : null, cls: 'text-emerald-600' },
+              { label: 'Failed', val: counts?.failed, cls: counts?.failed > 0 ? 'text-red-600' : '' },
+              { label: 'Cancelled / Dup', val: counts ? counts.cancelled + counts.superseded : null },
+              { label: 'Quarantined IDs', val: counts?.quarantinedIds, cls: counts?.quarantinedIds > 0 ? 'text-amber-600' : '' },
             ].map((item) => (
               <div key={item.label} className="px-3.5 py-3">
                 <div className="text-[11px] font-medium text-[var(--text-muted)] truncate">{item.label}</div>
                 <div className={`text-[19px] font-semibold tabular-nums leading-tight mt-0.5 text-[var(--text-primary)] ${item.cls || ''}`}>
-                  {Number(item.val || 0).toLocaleString()}
+                  {fmtMetric(item.val)}
                 </div>
               </div>
             ))}
@@ -375,19 +390,24 @@ export default function BiometricCommandCenter({ branchId = '' }) {
           <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
               <div className="font-semibold text-[var(--text-primary)]">
-                Queue Progress: {overview?.progressPct ?? 0}%
+                Queue Progress: {overview ? `${overview.progressPct}%` : '—'}
                 <span className="ml-2 font-normal text-[var(--text-muted)]">
-                  ({overview?.remaining ?? 0} remaining)
+                  ({overview ? `${overview.remaining} remaining` : loading ? 'loading…' : 'unavailable'})
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-4 text-[12px] text-[var(--text-secondary)]">
-                <span>Speed: <strong>{tp.commandsPerMinute}</strong> cmd/min (15m avg)</span>
-                <span>Avg ack: <strong>{tp.avgAckSeconds != null ? `${tp.avgAckSeconds}s` : '—'}</strong></span>
-                <span>Oldest pending: <strong>{tp.oldestPendingMinutes != null ? `${tp.oldestPendingMinutes}m` : '—'}</strong></span>
+                <span>Speed: <strong>{tp ? tp.commandsPerMinute : '—'}</strong> cmd/min (15m avg)</span>
+                <span>Avg ack: <strong>{tp?.avgAckSeconds != null ? `${tp.avgAckSeconds}s` : '—'}</strong></span>
+                <span>Oldest pending: <strong>{tp?.oldestPendingMinutes != null ? `${tp.oldestPendingMinutes}m` : '—'}</strong></span>
                 <span className="inline-flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                  ETA: <strong>{fmtEta(tp.estimatedRemainingMinutes)}</strong>
+                  ETA: <strong>{tp ? fmtEta(tp.estimatedRemainingMinutes) : '—'}</strong>
                 </span>
+                {lastUpdatedAt && (
+                  <span className="text-[11px] text-[var(--text-muted)]">
+                    Updated {lastUpdatedAt.toLocaleTimeString('en-IN')}
+                  </span>
+                )}
               </div>
             </div>
             <div className="w-full h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
@@ -439,7 +459,9 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                 Device Queue &amp; Heartbeat Status ({devices.length})
               </div>
               {devices.length === 0 ? (
-                <div className="p-6 text-center text-[12.5px] text-[var(--text-muted)]">No biometric devices registered.</div>
+                <div className="p-6 text-center text-[12.5px] text-[var(--text-muted)]">
+                  {loading && !overview ? 'Loading registered devices…' : overviewError && !overview ? 'Device status unavailable.' : 'No biometric devices registered.'}
+                </div>
               ) : (
                 <div className="divide-y divide-[var(--border-secondary)]">
                   {devices.map((d) => (
