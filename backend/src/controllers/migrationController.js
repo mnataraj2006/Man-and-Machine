@@ -2128,6 +2128,120 @@ exports.listFailedRecords = async (req, res) => {
     const pageNum = Math.max(1, Number(page) || 1);
     const skip = (pageNum - 1) * pageSize;
 
+    // Dynamically revalidate stale retryEligible:false records against live MongoDB
+    // quarantine reservations and parent ClientProfiles so cleared blockers immediately
+    // become selectable and retry-eligible without requiring manual flags reset.
+    const staleBlocked = await MigrationStagingRecord.find({
+      sessionId: session._id,
+      tenantId,
+      executionStatus: 'FAILED',
+      validationStatus: 'VALID',
+      retryEligible: false,
+    })
+      .select('_id category executionError normalizedData.legacyMemberId normalizedData.memberRef normalizedData.biometricPin')
+      .lean();
+
+    if (staleBlocked.length > 0) {
+      const IdentityReservation = mongoose.models.IdentityReservation || require('../models/IdentityReservation');
+      const [qDocs, failedMembers] = await Promise.all([
+        IdentityReservation.find({ tenantId, status: 'QUARANTINED' }).select('numericId').lean(),
+        MigrationStagingRecord.find({
+          sessionId: session._id,
+          tenantId,
+          category: { $in: ['MEMBERS', 'ACTIVE_MEMBERS', 'ALL_MEMBERS'] },
+          executionStatus: 'FAILED',
+          validationStatus: 'VALID',
+        })
+          .select('normalizedData.legacyMemberId normalizedData.biometricPin')
+          .lean(),
+      ]);
+      const quarantinedPins = new Set(qDocs.map((q) => String(q.numericId || '').trim()).filter(Boolean));
+      const recoverableParentRefs = new Set();
+      for (const fm of failedMembers) {
+        const lid = String(fm.normalizedData?.legacyMemberId || '').trim();
+        const pin = String(fm.normalizedData?.biometricPin || '').trim();
+        if ((lid && !quarantinedPins.has(lid)) || (pin && !quarantinedPins.has(pin))) {
+          if (lid) recoverableParentRefs.add(lid.toUpperCase());
+          if (pin) recoverableParentRefs.add(pin.toUpperCase());
+        }
+      }
+
+      const depRefs = staleBlocked
+        .map((r) => String(r.normalizedData?.legacyMemberId || r.normalizedData?.memberRef || '').trim())
+        .filter(Boolean);
+      const liveProfiles = depRefs.length > 0
+        ? await ClientProfile.find({
+            tenantId,
+            $or: [{ legacyMemberId: { $in: depRefs } }, { clientId: { $in: depRefs } }],
+          })
+            .select('legacyMemberId clientId')
+            .lean()
+        : [];
+      const liveRefSet = new Set();
+      for (const lp of liveProfiles) {
+        if (lp.legacyMemberId) liveRefSet.add(String(lp.legacyMemberId).trim().toUpperCase());
+        if (lp.clientId) liveRefSet.add(String(lp.clientId).trim().toUpperCase());
+      }
+
+      const reenableOps = [];
+      for (const sb of staleBlocked) {
+        const errText = String(sb.executionError || '');
+        const lid = String(sb.normalizedData?.legacyMemberId || sb.normalizedData?.memberRef || '').trim();
+        const pin = String(sb.normalizedData?.biometricPin || '').trim();
+
+        if (/QUARANTINED_BIOMETRIC_ID/i.test(errText)) {
+          const stillQuarantined = (lid && quarantinedPins.has(lid)) || (pin && quarantinedPins.has(pin));
+          if (!stillQuarantined) {
+            reenableOps.push({
+              updateOne: {
+                filter: { _id: sb._id, tenantId },
+                update: {
+                  $set: {
+                    retryEligible: true,
+                    executionError: 'Quarantine cleared — ready to retry.',
+                    suggestedResolution: 'Run Recover Failed Migration to import this member with original ID/PIN.',
+                  },
+                },
+              },
+            });
+          }
+        } else if (/Waiting for parent member recovery|member not found/i.test(errText)) {
+          const refUpper = lid.toUpperCase();
+          if (refUpper && liveRefSet.has(refUpper)) {
+            reenableOps.push({
+              updateOne: {
+                filter: { _id: sb._id, tenantId },
+                update: {
+                  $set: {
+                    retryEligible: true,
+                    executionError: 'Parent member now exists — ready to retry.',
+                    suggestedResolution: 'Run Recover Failed Migration to link this record to its recovered parent.',
+                  },
+                },
+              },
+            });
+          } else if (refUpper && recoverableParentRefs.has(refUpper)) {
+            reenableOps.push({
+              updateOne: {
+                filter: { _id: sb._id, tenantId },
+                update: {
+                  $set: {
+                    retryEligible: true,
+                    executionError: 'Parent member is now eligible — run Recover Failed Migration.',
+                    suggestedResolution: 'Recover parent member and dependent records together.',
+                  },
+                },
+              },
+            });
+          }
+        }
+      }
+
+      if (reenableOps.length > 0) {
+        await MigrationStagingRecord.bulkWrite(reenableOps, { ordered: false });
+      }
+    }
+
     const [records, total, allEligibleDocs] = await Promise.all([
       MigrationStagingRecord.find(filter).sort({ rowIndex: 1 }).skip(skip).limit(pageSize).lean(),
       MigrationStagingRecord.countDocuments(filter),
