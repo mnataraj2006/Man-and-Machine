@@ -3039,6 +3039,10 @@ const handleAdmsOperLog = async (
       biometricUserId: pin,
       name: nameMatch ? nameMatch[1].trim() : (prevDiscovered?.name || ''),
       privilege: priMatch ? priMatch[1].trim() : (prevDiscovered?.privilege || '0'),
+      accessGroup: grpMatch && grpMatch[1].trim() !== '' && Number.isFinite(Number(grpMatch[1].trim()))
+        ? Number(grpMatch[1].trim())
+        : (prevDiscovered?.accessGroup ?? null),
+      timezone: tzMatch ? tzMatch[1].trim() : (prevDiscovered?.timezone || ''),
       faceEnrolled: Boolean(prevDiscovered?.faceEnrolled),
       fingerprintEnrolled: Boolean(prevDiscovered?.fingerprintEnrolled),
       firstSeenAt: prevDiscovered?.firstSeenAt || prevDiscovered?.seenAt || nowSeen,

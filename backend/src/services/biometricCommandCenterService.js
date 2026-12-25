@@ -1127,8 +1127,33 @@ async function executeDeviceUsersAction({
   let queuedCount = 0;
   let skippedCount = 0;
 
+  const discoveredByPin = new Map(
+    (device.discoveredUsers || []).map((u) => [String(u.biometricUserId || '').trim(), u])
+  );
+  const namesShareToken = (a, b) => {
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((t) => t.length >= 2);
+    const ta = norm(a);
+    const tb = norm(b);
+    if (ta.length === 0 || tb.length === 0) return true;
+    const ca = ta.join('');
+    const cb = tb.join('');
+    if (ca.includes(cb) || cb.includes(ca)) return true;
+    const setB = new Set(tb);
+    return ta.some((t) => setB.has(t));
+  };
+
   for (const pin of cleanPins) {
     const owner = ownerByPin.get(pin);
+    const devUser = discoveredByPin.get(pin);
+    if (
+      (cleanAction === 'GRANT_ACCESS' || cleanAction === 'SYNC_USER') &&
+      owner?.name &&
+      devUser?.name &&
+      !namesShareToken(devUser.name, owner.name)
+    ) {
+      skippedCount += 1;
+      continue;
+    }
     const safeName = String(owner?.name || `User ${pin}`).replace(/[\t\r\n]/g, ' ').trim().slice(0, 48);
     // Supersede any existing PENDING DATA_UPDATE_USERINFO for the same {deviceId, pin}
     await BiometricDeviceCommand.updateMany(

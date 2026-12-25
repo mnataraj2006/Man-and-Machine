@@ -251,6 +251,8 @@ const biometricDeviceSchema = new mongoose.Schema(
           biometricUserId: { type: String, trim: true, required: true },
           name: { type: String, trim: true, default: '' },
           privilege: { type: String, trim: true, default: '0' },
+          accessGroup: { type: Number, default: null },
+          timezone: { type: String, trim: true, default: '' },
           faceEnrolled: { type: Boolean, default: null },
           fingerprintEnrolled: { type: Boolean, default: null },
           firstSeenAt: { type: Date, default: Date.now },

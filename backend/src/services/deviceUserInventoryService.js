@@ -6,6 +6,7 @@ const BiometricEnrollment = require('../models/BiometricEnrollment');
 const BiometricUserMapping = require('../models/BiometricUserMapping');
 const ClientProfile = require('../models/ClientProfile');
 const Employee = require('../models/Employee');
+const Membership = require('../models/Membership');
 const MigrationStagingRecord = require('../models/MigrationStagingRecord');
 const PlatformAuditLog = require('../models/PlatformAuditLog');
 const biometricDeviceService = require('./biometricDeviceService');
@@ -55,6 +56,7 @@ const getReconciledDeviceUsers = async ({
     pendingQueryCmd,
     stagedEmployees,
     auditLogs,
+    activeMemberships,
   ] = await Promise.all([
     ClientProfile.find({ tenantId })
       .select('_id name fullName clientId legacyMemberId phone isDeleted status')
@@ -108,7 +110,34 @@ const getReconciledDeviceUsers = async ({
       .sort({ createdAt: -1 })
       .limit(200)
       .lean(),
+    Membership.find({
+      tenantId,
+      status: 'ACTIVE',
+      endDate: { $gte: new Date() },
+    })
+      .select('clientProfileId status endDate')
+      .lean(),
   ]);
+
+  const activeMemberIds = new Set(activeMemberships.map((m) => String(m.clientProfileId)).filter(Boolean));
+  const validGroupId = Number(device?.accessGroupConfig?.validGroupId ?? 1);
+  const invalidGroupId = Number(device?.accessGroupConfig?.invalidGroupId ?? 2);
+  const namesShareToken = (a, b) => {
+    const norm = (s) =>
+      String(s || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((t) => t.length >= 2);
+    const ta = norm(a);
+    const tb = norm(b);
+    if (ta.length === 0 || tb.length === 0) return true;
+    const ca = ta.join('');
+    const cb = tb.join('');
+    if (ca.includes(cb) || cb.includes(ca)) return true;
+    const setB = new Set(tb);
+    return ta.some((t) => setB.has(t));
+  };
 
   const clientById = new Map(clients.map((c) => [String(c._id), c]));
   const clientByClientId = new Map();
@@ -292,15 +321,50 @@ const getReconciledDeviceUsers = async ({
       classification !== 'LINKED_MEMBER' &&
       classification !== 'LINKED_EMPLOYEE';
 
+    const linkedEntity = activeOwners[0] || deletedOwners[0] || null;
+    const devDisplayName = String(u.name || provHit?.name || deletedOwners[0]?.name || '').trim() || 'Unnamed Device User';
+    const identityDiscrepancy = Boolean(
+      activeOwners.length === 1 &&
+      u.name &&
+      activeOwners[0].name &&
+      !namesShareToken(u.name, activeOwners[0].name)
+    );
+    const deviceAccessGroup =
+      u.accessGroup !== null && u.accessGroup !== undefined && Number.isFinite(Number(u.accessGroup))
+        ? Number(u.accessGroup)
+        : null;
+    let expectedAccessGroup = null;
+    if (activeOwners.length === 1) {
+      if (activeOwners[0].type === 'EMPLOYEE') {
+        expectedAccessGroup = validGroupId;
+      } else if (activeOwners[0].type === 'MEMBER') {
+        expectedAccessGroup = activeMemberIds.has(String(activeOwners[0].id)) ? validGroupId : invalidGroupId;
+      }
+    } else if (classification === 'DELETED_ACCOUNT') {
+      expectedAccessGroup = invalidGroupId;
+    }
+    const accessMismatch = Boolean(
+      deviceAccessGroup !== null &&
+      expectedAccessGroup !== null &&
+      deviceAccessGroup !== expectedAccessGroup
+    );
+    const labelGroup = (g) => (g === validGroupId ? 'VALID' : g === invalidGroupId ? 'INVALID' : g !== null ? String(g) : 'Unknown');
+
     reconciled.push({
       pin,
-      name: String(u.name || provHit?.name || deletedOwners[0]?.name || '').trim() || 'Unnamed Device User',
+      name: devDisplayName,
       privilege,
-      faceStatus: u.faceEnrolled === true ? 'ENROLLED' : 'UNKNOWN',
-      fingerprintStatus: u.fingerprintEnrolled === true ? 'ENROLLED' : 'UNKNOWN',
+      deviceAccessGroup,
+      expectedAccessGroup,
+      accessGroupLabel: labelGroup(deviceAccessGroup),
+      expectedAccessLabel: labelGroup(expectedAccessGroup),
+      accessMismatch,
+      identityDiscrepancy,
+      faceStatus: u.faceEnrolled === true ? 'ENROLLED' : u.faceEnrolled === false ? 'NOT_ENROLLED' : 'UNKNOWN',
+      fingerprintStatus: u.fingerprintEnrolled === true ? 'ENROLLED' : u.fingerprintEnrolled === false ? 'NOT_ENROLLED' : 'UNKNOWN',
       seenAt: u.seenAt || null,
-      classification,
-      linkedEntity: activeOwners[0] || deletedOwners[0] || null,
+      classification: identityDiscrepancy ? 'IDENTITY_CONFLICT' : classification,
+      linkedEntity,
       historicalEvidence,
       canSelectForDeletion,
       requiresExplicitOverride: classification === 'UNLINKED_DEVICE_USER',

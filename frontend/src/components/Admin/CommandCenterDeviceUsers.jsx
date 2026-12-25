@@ -200,6 +200,8 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
         _linkedType: linked?.type || '',
         _deviceGroup: u.deviceAccessGroup ?? u.accessGroup ?? u.group ?? null,
         _expectedGroup: u.expectedAccessGroup ?? u.desiredAccessGroup ?? null,
+        _deviceGroupLabel: u.accessGroupLabel || null,
+        _expectedGroupLabel: u.expectedAccessLabel || null,
       };
     });
   }, [rawUsers, quarantinedSet]);
@@ -533,9 +535,9 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
                     </td>
                     <td className="py-2 px-3 text-[11px] whitespace-nowrap">
                       {(() => {
-                        const devLabel = formatAccessGroup(u._deviceGroup);
-                        const expLabel = formatAccessGroup(u._expectedGroup);
-                        const mismatch = devLabel !== 'Unknown' && expLabel !== 'Unknown' && devLabel !== expLabel;
+                        const devLabel = u._deviceGroupLabel || formatAccessGroup(u._deviceGroup);
+                        const expLabel = u._expectedGroupLabel || formatAccessGroup(u._expectedGroup);
+                        const mismatch = Boolean(u.accessMismatch || (devLabel !== 'Unknown' && expLabel !== 'Unknown' && devLabel !== expLabel));
                         return (
                           <span className={mismatch ? 'text-amber-700 font-semibold' : 'text-[var(--text-secondary)]'}>
                             {devLabel} / {expLabel}
