@@ -134,8 +134,11 @@ app.use(
   })
 );
 // Preserve the exact bytes used to validate signed WhatsApp, communication & SaaS billing webhook callbacks.
-app.use(express.json({ limit: '1mb', verify: (req, res, buffer) => { if (req.originalUrl === '/api/whatsapp/webhook' || req.originalUrl.startsWith('/api/webhooks/communications') || req.originalUrl.startsWith('/api/billing/webhook')) req.rawBody = Buffer.from(buffer); } }));
-app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+// Skip global JSON/urlencoded parsing for /iclock so ADMS routes always receive raw text/plain payloads untouched.
+const jsonParser = express.json({ limit: '1mb', verify: (req, res, buffer) => { if (req.originalUrl === '/api/whatsapp/webhook' || req.originalUrl.startsWith('/api/webhooks/communications') || req.originalUrl.startsWith('/api/billing/webhook')) req.rawBody = Buffer.from(buffer); } });
+const urlencodedParser = express.urlencoded({ extended: true, limit: '1mb' });
+app.use((req, res, next) => (req.originalUrl && req.originalUrl.startsWith('/iclock') ? next() : jsonParser(req, res, next)));
+app.use((req, res, next) => (req.originalUrl && req.originalUrl.startsWith('/iclock') ? next() : urlencodedParser(req, res, next)));
 
 // Strip MongoDB $-operators & prototype pollution keys from parsed JSON/query inputs
 const sanitizeUnsafeObject = (val) => {

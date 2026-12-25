@@ -9,6 +9,17 @@ const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 // ADMS devices send text/plain tab-separated payloads (strict 256KB limit)
 router.use(express.text({ type: '*/*', limit: '256kb' }));
 
+const extractRawAdmsBody = (req) => {
+  if (typeof req.body === 'string') return req.body;
+  if (Buffer.isBuffer(req.body)) return req.body.toString('utf8');
+  if (req.body && typeof req.body === 'object') {
+    const entries = Object.entries(req.body);
+    if (entries.length === 0) return '';
+    return entries.map(([k, v]) => (v === undefined || v === null || v === '' ? k : `${k}=${v}`)).join('&');
+  }
+  return '';
+};
+
 // Rate limit ADMS endpoints to prevent flood/abuse while allowing continuous heartbeats and batch bursts
 router.use(
   createRateLimiter({
@@ -294,7 +305,7 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
     const sn = req.query.SN || req.query.sn;
     const cleanSn = String(sn || '').trim().toUpperCase();
     const explicitTable = String(req.query.table || '').trim().toUpperCase();
-    const bodyText = typeof req.body === 'string' ? req.body : '';
+    const bodyText = extractRawAdmsBody(req);
     const table = explicitTable || (isStrictAttlogPayload(bodyText) ? 'ATTLOG' : '');
 
     const networkAddress = extractDeviceNetworkAddress(req);
@@ -443,8 +454,8 @@ router.post(['/devicecmd', '/devicecmd.aspx'], async (req, res) => {
     if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
       return res.status(403).type('text/plain').send('ERROR: Device disabled');
     }
-    const rawBody = typeof req.body === 'string' ? req.body : '';
-    await biometricDeviceService.handleAdmsDeviceCmdResponse(sn, rawBody);
+    const rawBody = extractRawAdmsBody(req);
+    const ackResult = await biometricDeviceService.handleAdmsDeviceCmdResponse(sn, rawBody);
     return res.status(200).type('text/plain').send('OK');
   } catch (err) {
     return res.status(500).type('text/plain').send('ERROR');

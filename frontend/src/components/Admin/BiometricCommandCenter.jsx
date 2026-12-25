@@ -1352,12 +1352,46 @@ export default function BiometricCommandCenter({ branchId = '' }) {
                 <div className="py-8 text-center text-[var(--text-muted)]">Loading lifecycle timeline…</div>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <div><span className="text-[var(--text-muted)]">Device:</span> <strong>{detailData.command?.deviceName}</strong></div>
                     <div><span className="text-[var(--text-muted)]">PIN:</span> <strong className="font-mono">{detailData.command?.targetPin || '—'}</strong></div>
                     <div><span className="text-[var(--text-muted)]">Source:</span> <strong>{detailData.command?.source}</strong></div>
                     <div><span className="text-[var(--text-muted)]">Status:</span> <strong>{detailData.command?.status}</strong></div>
+                    <div><span className="text-[var(--text-muted)]">Failure stage:</span> <strong>{detailData.command?.failureStage || '—'}</strong></div>
+                    <div><span className="text-[var(--text-muted)]">Return code:</span> <strong className="font-mono">{detailData.command?.returnCode ?? '—'}</strong></div>
+                    <div><span className="text-[var(--text-muted)]">Retries:</span> <strong>{detailData.command?.retryCount ?? 0} / {detailData.command?.maxRetries ?? 3}</strong></div>
+                    <div><span className="text-[var(--text-muted)]">Ack timeout:</span> <strong>{detailData.command?.acknowledgementTimeoutSeconds || 120}s</strong></div>
+                    <div className="col-span-2"><span className="text-[var(--text-muted)]">Route:</span> <span className="text-[11.5px]">{detailData.command?.communicationRoute || 'ADMS'}</span></div>
                   </div>
+                  {detailData.command?.redactedPayload && (
+                    <div className="p-2.5 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] space-y-1">
+                      <div className="text-[11px] font-semibold text-[var(--text-secondary)]">Payload (credentials redacted)</div>
+                      <pre className="text-[11px] font-mono whitespace-pre-wrap break-all text-[var(--text-primary)]">{detailData.command.redactedPayload}</pre>
+                    </div>
+                  )}
+                  {detailData.command?.error && (
+                    <div className="p-2 rounded border border-amber-200 bg-amber-50 text-[11.5px] text-amber-900">
+                      <strong>Last error / retry reason:</strong> {detailData.command.error}
+                    </div>
+                  )}
+                  {detailData.command?.response && (
+                    <div className="p-2 rounded border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[11.5px]">
+                      <strong>Device response:</strong> <span className="font-mono">{detailData.command.response}</span>
+                    </div>
+                  )}
+                  {Array.isArray(detailData.command?.dispatchAttempts) && detailData.command.dispatchAttempts.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="text-[12px] font-semibold text-[var(--text-primary)]">Timed-out Dispatch Attempts</div>
+                      <div className="space-y-1 text-[11px]">
+                        {detailData.command.dispatchAttempts.map((a, idx) => (
+                          <div key={idx} className="p-1.5 rounded border border-[var(--border-secondary)] bg-[var(--bg-elevated)] flex flex-wrap justify-between gap-2">
+                            <span>Attempt #{a.attempt} — {a.reason}</span>
+                            <span className="text-[var(--text-muted)]">Sent {fmtTime(a.sentAt)} → Timed out {fmtTime(a.timedOutAt)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="space-y-2">
                     <div className="text-[12px] font-semibold text-[var(--text-primary)]">Timeline</div>
                     <div className="border-l-2 border-[var(--border-primary)] pl-3 space-y-2.5">

@@ -4281,6 +4281,17 @@ const recoverStaleDeviceCommands = async (deviceId = null, now = new Date()) => 
       }
       sc.status = 'PENDING';
       sc.retryCount += 1;
+      sc.error = `Device acknowledgement timed out after 120s (retry ${sc.retryCount}/${sc.maxRetries}); re-queued for dispatch.`;
+      const prevMeta = sc.metadata && typeof sc.metadata === 'object' && !Array.isArray(sc.metadata) ? sc.metadata : {};
+      const attempts = Array.isArray(prevMeta.dispatchAttempts) ? prevMeta.dispatchAttempts.slice(-9) : [];
+      attempts.push({
+        attempt: sc.retryCount,
+        sentAt: sc.sentAt || null,
+        timedOutAt: now,
+        reason: 'ACK_TIMEOUT_120S',
+      });
+      sc.metadata = { ...prevMeta, dispatchAttempts: attempts };
+      sc.markModified('metadata');
       await sc.save();
       if (sc.syncJobId) {
         await updateLinkedSyncJobOnCommandState(sc, {
@@ -4658,10 +4669,12 @@ const handleAdmsDeviceCmdResponse = async (sn, rawBody) => {
   let processed = 0;
 
   for (const line of lines) {
-    // ADMS devicecmd response format: ID=12345&Return=0&CMD=INFO
-    const params = new URLSearchParams(line.replace(/\t/g, '&'));
-    const cmdId = (params.get('ID') || params.get('id') || '').trim();
-    const returnCode = (params.get('Return') || params.get('return') || '').trim();
+    // ADMS devicecmd response format: ID=12345&Return=0&CMD=INFO (also tolerate tab or semicolon delimiters)
+    const params = new URLSearchParams(line.replace(/[\t;]+/g, '&'));
+    const lowerMap = new Map();
+    for (const [k, v] of params.entries()) lowerMap.set(String(k).toLowerCase(), String(v).trim());
+    const cmdId = (lowerMap.get('id') || '').trim();
+    const returnCode = (lowerMap.get('return') ?? '').trim();
 
     if (!cmdId || returnCode === '') {
       await logDeviceEvent({
@@ -4706,6 +4719,15 @@ const handleAdmsDeviceCmdResponse = async (sn, rawBody) => {
       : 'FAILED';
     cmd.error = isSuccess ? '' : `Device returned error code ${returnCode}`;
     await cmd.save();
+
+    await logDeviceEvent({
+      deviceId: device._id,
+      branchId: device.branchId,
+      category: isSuccess ? 'USER_SYNC' : 'ERROR',
+      status: isSuccess ? 'INFO' : 'WARNING',
+      action: isSuccess ? 'ADMS_DEVICECMD_ACKNOWLEDGED' : 'ADMS_DEVICECMD_REJECTED',
+      message: `CMD ${cmd.commandId} (${cmd.commandType}, PIN ${cmd.targetPin || '-'}) ${isSuccess ? 'acknowledged' : 'rejected'} (Return=${returnCode})`,
+    }).catch(() => {});
 
     if (isSuccess) {
       await BiometricDevice.updateOne(

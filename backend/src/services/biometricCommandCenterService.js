@@ -492,12 +492,36 @@ async function getCommandDetail({ tenantId, id }) {
   if (cmd.status === 'CANCELLED') timeline.push({ event: 'CANCELLED', at: cmd.updatedAt || cmd.createdAt, detail: cmd.error || 'Cancelled by administrator or queue optimizer' });
   if (cmd.status === 'SUPERSEDED') timeline.push({ event: 'SUPERSEDED', at: cmd.updatedAt || cmd.createdAt, detail: `Superseded by ${cmd.supersededByCommandId || 'newer command'}` });
 
+  const redactPayload = (raw) =>
+    String(raw || '').replace(/(Passwd=)[^\t\r\n]*/gi, '$1[REDACTED]');
+
+  const respMatch = String(cmd.response || '').match(/Return=([^\s&;\t]+)/i);
+  const returnCode = respMatch ? respMatch[1] : null;
+  let failureStage = 'UNKNOWN';
+  if (['ACKNOWLEDGED', 'COMPLETED'].includes(cmd.status)) failureStage = 'ACKNOWLEDGED';
+  else if (cmd.status === 'SUPERSEDED') failureStage = 'SUPERSEDED';
+  else if (cmd.status === 'CANCELLED') failureStage = 'CANCELLED';
+  else if (cmd.status === 'PENDING' && Number(cmd.retryCount || 0) > 0) failureStage = 'ACK_TIMEOUT_RETRYING';
+  else if (cmd.status === 'PENDING') failureStage = 'NOT_DISPATCHED';
+  else if (cmd.status === 'SENT') failureStage = 'AWAITING_ACK';
+  else if (cmd.status === 'FAILED' && returnCode !== null && returnCode !== '0') failureStage = 'DEVICE_REJECTED';
+  else if (cmd.status === 'FAILED') failureStage = 'DISPATCH_TIMEOUT_EXHAUSTED';
+  else if (cmd.status === 'EXPIRED') failureStage = 'EXPIRED_BEFORE_ACK';
+
+  const dispatchAttempts = Array.isArray(cmd.metadata?.dispatchAttempts) ? cmd.metadata.dispatchAttempts : [];
+
   return {
     command: {
       ...cmd,
       source: classifyCommandSource(cmd),
       deviceName: dev ? (dev.deviceName || dev.name || dev.serialNumber) : 'Deleted Device',
       serialNumber: dev?.serialNumber || '',
+      redactedPayload: redactPayload(cmd.commandPayload),
+      returnCode,
+      acknowledgementTimeoutSeconds: 120,
+      communicationRoute: 'ADMS /iclock/getrequest → GymOS Connect → /iclock/devicecmd',
+      failureStage,
+      dispatchAttempts,
     },
     timeline,
     relatedCommands: related,
