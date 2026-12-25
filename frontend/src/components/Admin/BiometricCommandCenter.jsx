@@ -14,6 +14,7 @@ import {
   Ban,
 } from 'lucide-react';
 import biometricService from '../../services/biometricService';
+import CommandCenterDeviceUsers from './CommandCenterDeviceUsers.jsx';
 
 const STATUS_BADGE = {
   PENDING: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800/70 dark:text-slate-300 dark:border-slate-700',
@@ -303,6 +304,7 @@ export default function BiometricCommandCenter({ branchId = '' }) {
           {[
             { id: 'overview', label: 'Live Overview' },
             { id: 'commands', label: `Command Explorer${counts ? ` (${counts.total.toLocaleString()})` : ''}` },
+            { id: 'device-users', label: 'Device Users' },
             { id: 'quarantine', label: `Quarantine${counts ? ` (${counts.quarantinedIds})` : ''}` },
           ].map((tab) => (
             <button
@@ -719,6 +721,15 @@ export default function BiometricCommandCenter({ branchId = '' }) {
             </div>
           </div>
         </div>
+      )}
+
+      {/* DEVICE USERS */}
+      {subView === 'device-users' && (
+        <CommandCenterDeviceUsers
+          devices={devices}
+          quarantinedItems={quarantineData.items}
+          onRefreshParent={refreshAll}
+        />
       )}
 
       {/* QUARANTINE MANAGEMENT */}

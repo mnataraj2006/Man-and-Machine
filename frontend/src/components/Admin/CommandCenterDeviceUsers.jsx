@@ -1,0 +1,459 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  History,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import biometricService from '../../services/biometricService';
+
+const STATUS_FILTERS = [
+  { id: 'ALL', label: 'All identities' },
+  { id: 'MATCHED', label: 'Correctly matched' },
+  { id: 'DEVICE_ONLY', label: 'Present only on device' },
+  { id: 'GYMOS_ONLY', label: 'Present only in GymOS' },
+  { id: 'ACCESS_MISMATCH', label: 'Access group mismatch' },
+  { id: 'CONFLICT', label: 'Identity conflict' },
+  { id: 'QUARANTINED', label: 'Quarantined' },
+];
+
+function classifyRow(u, quarantinedSet) {
+  const pin = String(u.pin || u.biometricUserId || '').trim();
+  if (quarantinedSet.has(pin)) return 'QUARANTINED';
+  const raw = String(u.reconciliationStatus || u.matchStatus || u.status || '').toUpperCase();
+  if (raw.includes('CONFLICT')) return 'CONFLICT';
+  if (raw.includes('MISMATCH')) return 'ACCESS_MISMATCH';
+  if (raw.includes('DEVICE_ONLY') || raw.includes('ORPHAN') || (!u.memberName && !u.clientProfileId && !u.employeeId && pin)) {
+    return 'DEVICE_ONLY';
+  }
+  if (raw.includes('GYMOS_ONLY') || raw.includes('MISSING_ON_DEVICE')) return 'GYMOS_ONLY';
+  return 'MATCHED';
+}
+
+const CLASS_BADGE = {
+  MATCHED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  DEVICE_ONLY: 'bg-amber-50 text-amber-800 border-amber-200',
+  GYMOS_ONLY: 'bg-slate-100 text-slate-700 border-slate-200',
+  ACCESS_MISMATCH: 'bg-orange-50 text-orange-800 border-orange-200',
+  CONFLICT: 'bg-red-50 text-red-700 border-red-200',
+  QUARANTINED: 'bg-red-50 text-red-700 border-red-200',
+};
+
+const CLASS_LABEL = {
+  MATCHED: 'Matched',
+  DEVICE_ONLY: 'Device only',
+  GYMOS_ONLY: 'GymOS only',
+  ACCESS_MISMATCH: 'Access mismatch',
+  CONFLICT: 'Conflict',
+  QUARANTINED: 'Quarantined',
+};
+
+function fmtTime(val) {
+  if (!val) return '—';
+  const dt = new Date(val);
+  if (Number.isNaN(dt.getTime())) return '—';
+  return dt.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+export default function CommandCenterDeviceUsers({ devices = [], quarantinedItems = [], onRefreshParent }) {
+  const [selectedDeviceId, setSelectedDeviceId] = useState(devices[0]?._id || '');
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const [rawUsers, setRawUsers] = useState([]);
+  const [lastVerifiedAt, setLastVerifiedAt] = useState(null);
+  const [search, setSearch] = useState('');
+  const [filterClass, setFilterClass] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
+  const [selectedPins, setSelectedPins] = useState([]);
+
+  const [historyModal, setHistoryModal] = useState(null); // { pin, loading, commands }
+
+  useEffect(() => {
+    if (!selectedDeviceId && devices.length > 0) {
+      setSelectedDeviceId(devices[0]._id);
+    }
+  }, [devices, selectedDeviceId]);
+
+  const activeDevice = useMemo(
+    () => devices.find((d) => String(d._id) === String(selectedDeviceId)) || null,
+    [devices, selectedDeviceId]
+  );
+
+  const quarantinedSet = useMemo(
+    () => new Set((quarantinedItems || []).map((q) => String(q.numericId || '').trim()).filter(Boolean)),
+    [quarantinedItems]
+  );
+
+  const loadInventory = useCallback(async (devId) => {
+    const id = devId || selectedDeviceId;
+    if (!id) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await biometricService.getDeviceUsers(id, { limit: 5000 });
+      const list = res.users || res.items || res.records || res.candidates || [];
+      setRawUsers(Array.isArray(list) ? list : []);
+      setLastVerifiedAt(res.lastFetchedAt || res.lastVerifiedAt || res.fetchedAt || null);
+      setSelectedPins([]);
+      setPage(1);
+    } catch (err) {
+      setError(err.message || 'Could not load physical device user inventory.');
+      setRawUsers([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedDeviceId]);
+
+  useEffect(() => {
+    if (selectedDeviceId) loadInventory(selectedDeviceId);
+  }, [selectedDeviceId, loadInventory]);
+
+  const enrichedRows = useMemo(() => {
+    return rawUsers.map((u) => {
+      const pin = String(u.pin || u.biometricUserId || '').trim();
+      const cls = classifyRow(u, quarantinedSet);
+      return {
+        ...u,
+        _pin: pin,
+        _class: cls,
+        _deviceName: u.deviceUserName || u.nameOnDevice || u.name || '',
+        _linkedName: u.memberName || u.employeeName || u.matchedName || '',
+        _deviceGroup: u.deviceAccessGroup ?? u.accessGroup ?? u.group ?? null,
+        _expectedGroup: u.expectedAccessGroup ?? u.desiredAccessGroup ?? null,
+      };
+    });
+  }, [rawUsers, quarantinedSet]);
+
+  const filteredRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return enrichedRows.filter((r) => {
+      if (filterClass !== 'ALL' && r._class !== filterClass) return false;
+      if (q) {
+        const hay = `${r._pin} ${r._deviceName} ${r._linkedName}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [enrichedRows, filterClass, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageRows = filteredRows.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  const allFilteredSelected = filteredRows.length > 0 && filteredRows.every((r) => !r._pin || selectedPins.includes(r._pin));
+
+  const togglePin = (pin) => {
+    if (!pin) return;
+    setSelectedPins((prev) => (prev.includes(pin) ? prev.filter((p) => p !== pin) : [...prev, pin]));
+  };
+
+  const toggleSelectAllFiltered = () => {
+    if (allFilteredSelected) {
+      setSelectedPins([]);
+    } else {
+      setSelectedPins([...new Set(filteredRows.map((r) => r._pin).filter(Boolean))]);
+    }
+  };
+
+  const handleFetchFresh = async () => {
+    if (!selectedDeviceId) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await biometricService.fetchDeviceUsersFromDevice(selectedDeviceId);
+      setNotice('Read-only device user fetch queued. Refresh after the device acknowledges the command.');
+      await loadInventory(selectedDeviceId);
+      onRefreshParent?.();
+    } catch (err) {
+      setError(err.message || 'Could not queue physical user fetch.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeletePhysical = async (pins) => {
+    if (!selectedDeviceId || !Array.isArray(pins) || pins.length === 0) return;
+    if (!window.confirm(`Queue deletion of ${pins.length} user(s) from the PHYSICAL device? Their GymOS cloud profiles will NOT be deleted.`)) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await biometricService.deletePhysicalDeviceUsers(selectedDeviceId, { pins, confirmed: true });
+      setNotice(`Queued physical deletion for ${pins.length} PIN(s). GymOS profiles were preserved.`);
+      setSelectedPins([]);
+      await loadInventory(selectedDeviceId);
+      onRefreshParent?.();
+    } catch (err) {
+      setError(err.message || 'Physical device deletion request failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openPinHistory = async (pin) => {
+    setHistoryModal({ pin, loading: true, commands: [] });
+    try {
+      const res = await biometricService.listCommandCenterCommands({
+        deviceId: selectedDeviceId,
+        search: pin,
+        queueScope: 'ALL',
+        limit: 20,
+      });
+      setHistoryModal({ pin, loading: false, commands: res.commands || [] });
+    } catch {
+      setHistoryModal({ pin, loading: false, commands: [] });
+    }
+  };
+
+  const isOffline = activeDevice && activeDevice.status !== 'ONLINE';
+
+  return (
+    <div className="space-y-3">
+      {/* Device selector & actions */}
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={selectedDeviceId}
+            onChange={(e) => setSelectedDeviceId(e.target.value)}
+            className="min-h-[34px] px-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[12.5px] font-medium"
+          >
+            {devices.length === 0 && <option value="">No devices registered</option>}
+            {devices.map((d) => (
+              <option key={d._id} value={d._id}>
+                {d.name} ({d.status})
+              </option>
+            ))}
+          </select>
+          <span className="text-[11.5px] text-[var(--text-muted)]">
+            Last verified: <strong>{fmtTime(lastVerifiedAt || activeDevice?.lastSyncedAt)}</strong>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedPins.length > 0 && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleDeletePhysical(selectedPins)}
+              className="min-h-[32px] inline-flex items-center gap-1.5 px-3 rounded-md border border-red-200 bg-red-50 text-red-700 text-[12px] font-medium cursor-pointer disabled:opacity-50"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Delete Selected from Device ({selectedPins.length})
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={busy || !selectedDeviceId}
+            onClick={handleFetchFresh}
+            className="min-h-[32px] inline-flex items-center gap-1.5 px-3 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[12px] font-medium cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
+            Fetch Fresh Users
+          </button>
+          <button
+            type="button"
+            disabled={loading || !selectedDeviceId}
+            onClick={() => loadInventory(selectedDeviceId)}
+            className="min-h-[32px] px-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] text-[12px] cursor-pointer disabled:opacity-50"
+          >
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {/* Offline / stale warning */}
+      {isOffline && (
+        <div className="rounded-md border border-amber-200 bg-amber-50/80 px-3.5 py-2 flex items-center gap-2 text-[12px] text-amber-900">
+          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>
+            <strong>{activeDevice.name} is {activeDevice.status}.</strong> Showing last verified cached inventory from {fmtTime(lastVerifiedAt || activeDevice.lastSyncedAt)}. New operations will queue until the device reconnects.
+          </span>
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2 text-[12px] text-red-800">{error}</div>
+      )}
+      {notice && (
+        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-[12px] text-emerald-800 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      {/* Search & Classification Filter */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
+        <select
+          value={filterClass}
+          onChange={(e) => { setPage(1); setFilterClass(e.target.value); }}
+          className="min-h-[34px] px-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[12px]"
+        >
+          {STATUS_FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+        </select>
+        <div className="relative sm:col-span-2">
+          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => { setPage(1); setSearch(e.target.value); }}
+            placeholder="Search by PIN, device user name, or linked GymOS member..."
+            className="w-full min-h-[34px] pl-8 pr-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[12px]"
+          />
+        </div>
+      </div>
+
+      {/* Inventory Table */}
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[12px]">
+            <thead className="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] text-[10.5px] font-semibold uppercase text-[var(--text-muted)]">
+              <tr>
+                <th className="py-2.5 pl-3 pr-2 w-8">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all filtered users"
+                    checked={allFilteredSelected}
+                    onChange={toggleSelectAllFiltered}
+                  />
+                </th>
+                <th className="py-2.5 px-3">PIN</th>
+                <th className="py-2.5 px-3">Device User Name</th>
+                <th className="py-2.5 px-3">Linked GymOS Profile</th>
+                <th className="py-2.5 px-3">Access Group (Dev / Exp)</th>
+                <th className="py-2.5 px-3">Status</th>
+                <th className="py-2.5 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-secondary)]">
+              {loading ? (
+                <tr><td colSpan={7} className="py-8 text-center text-[var(--text-muted)]">Loading physical device inventory…</td></tr>
+              ) : pageRows.length === 0 ? (
+                <tr><td colSpan={7} className="py-8 text-center text-[var(--text-muted)]">No device users found for the current filter.</td></tr>
+              ) : (
+                pageRows.map((u, idx) => (
+                  <tr key={`${u._pin || 'nop'}-${idx}`} className="hover:bg-[var(--bg-hover)]/50">
+                    <td className="py-2 pl-3 pr-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(u._pin && selectedPins.includes(u._pin))}
+                        disabled={!u._pin}
+                        onChange={() => togglePin(u._pin)}
+                      />
+                    </td>
+                    <td className="py-2 px-3 font-mono font-semibold">{u._pin || '—'}</td>
+                    <td className="py-2 px-3">{u._deviceName || '—'}</td>
+                    <td className="py-2 px-3">{u._linkedName || <span className="text-[var(--text-muted)]">Unlinked</span>}</td>
+                    <td className="py-2 px-3 font-mono text-[11px] text-[var(--text-secondary)]">
+                      {u._deviceGroup ?? '—'} / {u._expectedGroup ?? '—'}
+                    </td>
+                    <td className="py-2 px-3">
+                      <span className={`inline-flex px-2 py-0.5 rounded border text-[10.5px] font-medium ${CLASS_BADGE[u._class] || CLASS_BADGE.MATCHED}`}>
+                        {CLASS_LABEL[u._class] || u._class}
+                      </span>
+                    </td>
+                    <td className="py-2 px-3 text-right whitespace-nowrap">
+                      {u._pin && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openPinHistory(u._pin)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--border-primary)] text-[11px] hover:bg-[var(--bg-hover)] cursor-pointer mr-1"
+                            title="View command history"
+                          >
+                            <History className="w-3 h-3" />
+                            History
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleDeletePhysical([u._pin])}
+                            className="p-1 rounded border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-red-600 cursor-pointer disabled:opacity-50"
+                            title="Delete user from physical device (preserves GymOS profile)"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="px-4 py-2.5 border-t border-[var(--border-secondary)] flex items-center justify-between text-[12px] text-[var(--text-muted)]">
+          <span>
+            Page {safePage} of {totalPages} ({filteredRows.length.toLocaleString()} users{selectedPins.length > 0 ? ` · ${selectedPins.length} selected` : ''})
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="p-1 rounded border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="p-1 rounded border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Command History Modal per PIN */}
+      {historyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-xl bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--border-primary)] flex items-center justify-between bg-[var(--bg-secondary)]">
+              <div className="font-semibold text-[13px]">Command History — PIN {historyModal.pin}</div>
+              <button type="button" onClick={() => setHistoryModal(null)} className="p-1 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 max-h-[65vh] overflow-y-auto text-[12px]">
+              {historyModal.loading ? (
+                <div className="py-6 text-center text-[var(--text-muted)]">Loading command history…</div>
+              ) : historyModal.commands.length === 0 ? (
+                <div className="py-6 text-center text-[var(--text-muted)]">No commands recorded for PIN {historyModal.pin}.</div>
+              ) : (
+                <div className="divide-y divide-[var(--border-secondary)]">
+                  {historyModal.commands.map((c) => (
+                    <div key={c._id} className="py-2 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-mono text-[11.5px] font-medium">{c.commandId} · {c.accessControlAction || c.commandType}</div>
+                        {c.error && <div className="text-[11px] text-red-600">{c.error}</div>}
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="font-semibold text-[11px]">{c.status}</div>
+                        <div className="text-[10.5px] text-[var(--text-muted)]">{fmtTime(c.createdAt)}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
