@@ -109,6 +109,7 @@ router.post('/command-center/commands/retry', biometricController.retryCommandCe
 router.post('/command-center/commands/cancel', biometricController.cancelCommandCenterCommandsHandler);
 router.post('/command-center/quarantine/reconcile', biometricController.reconcileCommandCenterQuarantineHandler);
 router.post('/command-center/devices/:id/queue-state', biometricController.setCommandCenterQueuePausedHandler);
+router.post('/command-center/devices/:id/users/action', biometricController.executeCommandCenterDeviceUsersActionHandler);
 router.get('/failed-deletions', biometricController.listFailedEmployeeDeletionsHandler);
 router.post('/failed-deletions/retry', biometricController.retryFailedEmployeeDeletionsHandler);
 router.get('/devices/:id/users', biometricController.getReconciledDeviceUsersHandler);

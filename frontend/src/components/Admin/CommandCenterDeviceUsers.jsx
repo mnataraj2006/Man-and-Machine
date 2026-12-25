@@ -71,11 +71,14 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
   const [lastVerifiedAt, setLastVerifiedAt] = useState(null);
   const [search, setSearch] = useState('');
   const [filterClass, setFilterClass] = useState('ALL');
+  const [sortBy, setSortBy] = useState('pin'); // 'pin' | 'name' | 'group' | 'status'
+  const [sortDir, setSortDir] = useState('asc');
   const [page, setPage] = useState(1);
   const pageSize = 25;
   const [selectedPins, setSelectedPins] = useState([]);
 
   const [historyModal, setHistoryModal] = useState(null); // { pin, loading, commands }
+  const [linkModal, setLinkModal] = useState(null); // { pin, userName, clientProfileId }
 
   useEffect(() => {
     if (!selectedDeviceId && devices.length > 0) {
@@ -135,7 +138,7 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return enrichedRows.filter((r) => {
+    const list = enrichedRows.filter((r) => {
       if (filterClass !== 'ALL' && r._class !== filterClass) return false;
       if (q) {
         const hay = `${r._pin} ${r._deviceName} ${r._linkedName}`.toLowerCase();
@@ -143,7 +146,19 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
       }
       return true;
     });
-  }, [enrichedRows, filterClass, search]);
+    const mult = sortDir === 'desc' ? -1 : 1;
+    return list.slice().sort((a, b) => {
+      if (sortBy === 'name') return mult * String(a._deviceName || a._linkedName).localeCompare(String(b._deviceName || b._linkedName));
+      if (sortBy === 'group') return mult * (Number(a._deviceGroup ?? -1) - Number(b._deviceGroup ?? -1));
+      if (sortBy === 'status') return mult * String(a._class).localeCompare(String(b._class));
+      return mult * (Number(a._pin) - Number(b._pin) || String(a._pin).localeCompare(String(b._pin)));
+    });
+  }, [enrichedRows, filterClass, search, sortBy, sortDir]);
+
+  const toggleSort = (col) => {
+    if (sortBy === col) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else { setSortBy(col); setSortDir('asc'); }
+  };
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -176,6 +191,49 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
       onRefreshParent?.();
     } catch (err) {
       setError(err.message || 'Could not queue physical user fetch.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBulkAction = async (action, pins) => {
+    if (!selectedDeviceId || !Array.isArray(pins) || pins.length === 0) return;
+    if (action === 'REVOKE_ACCESS' && !window.confirm(`Revoke access (assign INVALID group) for ${pins.length} PIN(s)? Fingerprints and GymOS profiles will be preserved.`)) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await biometricService.executeCommandCenterDeviceUsersAction(selectedDeviceId, { action, pins });
+      setNotice(res.message || `Action ${action} queued for ${pins.length} PIN(s).`);
+      setSelectedPins([]);
+      onRefreshParent?.();
+    } catch (err) {
+      setError(err.message || `Action ${action} failed.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLinkIdentity = async (e) => {
+    e.preventDefault();
+    if (!linkModal?.pin || !linkModal?.clientProfileId?.trim()) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await biometricService.mapUser({
+        deviceId: selectedDeviceId,
+        biometricUserId: linkModal.pin,
+        clientProfileId: linkModal.clientProfileId.trim(),
+      });
+      setNotice(`Linked PIN ${linkModal.pin} to verified GymOS profile.`);
+      setLinkModal(null);
+      await loadInventory(selectedDeviceId);
+      onRefreshParent?.();
+    } catch (err) {
+      setError(err.message || 'Could not link identity.');
     } finally {
       setBusy(false);
     }
@@ -243,15 +301,49 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
 
         <div className="flex flex-wrap items-center gap-2">
           {selectedPins.length > 0 && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => handleDeletePhysical(selectedPins)}
-              className="min-h-[32px] inline-flex items-center gap-1.5 px-3 rounded-md border border-red-200 bg-red-50 text-red-700 text-[12px] font-medium cursor-pointer disabled:opacity-50"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Delete Selected from Device ({selectedPins.length})
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleBulkAction('GRANT_ACCESS', selectedPins)}
+                className="min-h-[32px] px-2.5 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 text-[11.5px] font-medium cursor-pointer disabled:opacity-50"
+              >
+                Grant ({selectedPins.length})
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleBulkAction('REVOKE_ACCESS', selectedPins)}
+                className="min-h-[32px] px-2.5 rounded-md border border-amber-200 bg-amber-50 text-amber-800 text-[11.5px] font-medium cursor-pointer disabled:opacity-50"
+              >
+                Revoke ({selectedPins.length})
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleBulkAction('SYNC_USER', selectedPins)}
+                className="min-h-[32px] px-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[11.5px] font-medium cursor-pointer disabled:opacity-50"
+              >
+                Sync ({selectedPins.length})
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleBulkAction('RETRY_FAILED', selectedPins)}
+                className="min-h-[32px] px-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[11.5px] font-medium cursor-pointer disabled:opacity-50"
+              >
+                Retry Failed ({selectedPins.length})
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleDeletePhysical(selectedPins)}
+                className="min-h-[32px] inline-flex items-center gap-1 px-2.5 rounded-md border border-red-200 bg-red-50 text-red-700 text-[11.5px] font-medium cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-3 h-3" />
+                Delete ({selectedPins.length})
+              </button>
+            </>
           )}
           <button
             type="button"
@@ -328,19 +420,20 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
                     onChange={toggleSelectAllFiltered}
                   />
                 </th>
-                <th className="py-2.5 px-3">PIN</th>
-                <th className="py-2.5 px-3">Device User Name</th>
+                <th className="py-2.5 px-3 cursor-pointer select-none" onClick={() => toggleSort('pin')}>PIN {sortBy === 'pin' ? (sortDir === 'asc' ? '↑' : '↓') : ''}</th>
+                <th className="py-2.5 px-3 cursor-pointer select-none" onClick={() => toggleSort('name')}>Device User Name {sortBy === 'name' ? (sortDir === 'asc' ? '↑' : '↓') : ''}</th>
                 <th className="py-2.5 px-3">Linked GymOS Profile</th>
-                <th className="py-2.5 px-3">Access Group (Dev / Exp)</th>
-                <th className="py-2.5 px-3">Status</th>
+                <th className="py-2.5 px-3 cursor-pointer select-none" onClick={() => toggleSort('group')}>Access (Dev / Exp) {sortBy === 'group' ? (sortDir === 'asc' ? '↑' : '↓') : ''}</th>
+                <th className="py-2.5 px-3">Fingerprints</th>
+                <th className="py-2.5 px-3 cursor-pointer select-none" onClick={() => toggleSort('status')}>Status {sortBy === 'status' ? (sortDir === 'asc' ? '↑' : '↓') : ''}</th>
                 <th className="py-2.5 px-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-secondary)]">
               {loading ? (
-                <tr><td colSpan={7} className="py-8 text-center text-[var(--text-muted)]">Loading physical device inventory…</td></tr>
+                <tr><td colSpan={8} className="py-8 text-center text-[var(--text-muted)]">Loading physical device inventory…</td></tr>
               ) : pageRows.length === 0 ? (
-                <tr><td colSpan={7} className="py-8 text-center text-[var(--text-muted)]">No device users found for the current filter.</td></tr>
+                <tr><td colSpan={8} className="py-8 text-center text-[var(--text-muted)]">No device users found for the current filter.</td></tr>
               ) : (
                 pageRows.map((u, idx) => (
                   <tr key={`${u._pin || 'nop'}-${idx}`} className="hover:bg-[var(--bg-hover)]/50">
@@ -358,6 +451,9 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
                     <td className="py-2 px-3 font-mono text-[11px] text-[var(--text-secondary)]">
                       {u._deviceGroup ?? '—'} / {u._expectedGroup ?? '—'}
                     </td>
+                    <td className="py-2 px-3 text-[11px] text-[var(--text-secondary)]">
+                      {u.fingerprintStatus || (u.fingerprintCount > 0 ? `${u.fingerprintCount} enrolled` : '—')}
+                    </td>
                     <td className="py-2 px-3">
                       <span className={`inline-flex px-2 py-0.5 rounded border text-[10.5px] font-medium ${CLASS_BADGE[u._class] || CLASS_BADGE.MATCHED}`}>
                         {CLASS_LABEL[u._class] || u._class}
@@ -368,12 +464,39 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
                         <>
                           <button
                             type="button"
+                            disabled={busy}
+                            onClick={() => handleBulkAction('GRANT_ACCESS', [u._pin])}
+                            className="px-1.5 py-1 rounded border border-emerald-200 bg-emerald-50 text-emerald-700 text-[10.5px] font-medium cursor-pointer mr-1 disabled:opacity-50"
+                            title="Grant VALID access (preserves fingerprints)"
+                          >
+                            Grant
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleBulkAction('REVOKE_ACCESS', [u._pin])}
+                            className="px-1.5 py-1 rounded border border-amber-200 bg-amber-50 text-amber-800 text-[10.5px] font-medium cursor-pointer mr-1 disabled:opacity-50"
+                            title="Revoke access (INVALID group, preserves fingerprints)"
+                          >
+                            Revoke
+                          </button>
+                          {!u._linkedName && (
+                            <button
+                              type="button"
+                              onClick={() => setLinkModal({ pin: u._pin, userName: u._deviceName, clientProfileId: '' })}
+                              className="px-1.5 py-1 rounded border border-[var(--border-primary)] text-[10.5px] hover:bg-[var(--bg-hover)] cursor-pointer mr-1"
+                              title="Link to verified GymOS profile"
+                            >
+                              Link
+                            </button>
+                          )}
+                          <button
+                            type="button"
                             onClick={() => openPinHistory(u._pin)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--border-primary)] text-[11px] hover:bg-[var(--bg-hover)] cursor-pointer mr-1"
+                            className="inline-flex items-center gap-1 px-1.5 py-1 rounded border border-[var(--border-primary)] text-[10.5px] hover:bg-[var(--bg-hover)] cursor-pointer mr-1"
                             title="View command history"
                           >
                             <History className="w-3 h-3" />
-                            History
                           </button>
                           <button
                             type="button"
@@ -418,6 +541,35 @@ export default function CommandCenterDeviceUsers({ devices = [], quarantinedItem
           </div>
         </div>
       </div>
+
+      {/* Link Verified Identity Modal */}
+      {linkModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+          <form onSubmit={handleLinkIdentity} className="w-full max-w-md bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--border-primary)] flex items-center justify-between bg-[var(--bg-secondary)]">
+              <div className="font-semibold text-[13px]">Link Verified Identity — PIN {linkModal.pin}</div>
+              <button type="button" onClick={() => setLinkModal(null)} className="p-1 cursor-pointer"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="p-4 space-y-3 text-[12.5px]">
+              <p className="text-[var(--text-muted)]">
+                Device user: <strong>{linkModal.userName || 'Unnamed'}</strong>. Enter the verified GymOS Client Profile ID to link explicitly (PIN matching alone is never used automatically).
+              </p>
+              <input
+                type="text"
+                required
+                value={linkModal.clientProfileId}
+                onChange={(e) => setLinkModal((p) => ({ ...p, clientProfileId: e.target.value }))}
+                placeholder="Client Profile ObjectId"
+                className="w-full min-h-[36px] px-3 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] font-mono text-[12px]"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setLinkModal(null)} className="px-3 py-1.5 rounded border border-[var(--border-primary)] text-[12px] cursor-pointer">Cancel</button>
+                <button type="submit" disabled={busy} className="px-3.5 py-1.5 rounded bg-[var(--accent-solid)] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50">Link Identity</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Command History Modal per PIN */}
       {historyModal && (

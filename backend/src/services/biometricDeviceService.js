@@ -4430,16 +4430,14 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
     return { device, commandLines: [] };
   }
 
-  // Respect per-device remote pause WITHOUT interrupting heartbeats, attendance, or acknowledgements
-  if (device.commandQueuePaused) {
-    return { device, commandLines: [], paused: true };
-  }
-
   // Physical ADMS command dispatch is enabled unless explicitly disabled
   if (process.env.ADMS_COMMAND_DISPATCH_ENABLED === 'false') {
     return { device, commandLines: [] };
   }
 
+  // When commandQueuePaused is true, allow ONLY read-only queries (e.g., Fetch Fresh Users)
+  // while keeping ALL mutation commands (USER_SYNC, REVOKE/RESTORE, DELETE_USER) strictly paused.
+  const queuePaused = Boolean(device.commandQueuePaused);
   const now = new Date();
   await recoverStaleDeviceCommands(device._id, now);
 
@@ -4447,6 +4445,7 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
   const rawPending = await BiometricDeviceCommand.find({
     deviceId: device._id,
     status: 'PENDING',
+    ...(queuePaused ? { commandType: { $in: Object.keys(ALLOWED_READ_ONLY_COMMANDS) } } : {}),
   })
     .sort({ createdAt: 1 })
     .limit(60);

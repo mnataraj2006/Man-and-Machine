@@ -494,6 +494,13 @@ class BiometricService {
       body: JSON.stringify({ paused: Boolean(paused) }),
     });
   }
+
+  executeCommandCenterDeviceUsersAction(deviceId, payload = {}) {
+    return this.request(`/command-center/devices/${encodeURIComponent(deviceId)}/users/action`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
 }
 
 export default new BiometricService();

@@ -1031,6 +1031,156 @@ async function previewQueueOptimization({ tenantId, branchId = null, deviceId = 
   return summary;
 }
 
+/**
+ * Queues durable biometric commands for selected physical device PINs:
+ * GRANT_ACCESS (group 1, VALID), REVOKE_ACCESS (group 2, INVALID, preserves fingerprints),
+ * SYNC_USER, or RETRY_FAILED. Respects tenant/branch isolation and audit logging.
+ */
+async function executeDeviceUsersAction({
+  tenantId,
+  deviceId,
+  action,
+  pins = [],
+  actorUserId = null,
+}) {
+  if (!mongoose.Types.ObjectId.isValid(deviceId)) {
+    const err = new Error('Invalid device ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const cleanAction = String(action || '').toUpperCase();
+  const cleanPins = [...new Set((Array.isArray(pins) ? pins : []).map((p) => String(p).trim()).filter(Boolean))];
+  if (cleanPins.length === 0) {
+    return { queuedCount: 0, skippedCount: 0, message: 'No PINs selected.' };
+  }
+
+  const device = await BiometricDevice.findOne({
+    _id: deviceId,
+    isDeleted: { $ne: true },
+    ...(tenantId ? { tenantId } : {}),
+  }).lean();
+  if (!device) {
+    const err = new Error('Biometric device not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  if (cleanAction === 'RETRY_FAILED') {
+    const candidates = await BiometricDeviceCommand.find({
+      ...(tenantId ? { tenantId } : {}),
+      deviceId: device._id,
+      targetPin: { $in: cleanPins },
+      status: 'FAILED',
+    }).select('_id').lean();
+    if (candidates.length === 0) {
+      return { queuedCount: 0, skippedCount: cleanPins.length, message: 'No failed commands found for selected PIN(s).' };
+    }
+    const upd = await BiometricDeviceCommand.updateMany(
+      { _id: { $in: candidates.map((c) => c._id) }, status: 'FAILED' },
+      { $set: { status: 'PENDING', error: '', sentAt: null }, $inc: { retryCount: 1 } }
+    );
+    await recordAuditEvent({
+      actorUserId,
+      action: 'BIOMETRIC_DEVICE_USERS_RETRY_FAILED',
+      module: 'BIOMETRIC_COMMAND_CENTER',
+      targetEntity: 'BiometricDeviceCommand',
+      targetId: String(device._id),
+      tenantId,
+      newState: { pins: cleanPins.length, retried: upd.modifiedCount || 0 },
+    }).catch(() => {});
+    return { queuedCount: upd.modifiedCount || 0, skippedCount: 0, message: `Re-queued ${upd.modifiedCount || 0} failed command(s).` };
+  }
+
+  if (!['GRANT_ACCESS', 'REVOKE_ACCESS', 'SYNC_USER'].includes(cleanAction)) {
+    const err = new Error(`Unsupported device user action: ${cleanAction}`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  // Load current member/employee names so device user info stays accurate & fingerprints untouched
+  const [clients, employees] = await Promise.all([
+    ClientProfile.find({
+      ...(tenantId ? { tenantId } : {}),
+      $or: [{ clientId: { $in: cleanPins } }, { biometricUserId: { $in: cleanPins } }],
+      isDeleted: { $ne: true },
+    }).select('name clientId biometricUserId').lean(),
+    Employee.find({
+      ...(tenantId ? { tenantId } : {}),
+      biometricUserId: { $in: cleanPins },
+      isDeleted: { $ne: true },
+      status: { $ne: 'DELETED' },
+    }).select('fullName name biometricUserId').lean(),
+  ]);
+
+  const ownerByPin = new Map();
+  for (const c of clients) {
+    if (c.clientId) ownerByPin.set(String(c.clientId), { name: c.name, subjectType: 'CLIENT' });
+    if (c.biometricUserId) ownerByPin.set(String(c.biometricUserId), { name: c.name, subjectType: 'CLIENT' });
+  }
+  for (const e of employees) {
+    if (e.biometricUserId) ownerByPin.set(String(e.biometricUserId), { name: e.fullName || e.name, subjectType: 'EMPLOYEE' });
+  }
+
+  const desiredGroup = cleanAction === 'REVOKE_ACCESS' ? 2 : 1;
+  const acAction = cleanAction === 'GRANT_ACCESS' ? 'RESTORE_ACCESS' : cleanAction === 'REVOKE_ACCESS' ? 'REVOKE_ACCESS' : 'USER_SYNC';
+  const nowTs = Date.now();
+  let queuedCount = 0;
+  let skippedCount = 0;
+
+  for (const pin of cleanPins) {
+    const owner = ownerByPin.get(pin);
+    const safeName = String(owner?.name || `User ${pin}`).replace(/[\t\r\n]/g, ' ').trim().slice(0, 48);
+    // Supersede any existing PENDING DATA_UPDATE_USERINFO for the same {deviceId, pin}
+    await BiometricDeviceCommand.updateMany(
+      { deviceId: device._id, targetPin: pin, status: 'PENDING', commandType: 'DATA_UPDATE_USERINFO' },
+      { $set: { status: 'SUPERSEDED', error: `Superseded by ${cleanAction} from Command Center.` } }
+    );
+    const payload = `PIN=${pin}\tName=${safeName}\tGrp=${desiredGroup}`;
+    const cmdId = `CC-${cleanAction.slice(0, 3)}-${pin}-${nowTs}-${Math.random().toString(36).slice(2, 6)}`;
+    try {
+      await BiometricDeviceCommand.create({
+        tenantId: device.tenantId || tenantId || null,
+        deviceId: device._id,
+        branchId: device.branchId,
+        commandId: cmdId,
+        commandType: 'DATA_UPDATE_USERINFO',
+        commandPayload: payload,
+        targetPin: pin,
+        subjectType: owner?.subjectType || '',
+        accessControlAction: acAction,
+        desiredAccessGroup: desiredGroup,
+        status: 'PENDING',
+        metadata: {
+          source: 'MANUAL',
+          memberName: safeName,
+          action: cleanAction,
+          preservesFingerprints: true,
+        },
+        createdBy: actorUserId,
+      });
+      queuedCount += 1;
+    } catch {
+      skippedCount += 1;
+    }
+  }
+
+  await recordAuditEvent({
+    actorUserId,
+    action: `BIOMETRIC_DEVICE_USERS_${cleanAction}`,
+    module: 'BIOMETRIC_COMMAND_CENTER',
+    targetEntity: 'BiometricDeviceCommand',
+    targetId: String(device._id),
+    tenantId,
+    newState: { action: cleanAction, queuedCount, skippedCount },
+  }).catch(() => {});
+
+  return {
+    queuedCount,
+    skippedCount,
+    message: `Queued ${queuedCount} ${cleanAction.replace(/_/g, ' ').toLowerCase()} command(s)${skippedCount ? ` (${skippedCount} skipped)` : ''}. Fingerprints preserved.`,
+  };
+}
+
 module.exports = {
   getCommandCenterOverview,
   listCommands,
@@ -1042,4 +1192,5 @@ module.exports = {
   cancelPendingCommands,
   reconcileQuarantinedIds,
   setDeviceQueuePaused,
+  executeDeviceUsersAction,
 };
