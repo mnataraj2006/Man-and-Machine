@@ -2390,3 +2390,276 @@ exports.repairStaleReferences = async (req, res) => {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }
 };
+
+const classifyRecordDecisionBackend = (r) => {
+  if (!r) return 'REQUIRES_REVIEW';
+  if (r.validationStatus === 'INVALID') return 'INVALID_BLOCKED';
+  if (r.validationStatus === 'DUPLICATE') return 'SKIP_DUPLICATE';
+  if (r.resolutionAction === 'SKIP' || r.resolutionAction === 'DEFER') return 'KEEP_EXISTING';
+  if (
+    r.resolutionAction === 'PENDING' &&
+    (BLOCKING_MATCH_STATUSES.includes(r.matchStatus) || r.matchStatus === 'SUGGESTED_MATCH')
+  ) {
+    return 'REQUIRES_REVIEW';
+  }
+  if (
+    ['UPDATE_EXISTING', 'MERGE_EXISTING', 'LINK_EXISTING', 'CONFIRM_MATCH', 'RESTORE_ARCHIVED', 'ASSOCIATE_DEVICE_USER'].includes(r.resolutionAction) ||
+    (r.matchedClientProfileId && r.resolutionAction !== 'CREATE_NEW')
+  ) {
+    return 'UPDATE_EXISTING';
+  }
+  return 'CREATE_NEW';
+};
+
+exports.getMemberCentricPreview = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const {
+      search = '',
+      decision = 'ALL',
+      sourceId = 'ALL',
+      page = 1,
+      limit = 25,
+    } = req.query;
+
+    const allRows = await MigrationStagingRecord.find({
+      sessionId: req.params.id,
+      tenantId,
+      category: { $in: ['MEMBERS', 'ACTIVE_MEMBERS', 'ALL_MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE', 'BIOMETRIC_MAPPINGS'] },
+    })
+      .sort({ rowIndex: 1 })
+      .populate('matchedClientProfileId', 'clientId legacyMemberId name phone email biometricUserId status isDeleted')
+      .lean();
+
+    const memberMap = new Map();
+    const unlinkedMembers = [];
+
+    const getJoinKey = (d) => {
+      const id = String(d?.legacyMemberId || d?.memberRef || '').trim();
+      return id ? id.toUpperCase() : '';
+    };
+
+    const ensureEntry = (key, fallbackId) => {
+      if (!memberMap.has(key)) {
+        memberMap.set(key, {
+          memberId: fallbackId || key,
+          joinKey: key,
+          memberRecord: null,
+          memberships: [],
+          payments: [],
+          attendanceCount: 0,
+          biometricPins: [],
+          sourceFiles: new Set(),
+        });
+      }
+      return memberMap.get(key);
+    };
+
+    for (const r of allRows) {
+      const d = r.normalizedData || {};
+      const cat = String(r.category || '').toUpperCase();
+      const rawId = String(d.legacyMemberId || d.memberRef || '').trim();
+      const key = getJoinKey(d);
+      const srcName = r.sourceFileName || r.sourceId || '';
+
+      if (['MEMBERS', 'ACTIVE_MEMBERS', 'ALL_MEMBERS'].includes(cat)) {
+        if (!key) {
+          unlinkedMembers.push(r);
+          continue;
+        }
+        const entry = ensureEntry(key, rawId);
+        if (!entry.memberRecord || (r.validationStatus === 'VALID' && entry.memberRecord.validationStatus !== 'VALID')) {
+          entry.memberRecord = r;
+          entry.memberId = rawId;
+        }
+        if (d.biometricPin) entry.biometricPins.push(String(d.biometricPin).trim());
+        if (srcName) entry.sourceFiles.add(srcName);
+      } else if (cat === 'MEMBERSHIPS') {
+        if (!key) continue;
+        const entry = ensureEntry(key, rawId);
+        entry.memberships.push({
+          _id: r._id,
+          planName: d.planName || '',
+          startDate: d.startDate || null,
+          expiryDate: d.expiryDate || null,
+          status: d.membershipStatus || d.status || '',
+          eligibilityStatus: d.eligibilityStatus || '',
+          statusConflict: Boolean(d.statusConflict),
+          statusConflictReason: d.statusConflictReason || '',
+          amount: Number(d.amount || d.paidAmount || 0) || 0,
+          outstandingAmount: Number(d.outstandingAmount || 0) || 0,
+          decision: classifyRecordDecisionBackend(r),
+          sourceFileName: srcName,
+        });
+        if (srcName) entry.sourceFiles.add(srcName);
+      } else if (cat === 'PAYMENTS') {
+        if (!key) continue;
+        const entry = ensureEntry(key, rawId);
+        entry.payments.push({
+          _id: r._id,
+          paymentId: d.sourcePaymentId || d.receiptNumber || '',
+          amount: Number(d.amount || 0) || 0,
+          refundedAmount: Number(d.refundedAmount || 0) || 0,
+          outstandingAmount: Number(d.outstandingAmount || 0) || 0,
+          paymentDate: d.paymentDate || d.transactionDate || null,
+          method: d.paymentMethod || d.method || '',
+          planName: d.planName || '',
+          decision: classifyRecordDecisionBackend(r),
+          sourceFileName: srcName,
+        });
+        if (srcName) entry.sourceFiles.add(srcName);
+      } else if (cat === 'ATTENDANCE') {
+        if (!key) continue;
+        const entry = ensureEntry(key, rawId);
+        entry.attendanceCount += 1;
+        if (srcName) entry.sourceFiles.add(srcName);
+      } else if (cat === 'BIOMETRIC_MAPPINGS') {
+        if (!key) continue;
+        const entry = ensureEntry(key, rawId);
+        if (d.biometricPin) entry.biometricPins.push(String(d.biometricPin).trim());
+        if (srcName) entry.sourceFiles.add(srcName);
+      }
+    }
+
+    const combined = [];
+    const buildMemberView = (entry, rawRec = null) => {
+      const rec = rawRec || entry?.memberRecord;
+      const d = rec?.normalizedData || {};
+      const matched = rec?.matchedClientProfileId || null;
+      const memberships = entry?.memberships || [];
+      const payments = entry?.payments || [];
+      const uniquePins = [...new Set([...(entry?.biometricPins || []), ...(d.biometricPin ? [String(d.biometricPin).trim()] : []), ...(matched?.biometricUserId ? [String(matched.biometricUserId).trim()] : [])].filter(Boolean))];
+
+      // Determine expected access eligibility from linked memberships or member row itself
+      const now = Date.now();
+      let accessEligible = false;
+      let accessReason = 'No active membership';
+      if (memberships.length > 0) {
+        const hasActive = memberships.some((m) => {
+          const es = String(m.eligibilityStatus || '').toUpperCase();
+          if (es === 'ACTIVE') return true;
+          if (['EXPIRED', 'CANCELLED', 'FROZEN', 'SUSPENDED', 'FUTURE'].includes(es)) return false;
+          if (m.expiryDate) return new Date(m.expiryDate).getTime() >= now;
+          return false;
+        });
+        accessEligible = hasActive;
+        if (hasActive) {
+          accessReason = 'Active membership valid';
+        } else {
+          const latest = memberships
+            .filter((m) => m.expiryDate)
+            .sort((a, b) => new Date(b.expiryDate).getTime() - new Date(a.expiryDate).getTime())[0];
+          accessReason = latest
+            ? `Expired ${new Date(latest.expiryDate).toISOString().slice(0, 10)}`
+            : (memberships[0].eligibilityStatus || 'Inactive');
+        }
+      } else if (d.eligibilityStatus) {
+        const es = String(d.eligibilityStatus).toUpperCase();
+        accessEligible = es === 'ACTIVE';
+        accessReason = es === 'ACTIVE' ? 'Active membership valid' : es;
+      } else if (d.expiryDate) {
+        const expMs = new Date(d.expiryDate).getTime();
+        if (!Number.isNaN(expMs)) {
+          accessEligible = expMs >= now;
+          accessReason = accessEligible
+            ? `Valid until ${new Date(expMs).toISOString().slice(0, 10)}`
+            : `Expired ${new Date(expMs).toISOString().slice(0, 10)}`;
+        }
+      }
+
+      const totalPaid = Math.round(payments.reduce((s, p) => s + (p.amount || 0), 0) * 100) / 100;
+      const totalRefunded = Math.round(payments.reduce((s, p) => s + (p.refundedAmount || 0), 0) * 100) / 100;
+      const totalOutstanding = Math.round(
+        (payments.reduce((s, p) => s + (p.outstandingAmount || 0), 0) ||
+          memberships.reduce((s, m) => s + (m.outstandingAmount || 0), 0)) * 100
+      ) / 100;
+
+      const decision = rec ? classifyRecordDecisionBackend(rec) : 'REQUIRES_REVIEW';
+      const reasons = [
+        ...(rec?.validationErrors || []),
+        ...(rec?.matchEvidence || []),
+      ].filter(Boolean);
+      const primaryReason = reasons[0] || (rec ? 'Ready to import' : 'No master member record found for this MEMBER ID.');
+
+      return {
+        _id: rec?._id || `unlinked-${entry?.joinKey}`,
+        recordId: rec?._id || null,
+        hasMasterRecord: Boolean(rec),
+        memberId: entry?.memberId || d.legacyMemberId || '—',
+        gymosId: matched?.clientId || '',
+        fullName: d.fullName || matched?.name || 'Unknown Member',
+        phone: d.phone || matched?.phone || '',
+        email: d.email || matched?.email || '',
+        biometricPin: uniquePins[0] || '',
+        sourceId: rec?.sourceId || '',
+        sourceFileName: rec?.sourceFileName || [...(entry?.sourceFiles || [])][0] || '',
+        sourceFiles: [...(entry?.sourceFiles || [])],
+        memberships,
+        payments,
+        paymentSummary: {
+          count: payments.length,
+          totalPaid,
+          totalRefunded,
+          totalOutstanding,
+        },
+        attendanceCount: entry?.attendanceCount || 0,
+        expectedAccess: accessEligible ? 'VALID' : 'INVALID',
+        accessReason,
+        decision,
+        decisionReason: primaryReason,
+        validationStatus: rec?.validationStatus || 'MISSING',
+        matchStatus: rec?.matchStatus || 'UNMATCHED_MEMBER',
+        resolutionAction: rec?.resolutionAction || 'PENDING',
+        matchedExisting: matched
+          ? {
+              _id: matched._id,
+              clientId: matched.clientId,
+              name: matched.name,
+              phone: matched.phone,
+              isDeleted: matched.isDeleted,
+            }
+          : null,
+      };
+    };
+
+    for (const entry of memberMap.values()) {
+      combined.push(buildMemberView(entry));
+    }
+    for (const r of unlinkedMembers) {
+      combined.push(buildMemberView(null, r));
+    }
+
+    const q = String(search || '').trim().toLowerCase();
+    const filtered = combined.filter((m) => {
+      if (decision && decision !== 'ALL' && m.decision !== decision) return false;
+      if (sourceId && sourceId !== 'ALL') {
+        const matchesSource =
+          String(m.sourceId) === String(sourceId) ||
+          m.sourceFiles.some((f) => f === sourceId);
+        if (!matchesSource) return false;
+      }
+      if (q) {
+        const hay = `${m.memberId} ${m.gymosId} ${m.fullName} ${m.phone} ${m.email} ${m.biometricPin}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const p = Math.max(1, Number(page) || 1);
+    const lim = Math.min(100, Math.max(1, Number(limit) || 25));
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / lim));
+    const slice = filtered.slice((p - 1) * lim, p * lim);
+
+    res.json({
+      success: true,
+      members: slice,
+      total,
+      page: p,
+      limit: lim,
+      totalPages,
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
