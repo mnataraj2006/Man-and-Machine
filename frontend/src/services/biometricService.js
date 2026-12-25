@@ -453,6 +453,13 @@ class BiometricService {
     return this.request('/command-center/quarantine');
   }
 
+  previewCommandCenterOptimization(branchId = '', deviceId = '') {
+    const qs = new URLSearchParams();
+    if (branchId && branchId !== 'ALL') qs.set('branchId', branchId);
+    if (deviceId && deviceId !== 'ALL') qs.set('deviceId', deviceId);
+    return this.request(`/command-center/optimize-preview${qs.toString() ? `?${qs.toString()}` : ''}`);
+  }
+
   reconcileCommandCenterQueue(payload = {}) {
     return this.request('/command-center/reconcile-queue', {
       method: 'POST',

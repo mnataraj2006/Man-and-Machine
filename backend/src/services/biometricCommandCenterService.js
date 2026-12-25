@@ -177,8 +177,16 @@ async function getCommandCenterOverview({ tenantId, branchId = null }) {
   }
 
   const remaining = counts.pending + counts.sent;
-  const terminal = counts.acknowledged + counts.completed + counts.failed + counts.expired + counts.cancelled + counts.superseded;
-  const progressPct = counts.total > 0 ? Math.min(100, Math.round((terminal / counts.total) * 100)) : 100;
+  const activeWorkloadDenom = Math.max(0, counts.total - counts.cancelled - counts.superseded);
+  const succeededTotal = counts.acknowledged + counts.completed;
+  const failedTotal = counts.failed + counts.expired;
+  // Never count failed/expired/cancelled commands as successful progress
+  const progressPct = activeWorkloadDenom > 0
+    ? Math.min(100, Math.round((succeededTotal / activeWorkloadDenom) * 100))
+    : 100;
+  const processedPct = activeWorkloadDenom > 0
+    ? Math.min(100, Math.round(((succeededTotal + failedTotal) / activeWorkloadDenom) * 100))
+    : 100;
 
   // Measured real throughput (last 15 minutes). Never fabricate ETA when throughput is 0.
   const commandsPerMinute = recentCompletedCount > 0
@@ -203,19 +211,28 @@ async function getCommandCenterOverview({ tenantId, branchId = null }) {
     if (st in devStats.get(id)) devStats.get(id)[st] = row.count;
   }
 
+  const STALE_HEARTBEAT_MS = 3 * 60 * 1000;
+  const nowMs = Date.now();
   const deviceMap = new Map();
   const deviceSummaries = devices.map((d) => {
     const id = String(d._id);
     const label = d.deviceName || d.name || d.serialNumber || id;
     deviceMap.set(id, { name: label, serialNumber: d.serialNumber || '' });
     const ds = devStats.get(id) || { pending: 0, sent: 0, failed: 0 };
+    const lastHb = d.lastHeartbeatAt || d.lastSeenAt || null;
+    const hbAgeMs = lastHb ? nowMs - new Date(lastHb).getTime() : Infinity;
+    const heartbeatStale = !lastHb || hbAgeMs > STALE_HEARTBEAT_MS;
+    const rawStatus = String(d.status || 'OFFLINE').toUpperCase();
+    const effectiveStatus = rawStatus === 'ONLINE' && heartbeatStale ? 'OFFLINE' : rawStatus;
     return {
       _id: id,
       name: label,
       serialNumber: d.serialNumber || '',
-      status: d.status || 'OFFLINE',
-      connectivityState: d.connectivityState || d.status || 'OFFLINE',
-      lastHeartbeatAt: d.lastHeartbeatAt || d.lastSeenAt || null,
+      status: effectiveStatus,
+      rawStatus,
+      heartbeatStale,
+      connectivityState: effectiveStatus === 'ONLINE' ? 'ONLINE' : (d.connectivityState === 'ONLINE' ? 'OFFLINE' : (d.connectivityState || 'OFFLINE')),
+      lastHeartbeatAt: lastHb,
       lastSyncedAt: d.lastSyncedAt || null,
       commandQueuePaused: Boolean(d.commandQueuePaused),
       commandQueuePausedAt: d.commandQueuePausedAt || null,
@@ -265,6 +282,7 @@ async function getCommandCenterOverview({ tenantId, branchId = null }) {
   return {
     counts,
     progressPct,
+    processedPct,
     remaining,
     throughput: {
       recentCompleted15m: recentCompletedCount,
@@ -303,6 +321,7 @@ async function listCommands({
   deviceId = null,
   status = 'ALL',
   source = 'ALL',
+  queueScope = 'ALL',
   search = '',
   page = 1,
   limit = 25,
@@ -310,6 +329,10 @@ async function listCommands({
   const filter = buildScopeFilter(tenantId, branchId, deviceId);
   if (status && status !== 'ALL') {
     filter.status = String(status).toUpperCase();
+  } else if (queueScope === 'ACTIVE') {
+    filter.status = { $in: ['PENDING', 'SENT', 'FAILED'] };
+  } else if (queueScope === 'HISTORICAL') {
+    filter.status = { $in: ['ACKNOWLEDGED', 'COMPLETED', 'EXPIRED', 'CANCELLED', 'SUPERSEDED'] };
   }
   if (search && String(search).trim()) {
     const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -831,11 +854,136 @@ async function setDeviceQueuePaused({ tenantId, deviceId, paused, actorUserId = 
   return { device: updated };
 }
 
+async function previewQueueOptimization({ tenantId, branchId = null, deviceId = null }) {
+  const scope = buildScopeFilter(tenantId, branchId, deviceId);
+  const [commands, devices] = await Promise.all([
+    BiometricDeviceCommand.find({
+      ...scope,
+      status: { $in: ['PENDING', 'SENT', 'FAILED'] },
+    })
+      .select('_id deviceId commandId commandType accessControlAction targetPin status createdAt sentAt error')
+      .sort({ createdAt: -1 })
+      .lean(),
+    BiometricDevice.find({
+      ...(tenantId ? { tenantId } : {}),
+    })
+      .select('_id status isDeleted')
+      .lean(),
+  ]);
+
+  const activeDeviceSet = new Set(
+    devices
+      .filter((d) => !d.isDeleted && !['DELETED', 'REPLACED', 'DISABLED'].includes(d.status))
+      .map((d) => String(d._id))
+  );
+
+  const pins = [...new Set(commands.map((c) => String(c.targetPin || '').trim()).filter(Boolean))];
+  const [liveClients, liveEmps] = await Promise.all([
+    pins.length > 0
+      ? ClientProfile.find({
+          ...(tenantId ? { tenantId } : {}),
+          $or: [{ clientId: { $in: pins } }, { biometricUserId: { $in: pins } }],
+          isDeleted: { $ne: true },
+        }).select('clientId biometricUserId updatedAt').lean()
+      : [],
+    pins.length > 0
+      ? Employee.find({
+          ...(tenantId ? { tenantId } : {}),
+          biometricUserId: { $in: pins },
+          isDeleted: { $ne: true },
+          status: { $ne: 'DELETED' },
+        }).select('biometricUserId updatedAt').lean()
+      : [],
+  ]);
+
+  const livePinUpdatedAt = new Map();
+  for (const c of liveClients) {
+    const ts = new Date(c.updatedAt || 0).getTime();
+    if (c.clientId) livePinUpdatedAt.set(String(c.clientId), Math.max(livePinUpdatedAt.get(String(c.clientId)) || 0, ts));
+    if (c.biometricUserId) livePinUpdatedAt.set(String(c.biometricUserId), Math.max(livePinUpdatedAt.get(String(c.biometricUserId)) || 0, ts));
+  }
+  for (const e of liveEmps) {
+    const ts = new Date(e.updatedAt || 0).getTime();
+    if (e.biometricUserId) livePinUpdatedAt.set(String(e.biometricUserId), Math.max(livePinUpdatedAt.get(String(e.biometricUserId)) || 0, ts));
+  }
+
+  const seenLatestPending = new Set();
+  const classification = {
+    necessary: 0,
+    obsolete: 0,
+    duplicate: 0,
+    superseded: 0,
+    conflicting: 0,
+    awaitingDeviceVerification: 0,
+    safeToRetry: 0,
+  };
+  const samples = {
+    obsolete: [],
+    duplicate: [],
+    conflicting: [],
+  };
+
+  for (const cmd of commands) {
+    const devActive = activeDeviceSet.has(String(cmd.deviceId));
+    const pin = String(cmd.targetPin || '').trim();
+    const action = String(cmd.accessControlAction || cmd.commandType || '').toUpperCase();
+    const key = `${String(cmd.deviceId)}|${pin}|${cmd.commandType}`;
+
+    if (cmd.status === 'SENT') {
+      classification.awaitingDeviceVerification += 1;
+      continue;
+    }
+
+    if (!devActive) {
+      classification.obsolete += 1;
+      if (samples.obsolete.length < 10) samples.obsolete.push({ commandId: cmd.commandId, pin, reason: 'Target device deleted/replaced/disabled' });
+      continue;
+    }
+
+    if (cmd.status === 'PENDING') {
+      const liveTs = pin ? livePinUpdatedAt.get(pin) : 0;
+      const cmdTs = new Date(cmd.createdAt || 0).getTime();
+      if (action === 'DELETE_USER' && liveTs && liveTs > cmdTs) {
+        classification.obsolete += 1;
+        if (samples.obsolete.length < 10) samples.obsolete.push({ commandId: cmd.commandId, pin, reason: 'Restored/active identity exists after delete was queued' });
+        continue;
+      }
+      if (pin && seenLatestPending.has(key)) {
+        classification.duplicate += 1;
+        if (samples.duplicate.length < 10) samples.duplicate.push({ commandId: cmd.commandId, pin, reason: 'Older duplicate queued command' });
+      } else {
+        if (pin) seenLatestPending.add(key);
+        classification.necessary += 1;
+      }
+    } else if (cmd.status === 'FAILED') {
+      if (pin && seenLatestPending.has(key)) {
+        classification.superseded += 1;
+      } else if (action === 'DELETE_USER' && pin && livePinUpdatedAt.has(pin)) {
+        classification.conflicting += 1;
+        if (samples.conflicting.length < 10) samples.conflicting.push({ commandId: cmd.commandId, pin, reason: 'Failed DELETE_USER conflicts with currently live identity' });
+      } else {
+        classification.safeToRetry += 1;
+      }
+    }
+  }
+
+  return {
+    totalInspected: commands.length,
+    classification,
+    willRetain: classification.necessary + classification.awaitingDeviceVerification + classification.safeToRetry,
+    willCancelOrSupersede: classification.obsolete + classification.duplicate + classification.superseded,
+    requiresInvestigation: classification.conflicting,
+    samples,
+    generatedAt: new Date().toISOString(),
+  };
+}
+
 module.exports = {
   getCommandCenterOverview,
   listCommands,
   getCommandDetail,
   listQuarantinedIdentities,
+  previewQueueOptimization,
   reconcileQueueSafely,
   retryFailedCommands,
   cancelPendingCommands,

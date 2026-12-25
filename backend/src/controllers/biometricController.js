@@ -894,6 +894,7 @@ const listCommandCenterCommandsHandler = async (req, res) => {
       deviceId: req.query.deviceId || null,
       status: req.query.status || 'ALL',
       source: req.query.source || 'ALL',
+      queueScope: req.query.queueScope || 'ALL',
       search: req.query.search || '',
       page: req.query.page || 1,
       limit: req.query.limit || 25,
@@ -1002,6 +1003,20 @@ const setCommandCenterQueuePausedHandler = async (req, res) => {
   }
 };
 
+const previewCommandCenterOptimizationHandler = async (req, res) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const data = await commandCenterService.previewQueueOptimization({
+      tenantId,
+      branchId: req.query.branchId || null,
+      deviceId: req.query.deviceId || null,
+    });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
 module.exports = {
   getSetupContext,
   listPendingDevices,
@@ -1070,4 +1085,5 @@ module.exports = {
   cancelCommandCenterCommandsHandler,
   reconcileCommandCenterQuarantineHandler,
   setCommandCenterQueuePausedHandler,
+  previewCommandCenterOptimizationHandler,
 };

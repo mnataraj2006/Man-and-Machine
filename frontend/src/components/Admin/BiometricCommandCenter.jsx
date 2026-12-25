@@ -64,9 +64,13 @@ export default function BiometricCommandCenter({ branchId = '' }) {
   const [cmdDevice, setCmdDevice] = useState('ALL');
   const [cmdStatus, setCmdStatus] = useState('ALL');
   const [cmdSource, setCmdSource] = useState('ALL');
+  const [cmdScope, setCmdScope] = useState('ACTIVE'); // 'ACTIVE' | 'HISTORICAL' | 'ALL'
   const [cmdSearch, setCmdSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [cmdPage, setCmdPage] = useState(1);
+
+  // Preview Queue Optimization modal
+  const [optPreview, setOptPreview] = useState(null);
 
   // Command detail modal
   const [detailData, setDetailData] = useState(null);
@@ -90,6 +94,7 @@ export default function BiometricCommandCenter({ branchId = '' }) {
         deviceId: cmdDevice,
         status: cmdStatus,
         source: cmdSource,
+        queueScope: cmdScope,
         search: appliedSearch,
         page: cmdPage,
         limit: 25,
@@ -103,7 +108,7 @@ export default function BiometricCommandCenter({ branchId = '' }) {
     } catch (err) {
       setFeedback({ tone: 'danger', text: err.message || 'Failed to load command explorer.' });
     }
-  }, [branchId, cmdDevice, cmdStatus, cmdSource, appliedSearch, cmdPage]);
+  }, [branchId, cmdDevice, cmdStatus, cmdSource, cmdScope, appliedSearch, cmdPage]);
 
   const loadQuarantine = useCallback(async () => {
     try {
@@ -159,11 +164,25 @@ export default function BiometricCommandCenter({ branchId = '' }) {
     };
   }, [subView, loadOverview, loadCommands, loadQuarantine]);
 
+  const handlePreviewOptimization = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await biometricService.previewCommandCenterOptimization(branchId);
+      setOptPreview(res);
+    } catch (err) {
+      setFeedback({ tone: 'danger', text: err.message || 'Could not preview queue optimization.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleReconcileQueue = async () => {
     setBusy(true);
     setFeedback(null);
     try {
       const res = await biometricService.reconcileCommandCenterQueue({ branchId });
+      setOptPreview(null);
       setFeedback({
         tone: 'success',
         text: `Queue reconciled: ${res.supersededDuplicates || 0} duplicate(s) superseded, ${res.cancelledStaleDeletes || 0} stale DELETE_USER command(s) cancelled. ${res.sentAwaitingAck || 0} already-dispatched command(s) remain awaiting device acknowledgement.`,
@@ -305,11 +324,11 @@ export default function BiometricCommandCenter({ branchId = '' }) {
           <button
             type="button"
             disabled={busy}
-            onClick={handleReconcileQueue}
+            onClick={handlePreviewOptimization}
             className="min-h-[32px] inline-flex items-center gap-1.5 px-3 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[12px] font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
           >
             <Wrench className="w-3.5 h-3.5" />
-            Optimize Queue
+            Preview Optimization
           </button>
           {counts && counts.failed > 0 && (
             <button
@@ -367,13 +386,14 @@ export default function BiometricCommandCenter({ branchId = '' }) {
       {subView === 'overview' && (
         <div className="space-y-4">
           {/* Compact KPI Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 border border-[var(--border-primary)] rounded-lg bg-[var(--bg-card)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] overflow-hidden">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 border border-[var(--border-primary)] rounded-lg bg-[var(--bg-card)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] overflow-hidden">
             {[
               { label: 'Total', val: counts?.total },
               { label: 'Pending', val: counts?.pending },
-              { label: 'Sent (Awaiting Ack)', val: counts?.sent, cls: counts?.sent > 0 ? 'text-blue-600' : '' },
+              { label: 'Sent (Ack Wait)', val: counts?.sent, cls: counts?.sent > 0 ? 'text-blue-600' : '' },
               { label: 'Acknowledged', val: counts ? counts.acknowledged + counts.completed : null, cls: 'text-emerald-600' },
               { label: 'Failed', val: counts?.failed, cls: counts?.failed > 0 ? 'text-red-600' : '' },
+              { label: 'Expired', val: counts?.expired, cls: counts?.expired > 0 ? 'text-amber-600' : '' },
               { label: 'Cancelled / Dup', val: counts ? counts.cancelled + counts.superseded : null },
               { label: 'Quarantined IDs', val: counts?.quarantinedIds, cls: counts?.quarantinedIds > 0 ? 'text-amber-600' : '' },
             ].map((item) => (
@@ -390,9 +410,9 @@ export default function BiometricCommandCenter({ branchId = '' }) {
           <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
               <div className="font-semibold text-[var(--text-primary)]">
-                Queue Progress: {overview ? `${overview.progressPct}%` : '—'}
+                Succeeded: {overview ? `${overview.progressPct}%` : '—'}
                 <span className="ml-2 font-normal text-[var(--text-muted)]">
-                  ({overview ? `${overview.remaining} remaining` : loading ? 'loading…' : 'unavailable'})
+                  ({overview ? `${overview.processedPct ?? overview.progressPct}% processed · ${overview.remaining} remaining` : loading ? 'loading…' : 'unavailable'})
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-4 text-[12px] text-[var(--text-secondary)]">
@@ -539,7 +559,17 @@ export default function BiometricCommandCenter({ branchId = '' }) {
       {/* COMMAND EXPLORER */}
       {subView === 'commands' && (
         <div className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
+            <select
+              aria-label="Queue scope"
+              value={cmdScope}
+              onChange={(e) => { setCmdPage(1); setCmdScope(e.target.value); }}
+              className="min-h-[34px] px-2.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[12px] font-medium"
+            >
+              <option value="ACTIVE">Active Queue (Pending / Sent / Failed)</option>
+              <option value="HISTORICAL">Historical Commands</option>
+              <option value="ALL">All Commands</option>
+            </select>
             <select
               value={cmdDevice}
               onChange={(e) => { setCmdPage(1); setCmdDevice(e.target.value); }}
@@ -785,6 +815,66 @@ export default function BiometricCommandCenter({ branchId = '' }) {
               </table>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Queue Optimization Preview Modal */}
+      {optPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-lg bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--border-primary)] flex items-center justify-between bg-[var(--bg-secondary)]">
+              <div className="font-semibold text-[13.5px] text-[var(--text-primary)]">
+                Queue Optimization Preview (Dry Run)
+              </div>
+              <button type="button" onClick={() => setOptPreview(null)} className="p-1 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 text-[12.5px]">
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="p-2.5 rounded border border-emerald-200 bg-emerald-50/70">
+                  <div className="text-[11px] text-emerald-700">Will Retain</div>
+                  <div className="text-[18px] font-semibold tabular-nums text-emerald-800">{optPreview.willRetain}</div>
+                </div>
+                <div className="p-2.5 rounded border border-amber-200 bg-amber-50/70">
+                  <div className="text-[11px] text-amber-700">Cancel / Supersede</div>
+                  <div className="text-[18px] font-semibold tabular-nums text-amber-800">{optPreview.willCancelOrSupersede}</div>
+                </div>
+                <div className="p-2.5 rounded border border-red-200 bg-red-50/70">
+                  <div className="text-[11px] text-red-700">Needs Review</div>
+                  <div className="text-[18px] font-semibold tabular-nums text-red-800">{optPreview.requiresInvestigation}</div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[12px] border-t border-[var(--border-secondary)] pt-2.5">
+                <div>Necessary (Pending): <strong>{optPreview.classification?.necessary || 0}</strong></div>
+                <div>Safe to retry (Failed): <strong>{optPreview.classification?.safeToRetry || 0}</strong></div>
+                <div>Obsolete: <strong>{optPreview.classification?.obsolete || 0}</strong></div>
+                <div>Duplicate: <strong>{optPreview.classification?.duplicate || 0}</strong></div>
+                <div>Superseded: <strong>{optPreview.classification?.superseded || 0}</strong></div>
+                <div>Awaiting Device Ack: <strong>{optPreview.classification?.awaitingDeviceVerification || 0}</strong></div>
+              </div>
+              <div className="text-[11.5px] text-[var(--text-muted)]">
+                Historical acknowledged/completed commands and already-dispatched (SENT) commands are never modified.
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-secondary)]">
+                <button
+                  type="button"
+                  onClick={() => setOptPreview(null)}
+                  className="min-h-[32px] px-3 rounded border border-[var(--border-primary)] text-[12px] font-medium cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleReconcileQueue}
+                  className="min-h-[32px] px-3.5 rounded bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Apply Safe Optimization
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

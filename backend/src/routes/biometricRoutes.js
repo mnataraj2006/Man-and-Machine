@@ -103,6 +103,7 @@ router.get('/command-center/overview', biometricController.getCommandCenterOverv
 router.get('/command-center/commands', biometricController.listCommandCenterCommandsHandler);
 router.get('/command-center/commands/:id', biometricController.getCommandCenterDetailHandler);
 router.get('/command-center/quarantine', biometricController.listCommandCenterQuarantineHandler);
+router.get('/command-center/optimize-preview', biometricController.previewCommandCenterOptimizationHandler);
 router.post('/command-center/reconcile-queue', biometricController.reconcileCommandCenterQueueHandler);
 router.post('/command-center/commands/retry', biometricController.retryCommandCenterCommandsHandler);
 router.post('/command-center/commands/cancel', biometricController.cancelCommandCenterCommandsHandler);
