@@ -51,6 +51,7 @@ const generateAccessCommandId = () => {
 };
 
 const logAccessEvent = async ({
+  tenantId = null,
   deviceId = null,
   branchId = null,
   status = 'INFO',
@@ -61,6 +62,7 @@ const logAccessEvent = async ({
 }) => {
   try {
     await BiometricDeviceLog.create({
+      tenantId,
       deviceId,
       branchId,
       category: 'ADMIN_ACTION',
@@ -214,6 +216,17 @@ const syncDeviceUserAccess = async (
       enrollment.desiredTimezone !== defaultDesiredConfig.tz ||
       enrollment.accessDenialReason !== nextReason;
 
+    const isExplicitlyRevoked =
+      enrollment.consentStatus === 'WITHDRAWN' || enrollment.status === 'REVOKED';
+    const isPhysicallyEnrolled =
+      ['ENROLLED', 'FACE_ENROLLED'].includes(enrollment.status) ||
+      enrollment.faceEnrollmentStatus === 'ENROLLED' ||
+      enrollment.fingerprintEnrollmentStatus === 'ENROLLED';
+    const hasBiometricAuthorization =
+      !isExplicitlyRevoked &&
+      (enrollment.consentStatus === 'GRANTED' || isPhysicallyEnrolled);
+    const consentMissingForGrant = isBiometricAllowed && !hasBiometricAuthorization;
+
     if (stateChanged) {
       const reasonTag = membershipChangeReason ? ` [${membershipChangeReason}]` : '';
       enrollment.permissionVersion = (enrollment.permissionVersion || 0) + 1;
@@ -227,12 +240,18 @@ const syncDeviceUserAccess = async (
       enrollment.accessStateUpdatedAt = now;
 
       enrollment.history.push({
-        action: isBiometricAllowed ? 'BIOMETRIC_ACCESS_RESTORED' : 'BIOMETRIC_ACCESS_SUSPENDED',
+        action: isBiometricAllowed
+          ? consentMissingForGrant
+            ? 'BIOMETRIC_ACCESS_RESTORE_PENDING_AUTH'
+            : 'BIOMETRIC_ACCESS_RESTORED'
+          : 'BIOMETRIC_ACCESS_SUSPENDED',
         fromStatus: enrollment.status,
         toStatus: enrollment.status,
         actorUserId,
         note: isBiometricAllowed
-          ? `Membership active${reasonTag} — biometric facility access restored (existing PIN & face enrollment preserved).`
+          ? consentMissingForGrant
+            ? `Membership active${reasonTag} — physical device access restore awaiting biometric authorization.`
+            : `Membership active${reasonTag} — biometric facility access restore queued (existing PIN & face enrollment preserved).`
           : `Membership ineligible (${nextReason})${reasonTag} — biometric facility access denied (face template & PIN preserved).`,
         timestamp: now,
       });
@@ -268,12 +287,17 @@ const syncDeviceUserAccess = async (
       }
     }
 
-    const consentMissingForGrant = enrollment.consentStatus !== 'GRANTED' && isBiometricAllowed;
     if (
       !ACCESS_SYNCABLE_STATUSES.includes(enrollment.status) ||
       consentMissingForGrant ||
       targetMap.size === 0
     ) {
+      if (consentMissingForGrant) {
+        enrollment.accessSyncStatus = 'OUT_OF_SYNC';
+        enrollment.accessSyncError = isExplicitlyRevoked
+          ? 'Biometric consent withdrawn or enrollment revoked; physical device access cannot be restored.'
+          : 'Biometric authorization/consent required before restoring physical device access.';
+      }
       await enrollment.save();
       results.push({
         enrollmentId: String(enrollment._id),
@@ -282,7 +306,9 @@ const syncDeviceUserAccess = async (
           !ACCESS_SYNCABLE_STATUSES.includes(enrollment.status)
             ? `ENROLLMENT_STATUS_${enrollment.status}`
             : consentMissingForGrant
-              ? 'CONSENT_NOT_GRANTED'
+              ? isExplicitlyRevoked
+                ? 'CONSENT_WITHDRAWN_OR_REVOKED'
+                : 'CONSENT_NOT_GRANTED'
               : 'NO_ASSIGNED_DEVICE_OR_PIN',
       });
       continue;
@@ -397,11 +423,17 @@ const syncDeviceUserAccess = async (
       }
 
       // Validate & build strict credential-preserving command payload (preserves user + face/FP/card/passwd on device)
+      const discoveredEntry = Array.isArray(device.discoveredUsers)
+        ? device.discoveredUsers.find(
+            (u) => String(u.biometricUserId || u.pin || '').trim() === String(cleanPin).trim()
+          )
+        : null;
+      const resolvedMemberName = profile.name || discoveredEntry?.name || `Member ${cleanPin}`;
       let built;
       try {
         built = buildDataUpdateUserInfoPayload({
           pin: cleanPin,
-          name: profile.name || `Member ${cleanPin}`,
+          name: resolvedMemberName,
           grp: desiredConfig.grp,
           tz: desiredConfig.tz,
           allowLeadingZeros: deviceAccessCfg.allowLeadingZeros,
@@ -588,6 +620,7 @@ const syncDeviceUserAccess = async (
       }
 
       await logAccessEvent({
+        tenantId: device.tenantId || effectiveTenantId || null,
         deviceId: device._id,
         branchId: device.branchId,
         status: 'INFO',
