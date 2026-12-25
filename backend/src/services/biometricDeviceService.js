@@ -4482,7 +4482,64 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
   const now = new Date();
   await recoverStaleDeviceCommands(device._id, now);
 
-  // Dispatch up to 20 PENDING allowlisted commands, prioritized by operational urgency.
+  // Adaptive throughput & automatic failure circuit-breaker (based on recent device command outcomes)
+  let adaptiveBatchCap = 5; // Conservative warm-up default
+  if (!queuePaused) {
+    const [inFlightSent, recentResolved, recentAckedCount] = await Promise.all([
+      BiometricDeviceCommand.countDocuments({
+        deviceId: device._id,
+        status: 'SENT',
+        commandType: { $in: [ALLOWED_REMOTE_USER_COMMAND, ALLOWED_DELETE_USER_COMMAND] },
+      }),
+      BiometricDeviceCommand.find({
+        deviceId: device._id,
+        commandType: { $in: [ALLOWED_REMOTE_USER_COMMAND, ALLOWED_DELETE_USER_COMMAND] },
+        status: { $in: ['ACKNOWLEDGED', 'COMPLETED', 'FAILED'] },
+      })
+        .select('status')
+        .sort({ completedAt: -1, updatedAt: -1 })
+        .limit(5)
+        .lean(),
+      BiometricDeviceCommand.countDocuments({
+        deviceId: device._id,
+        commandType: ALLOWED_REMOTE_USER_COMMAND,
+        status: { $in: ['ACKNOWLEDGED', 'COMPLETED'] },
+        acknowledgedAt: { $gte: new Date(now.getTime() - 15 * 60 * 1000) },
+      }),
+    ]);
+
+    const recentFailures = recentResolved.filter((r) => r.status === 'FAILED').length;
+    if (recentResolved.length >= 5 && recentFailures >= 4) {
+      await BiometricDevice.updateOne(
+        { _id: device._id },
+        {
+          $set: {
+            commandQueuePaused: true,
+            commandQueuePausedAt: now,
+          },
+        }
+      ).catch(() => {});
+      await logDeviceEvent({
+        deviceId: device._id,
+        branchId: device.branchId,
+        category: 'ERROR',
+        status: 'WARNING',
+        action: 'ADMS_QUEUE_AUTO_PAUSED',
+        message: `Mutation queue automatically paused: ${recentFailures}/${recentResolved.length} recent commands failed or timed out.`,
+      }).catch(() => {});
+      return { device, commandLines: [] };
+    }
+
+    adaptiveBatchCap = recentAckedCount > 25 ? 20 : recentAckedCount >= 5 ? 10 : 5;
+    if (inFlightSent >= adaptiveBatchCap) {
+      return { device, commandLines: [] };
+    }
+    adaptiveBatchCap = Math.max(1, adaptiveBatchCap - inFlightSent);
+  } else {
+    adaptiveBatchCap = 10;
+  }
+
+  // Dispatch up to adaptiveBatchCap PENDING allowlisted commands, prioritized by operational urgency.
   // Never dispatch commands marked metadata.syncHold === true.
   // When commandQueuePaused is true, allow ONLY read-only queries OR explicitly approved pilot commands.
   const dispatchFilter = {
@@ -4509,7 +4566,7 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
   const pending = rawPending
     .slice()
     .sort((a, b) => priorityRank(a) - priorityRank(b) || new Date(a.createdAt) - new Date(b.createdAt))
-    .slice(0, 20);
+    .slice(0, adaptiveBatchCap);
 
   const dispatchedKeys = new Set();
   const commandLines = [];

@@ -1957,6 +1957,9 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       .map((c) => ({ pin: c.targetPin, commandId: c.commandId, error: c.errorMessage || '' })),
   };
 
+  const deviceCapacity = Number(device.capabilities?.maxUsers || device.userCapacity || 0) || null;
+  const exceedsCapacity = Boolean(deviceCapacity && gymByPin.size > deviceCapacity);
+
   return {
     device: {
       _id: String(device._id),
@@ -1969,6 +1972,8 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null }) {
       receivedUserCount,
       isInventoryComplete,
       inventoryStatus,
+      deviceCapacity,
+      exceedsCapacity,
       validGroup: validGrp,
       invalidGroup: invalidGrp,
       validTz,
@@ -2273,6 +2278,7 @@ async function applyFullSync({
   }
 
   // FULL mode: release syncHold on verified necessary commands only (never conflict/obsolete)
+  // and atomically strip blank Card=/Passwd= segments so existing device credentials are preserved.
   const releaseIds = necessaryExistingCommands
     .filter((c) => !conflictBlockedCommands.some((bc) => String(bc._id) === String(c._id)))
     .map((c) => c._id);
@@ -2280,7 +2286,25 @@ async function applyFullSync({
   if (releaseIds.length > 0) {
     const relRes = await BiometricDeviceCommand.updateMany(
       { _id: { $in: releaseIds }, tenantId, status: 'PENDING' },
-      buildSafeMetadataMergeUpdate({ syncHold: false }),
+      [
+        {
+          $set: {
+            commandPayload: {
+              $replaceAll: {
+                input: { $ifNull: ['$commandPayload', ''] },
+                find: '\tCard=\tPasswd=\t',
+                replacement: '\t',
+              },
+            },
+            metadata: {
+              $mergeObjects: [
+                { $cond: [{ $eq: [{ $type: '$metadata' }, 'object'] }, '$metadata', {}] },
+                { syncHold: false },
+              ],
+            },
+          },
+        },
+      ],
       { updatePipeline: true }
     );
     releasedCount = Number(relRes?.modifiedCount ?? 0);
