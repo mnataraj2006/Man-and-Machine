@@ -4042,6 +4042,76 @@ const retryFailedMigrationRecords = async ({
     };
   }
 
+  // 0. Check if any failed dependent record points to a parent MEMBERS row that was
+  //    previously SKIPPED solely due to SHARED_CONTACT_MATCH with NO existing ClientProfile.
+  //    Safely recover those missing parents first (preserving exact original ID & PIN).
+  const dependentMissingRefs = new Set();
+  for (const trec of targetRecords) {
+    const cat = String(trec.category || '').toUpperCase();
+    if (!['MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE', 'BIOMETRIC_MAPPINGS'].includes(cat)) continue;
+    if (/member not found|waiting for parent/i.test(String(trec.executionError || ''))) {
+      const ref = String(trec.normalizedData?.memberRef || trec.normalizedData?.legacyMemberId || '').trim();
+      if (ref) dependentMissingRefs.add(ref);
+    }
+  }
+  if (dependentMissingRefs.size > 0) {
+    const refArr = Array.from(dependentMissingRefs);
+    const existingProfiles = await ClientProfile.find({
+      tenantId,
+      $or: [
+        { legacyMemberId: { $in: refArr } },
+        { clientId: { $in: refArr } },
+        { biometricUserId: { $in: refArr } },
+      ],
+    })
+      .select('legacyMemberId clientId biometricUserId')
+      .lean();
+    const existingRefSet = new Set();
+    for (const ep of existingProfiles) {
+      if (ep.legacyMemberId) existingRefSet.add(String(ep.legacyMemberId).trim().toUpperCase());
+      if (ep.clientId) existingRefSet.add(String(ep.clientId).trim().toUpperCase());
+      if (ep.biometricUserId) existingRefSet.add(String(ep.biometricUserId).trim().toUpperCase());
+    }
+    const stillMissingRefs = refArr.filter((r) => !existingRefSet.has(r.toUpperCase()));
+    if (stillMissingRefs.length > 0) {
+      const skippedParents = await MigrationStagingRecord.find({
+        sessionId: session._id,
+        tenantId,
+        category: { $in: ['MEMBERS', 'ACTIVE_MEMBERS', 'ALL_MEMBERS'] },
+        validationStatus: 'VALID',
+        matchStatus: 'SHARED_CONTACT_MATCH',
+        matchedClientProfileId: null,
+        $or: [
+          { 'normalizedData.legacyMemberId': { $in: stillMissingRefs } },
+          { 'normalizedData.biometricPin': { $in: stillMissingRefs } },
+        ],
+      })
+        .select('_id category normalizedData matchStatus executionError')
+        .lean();
+      if (skippedParents.length > 0) {
+        const spIds = skippedParents.map((p) => p._id);
+        await MigrationStagingRecord.updateMany(
+          { _id: { $in: spIds }, tenantId, executionStatus: { $ne: 'PROCESSED' } },
+          {
+            $set: {
+              resolutionAction: 'CREATE_NEW',
+              executionStatus: 'PENDING',
+              executionError: '',
+              retryEligible: true,
+              resolutionNote: 'Recovered automatically: shared phone number with no existing verified ClientProfile.',
+            },
+          }
+        );
+        const existingIdSet = new Set(targetRecords.map((r) => String(r._id)));
+        for (const sp of skippedParents) {
+          if (!existingIdSet.has(String(sp._id))) {
+            targetRecords.push(sp);
+          }
+        }
+      }
+    }
+  }
+
   // 1. Safely reconcile any stale/obsolete PIN or ID reservations across all candidate IDs
   const reconciledCandidates = new Set();
   let reconciledQuarantines = 0;

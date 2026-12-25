@@ -98,7 +98,13 @@ export function classifyRecordDecision(record) {
 
   if (val === 'INVALID') return 'INVALID_BLOCKED';
   if (val === 'DUPLICATE') return 'SKIP_DUPLICATE';
-  if (action === 'SKIP' || action === 'DEFER') return 'KEEP_EXISTING';
+  if (action === 'SKIP' || action === 'DEFER') {
+    // Only report "Keep existing record unchanged" when a verified existing target profile exists.
+    if (record.matchedClientProfileId || record.matchedEmployeeId) {
+      return 'KEEP_EXISTING';
+    }
+    return match === 'SHARED_CONTACT_MATCH' ? 'REQUIRES_REVIEW' : 'SKIP_DUPLICATE';
+  }
   if (action === 'PENDING' && REVIEW_MATCH_STATUSES.has(match)) return 'REQUIRES_REVIEW';
   if (
     UPDATE_ACTIONS.has(action) ||

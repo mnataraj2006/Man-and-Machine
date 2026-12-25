@@ -1318,7 +1318,7 @@ const stageAndReconcileSourceRows = async ({
           } else {
             resolutionAction = 'PENDING';
             matchEvidence.push(
-              `Shared Phone Number — Phone ${phone} also appears in "${conflictingPhonePeer.fileName}" (row ${conflictingPhonePeer.rowNumber}, "${conflictingPhonePeer.fullName || 'Unknown'}"). Never auto-merged; confirm whether these are different people.`
+              `Shared phone number (${phone}) and similar name with "${conflictingPhonePeer.fullName || 'Unknown'}" (${conflictingPhonePeer.fileName} row ${conflictingPhonePeer.rowNumber}, ID ${conflictingPhonePeer.legId || '—'}). Review identity ownership — never auto-skipped without a verified existing GymOS profile.`
             );
           }
         } else if (!isPriorImported && !softDeletedPrior) {
