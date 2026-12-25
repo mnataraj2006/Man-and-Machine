@@ -4320,18 +4320,36 @@ const recoverStaleDeviceCommands = async (deviceId = null, now = new Date()) => 
         timedOutAt: now,
         reason: 'ACK_TIMEOUT_120S',
       });
-      const updated = await BiometricDeviceCommand.findOneAndUpdate(
-        { _id: sc._id, status: 'SENT' },
-        {
-          $set: {
-            status: 'PENDING',
-            retryCount: nextRetry,
-            error: `Device acknowledgement timed out after 120s (retry ${nextRetry}/${sc.maxRetries}); re-queued for dispatch.`,
-            metadata: { ...prevMeta, dispatchAttempts: attempts },
+      let updated = null;
+      try {
+        updated = await BiometricDeviceCommand.findOneAndUpdate(
+          { _id: sc._id, status: 'SENT' },
+          {
+            $set: {
+              status: 'PENDING',
+              retryCount: nextRetry,
+              error: `Device acknowledgement timed out after 120s (retry ${nextRetry}/${sc.maxRetries}); re-queued for dispatch.`,
+              metadata: { ...prevMeta, dispatchAttempts: attempts },
+            },
           },
-        },
-        { returnDocument: 'after' }
-      );
+          { returnDocument: 'after' }
+        );
+      } catch (err) {
+        if (err && err.code === 11000) {
+          await BiometricDeviceCommand.updateOne(
+            { _id: sc._id, status: 'SENT' },
+            {
+              $set: {
+                status: 'SUPERSEDED',
+                completedAt: now,
+                error: 'Superseded during timeout recovery: a newer PENDING command already exists for this PIN.',
+              },
+            }
+          ).catch(() => {});
+          continue;
+        }
+        throw err;
+      }
       if (!updated) continue; // Ack arrived concurrently — never regress ACKNOWLEDGED/COMPLETED to PENDING
       if (sc.syncJobId) {
         await updateLinkedSyncJobOnCommandState(sc, {

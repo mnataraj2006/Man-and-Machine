@@ -935,31 +935,107 @@ async function retryFailedCommands({ tenantId, branchId = null, deviceId = null,
     filter._id = { $in: commandIds.filter((id) => mongoose.Types.ObjectId.isValid(id)) };
   }
 
-  const candidates = await BiometricDeviceCommand.find(filter).select('_id deviceId retryCount maxRetries').lean();
-  if (candidates.length === 0) return { retriedCount: 0, skippedDeletedDevice: 0 };
+  const candidates = await BiometricDeviceCommand.find(filter)
+    .select('_id deviceId commandId commandType targetPin retryCount maxRetries')
+    .lean();
+  if (candidates.length === 0) {
+    return { retriedCount: 0, supersededDuplicates: 0, skippedDeletedDevice: 0 };
+  }
 
   const devIds = [...new Set(candidates.map((c) => String(c.deviceId)))];
-  const liveDevices = await BiometricDevice.find({ _id: { $in: devIds }, ...ACTIVE_DEVICE_FILTER }).select('_id').lean();
+  const targetPins = [...new Set(candidates.map((c) => String(c.targetPin || '').trim()).filter(Boolean))];
+  const [liveDevices, existingPending] = await Promise.all([
+    BiometricDevice.find({ _id: { $in: devIds }, ...ACTIVE_DEVICE_FILTER }).select('_id').lean(),
+    targetPins.length > 0
+      ? BiometricDeviceCommand.find({
+          deviceId: { $in: devIds },
+          targetPin: { $in: targetPins },
+          commandType: 'DATA_UPDATE_USERINFO',
+          status: 'PENDING',
+        })
+          .select('_id deviceId targetPin commandId')
+          .lean()
+      : [],
+  ]);
   const liveSet = new Set(liveDevices.map((d) => String(d._id)));
+  const activePendingKeyMap = new Map();
+  for (const p of existingPending) {
+    activePendingKeyMap.set(`${String(p.deviceId)}:${String(p.targetPin || '').trim()}`, p.commandId);
+  }
 
-  const eligibleIds = [];
+  let retriedCount = 0;
+  let supersededDuplicates = 0;
   let skippedDeletedDevice = 0;
+
   for (const c of candidates) {
     if (!liveSet.has(String(c.deviceId))) {
       skippedDeletedDevice += 1;
       continue;
     }
-    eligibleIds.push(c._id);
-  }
 
-  if (eligibleIds.length > 0) {
-    await BiometricDeviceCommand.updateMany(
-      { _id: { $in: eligibleIds }, status: 'FAILED' },
-      {
-        $set: { status: 'PENDING', error: '', sentAt: null },
-        $inc: { retryCount: 1 },
+    const pin = String(c.targetPin || '').trim();
+    const isUniqueUpdate = c.commandType === 'DATA_UPDATE_USERINFO' && Boolean(pin);
+    const key = `${String(c.deviceId)}:${pin}`;
+
+    if (isUniqueUpdate && activePendingKeyMap.has(key)) {
+      await BiometricDeviceCommand.updateOne(
+        { _id: c._id, status: 'FAILED' },
+        {
+          $set: {
+            status: 'SUPERSEDED',
+            supersededByCommandId: activePendingKeyMap.get(key) || '',
+            completedAt: new Date(),
+            error: 'Superseded during retry: active PENDING command already exists for this PIN.',
+          },
+        }
+      );
+      supersededDuplicates += 1;
+      continue;
+    }
+
+    try {
+      const upd = await BiometricDeviceCommand.updateOne(
+        { _id: c._id, status: 'FAILED' },
+        {
+          $set: {
+            status: 'PENDING',
+            error: '',
+            sentAt: null,
+            completedAt: null,
+            retryCount: 0,
+          },
+        }
+      );
+      if (upd.modifiedCount > 0) {
+        retriedCount += 1;
+        if (isUniqueUpdate) activePendingKeyMap.set(key, c.commandId);
       }
-    );
+    } catch (err) {
+      if (err && err.code === 11000) {
+        const winner = await BiometricDeviceCommand.findOne({
+          deviceId: c.deviceId,
+          targetPin: pin,
+          commandType: 'DATA_UPDATE_USERINFO',
+          status: 'PENDING',
+        })
+          .select('commandId')
+          .lean();
+        await BiometricDeviceCommand.updateOne(
+          { _id: c._id, status: 'FAILED' },
+          {
+            $set: {
+              status: 'SUPERSEDED',
+              supersededByCommandId: winner?.commandId || '',
+              completedAt: new Date(),
+              error: 'Superseded during concurrent retry (duplicate PENDING prevented by unique index).',
+            },
+          }
+        ).catch(() => {});
+        supersededDuplicates += 1;
+      } else {
+        throw err;
+      }
+    }
   }
 
   await recordAuditEvent({
@@ -968,10 +1044,10 @@ async function retryFailedCommands({ tenantId, branchId = null, deviceId = null,
     module: 'BIOMETRIC_COMMAND_CENTER',
     targetEntity: 'BiometricDeviceCommand',
     tenantId,
-    newState: { retriedCount: eligibleIds.length, skippedDeletedDevice },
+    newState: { retriedCount, supersededDuplicates, skippedDeletedDevice },
   }).catch(() => {});
 
-  return { retriedCount: eligibleIds.length, skippedDeletedDevice };
+  return { retriedCount, supersededDuplicates, skippedDeletedDevice };
 }
 
 async function cancelPendingCommands({ tenantId, branchId = null, commandIds = [], actorUserId = null }) {
