@@ -1996,6 +1996,30 @@ async function previewFullSync({ tenantId, deviceId, branchId = null }) {
   };
 }
 
+/**
+ * Safely merges fields into `metadata` via a MongoDB aggregation-pipeline update.
+ * Handles null, missing, undefined, and non-object historical metadata without throwing
+ * "Cannot create field '...' in element {metadata: null}", while preserving all valid existing keys.
+ */
+const buildSafeMetadataMergeUpdate = (fields = {}) => [
+  {
+    $set: {
+      metadata: {
+        $mergeObjects: [
+          {
+            $cond: [
+              { $eq: [{ $type: '$metadata' }, 'object'] },
+              '$metadata',
+              {},
+            ],
+          },
+          fields,
+        ],
+      },
+    },
+  },
+];
+
 async function applyFullSync({
   tenantId,
   deviceId,
@@ -2040,11 +2064,12 @@ async function applyFullSync({
     supersededCount = Number(bulkRes?.modifiedCount ?? 0);
   }
 
-  // Always hold any command targeting an unresolved identity conflict
+  // Always hold any command targeting an unresolved identity conflict (safe merge handles metadata: null)
   if (conflictBlockedCommands.length > 0) {
     await BiometricDeviceCommand.updateMany(
       { _id: { $in: conflictBlockedCommands.map((c) => c._id) }, tenantId, status: 'PENDING' },
-      { $set: { 'metadata.syncHold': true, 'metadata.pilotApproved': false, 'metadata.blockedByConflict': true } }
+      buildSafeMetadataMergeUpdate({ syncHold: true, pilotApproved: false, blockedByConflict: true }),
+      { updatePipeline: true }
     );
   }
 
@@ -2072,12 +2097,8 @@ async function applyFullSync({
         status: 'PENDING',
         commandType: { $in: ['DATA_UPDATE_USERINFO', 'DATA_DELETE_USERINFO'] },
       },
-      {
-        $set: {
-          'metadata.syncHold': true,
-          'metadata.pilotApproved': false,
-        },
-      }
+      buildSafeMetadataMergeUpdate({ syncHold: true, pilotApproved: false }),
+      { updatePipeline: true }
     );
     const heldCount = Number(holdRes?.modifiedCount ?? 0);
 
@@ -2102,13 +2123,8 @@ async function applyFullSync({
       }
       const approveRes = await BiometricDeviceCommand.updateMany(
         { _id: { $in: pilotExistingIds }, tenantId, status: 'PENDING' },
-        {
-          $set: {
-            'metadata.syncHold': false,
-            'metadata.pilotApproved': true,
-            'metadata.pilotBatchId': pilotBatchId,
-          },
-        }
+        buildSafeMetadataMergeUpdate({ syncHold: false, pilotApproved: true, pilotBatchId }),
+        { updatePipeline: true }
       );
       pilotReusedCount = Number(approveRes?.modifiedCount ?? 0);
     }
@@ -2210,7 +2226,8 @@ async function applyFullSync({
   if (releaseIds.length > 0) {
     const relRes = await BiometricDeviceCommand.updateMany(
       { _id: { $in: releaseIds }, tenantId, status: 'PENDING' },
-      { $set: { 'metadata.syncHold': false } }
+      buildSafeMetadataMergeUpdate({ syncHold: false }),
+      { updatePipeline: true }
     );
     releasedCount = Number(relRes?.modifiedCount ?? 0);
   }
