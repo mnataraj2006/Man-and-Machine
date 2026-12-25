@@ -487,10 +487,21 @@ async function getCommandDetail({ tenantId, id }) {
   if (cmd.createdAt) timeline.push({ event: 'QUEUED', at: cmd.createdAt, detail: `Command created (${cmd.commandType})` });
   if (cmd.sentAt) timeline.push({ event: 'SENT', at: cmd.sentAt, detail: 'Dispatched to device / GymOS Connect' });
   if (cmd.acknowledgedAt) timeline.push({ event: 'ACKNOWLEDGED', at: cmd.acknowledgedAt, detail: cmd.response || 'Device acknowledged command' });
-  if (cmd.completedAt) timeline.push({ event: 'COMPLETED', at: cmd.completedAt, detail: 'Lifecycle completed' });
-  if (cmd.status === 'FAILED') timeline.push({ event: 'FAILED', at: cmd.updatedAt || cmd.createdAt, detail: cmd.error || 'Execution failed' });
-  if (cmd.status === 'CANCELLED') timeline.push({ event: 'CANCELLED', at: cmd.updatedAt || cmd.createdAt, detail: cmd.error || 'Cancelled by administrator or queue optimizer' });
-  if (cmd.status === 'SUPERSEDED') timeline.push({ event: 'SUPERSEDED', at: cmd.updatedAt || cmd.createdAt, detail: `Superseded by ${cmd.supersededByCommandId || 'newer command'}` });
+  if (cmd.status === 'COMPLETED' && cmd.completedAt) {
+    timeline.push({ event: 'COMPLETED', at: cmd.completedAt, detail: 'Lifecycle completed' });
+  }
+  if (cmd.status === 'FAILED') {
+    timeline.push({ event: 'FAILED', at: cmd.completedAt || cmd.updatedAt || cmd.createdAt, detail: cmd.error || 'Execution failed' });
+  }
+  if (cmd.status === 'EXPIRED') {
+    timeline.push({ event: 'EXPIRED', at: cmd.completedAt || cmd.updatedAt || cmd.createdAt, detail: cmd.error || 'Expired before acknowledgement' });
+  }
+  if (cmd.status === 'CANCELLED') {
+    timeline.push({ event: 'CANCELLED', at: cmd.completedAt || cmd.updatedAt || cmd.createdAt, detail: cmd.error || 'Cancelled by administrator or queue optimizer' });
+  }
+  if (cmd.status === 'SUPERSEDED') {
+    timeline.push({ event: 'SUPERSEDED', at: cmd.completedAt || cmd.updatedAt || cmd.createdAt, detail: `Superseded by ${cmd.supersededByCommandId || 'newer command'}` });
+  }
 
   const redactPayload = (raw) =>
     String(raw || '').replace(/(Passwd=)[^\t\r\n]*/gi, '$1[REDACTED]');
@@ -2147,7 +2158,25 @@ async function applyFullSync({
       }
       const approveRes = await BiometricDeviceCommand.updateMany(
         { _id: { $in: pilotExistingIds }, tenantId, status: 'PENDING' },
-        buildSafeMetadataMergeUpdate({ syncHold: false, pilotApproved: true, pilotBatchId }),
+        [
+          {
+            $set: {
+              commandPayload: {
+                $replaceAll: {
+                  input: { $ifNull: ['$commandPayload', ''] },
+                  find: '\tCard=\tPasswd=\t',
+                  replacement: '\t',
+                },
+              },
+              metadata: {
+                $mergeObjects: [
+                  { $cond: [{ $eq: [{ $type: '$metadata' }, 'object'] }, '$metadata', {}] },
+                  { syncHold: false, pilotApproved: true, pilotBatchId },
+                ],
+              },
+            },
+          },
+        ],
         { updatePipeline: true }
       );
       pilotReusedCount = Number(approveRes?.modifiedCount ?? 0);

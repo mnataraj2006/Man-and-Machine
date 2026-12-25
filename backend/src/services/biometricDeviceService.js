@@ -4219,10 +4219,18 @@ const recoverStaleDeviceCommands = async (deviceId = null, now = new Date()) => 
   });
   for (const sc of staleSent) {
     if (sc.retryCount >= sc.maxRetries) {
-      sc.status = 'FAILED';
-      sc.error = 'Device response timed out after max retries.';
-      sc.completedAt = now;
-      await sc.save();
+      const updated = await BiometricDeviceCommand.findOneAndUpdate(
+        { _id: sc._id, status: 'SENT' },
+        {
+          $set: {
+            status: 'FAILED',
+            error: 'Device response timed out after max retries.',
+            completedAt: now,
+          },
+        },
+        { returnDocument: 'after' }
+      );
+      if (!updated) continue; // Ack arrived concurrently — never overwrite terminal ACKNOWLEDGED/COMPLETED state
       if (['REVOKE_ACCESS', 'RESTORE_ACCESS'].includes(sc.accessControlAction) && sc.targetPin) {
         await BiometricEnrollment.updateMany(
           {
@@ -4279,20 +4287,28 @@ const recoverStaleDeviceCommands = async (deviceId = null, now = new Date()) => 
           continue;
         }
       }
-      sc.status = 'PENDING';
-      sc.retryCount += 1;
-      sc.error = `Device acknowledgement timed out after 120s (retry ${sc.retryCount}/${sc.maxRetries}); re-queued for dispatch.`;
+      const nextRetry = Number(sc.retryCount || 0) + 1;
       const prevMeta = sc.metadata && typeof sc.metadata === 'object' && !Array.isArray(sc.metadata) ? sc.metadata : {};
       const attempts = Array.isArray(prevMeta.dispatchAttempts) ? prevMeta.dispatchAttempts.slice(-9) : [];
       attempts.push({
-        attempt: sc.retryCount,
+        attempt: nextRetry,
         sentAt: sc.sentAt || null,
         timedOutAt: now,
         reason: 'ACK_TIMEOUT_120S',
       });
-      sc.metadata = { ...prevMeta, dispatchAttempts: attempts };
-      sc.markModified('metadata');
-      await sc.save();
+      const updated = await BiometricDeviceCommand.findOneAndUpdate(
+        { _id: sc._id, status: 'SENT' },
+        {
+          $set: {
+            status: 'PENDING',
+            retryCount: nextRetry,
+            error: `Device acknowledgement timed out after 120s (retry ${nextRetry}/${sc.maxRetries}); re-queued for dispatch.`,
+            metadata: { ...prevMeta, dispatchAttempts: attempts },
+          },
+        },
+        { returnDocument: 'after' }
+      );
+      if (!updated) continue; // Ack arrived concurrently — never regress ACKNOWLEDGED/COMPLETED to PENDING
       if (sc.syncJobId) {
         await updateLinkedSyncJobOnCommandState(sc, {
           jobStatus: 'PENDING',
@@ -4621,7 +4637,7 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
     const locked = await BiometricDeviceCommand.findOneAndUpdate(
       { _id: cmd._id, status: 'PENDING' },
       { $set: { status: 'SENT', sentAt: now } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (locked) {
       dispatchedKeys.add(dedupeKey);
