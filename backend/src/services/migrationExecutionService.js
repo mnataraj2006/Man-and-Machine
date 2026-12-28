@@ -724,6 +724,40 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
   const affectedMembershipClientIds = new Set();
 
   for (const category of CATEGORY_ORDER) {
+    // Pre-advance the tenant Member ID sequence past ALL imported numeric IDs in this session
+    // before batch 1 runs, so auto-generated IDs (e.g., for leading-zero or ID-less rows) can
+    // never collide with legitimate imported IDs sitting in later batches.
+    if (category === 'MEMBERS') {
+      const allMemberIdRows = await MigrationStagingRecord.find({
+        sessionId: session._id,
+        tenantId,
+        category: { $in: ['MEMBERS', 'ACTIVE_MEMBERS', 'ALL_MEMBERS'] },
+        validationStatus: 'VALID',
+        executionStatus: 'PENDING',
+      })
+        .select('resolvedIdentifiers.gymosMemberId normalizedData.proposedGymosId normalizedData.legacyMemberId normalizedData.biometricPin')
+        .lean();
+      let sessionMaxNumeric = 0;
+      for (const mr of allMemberIdRows) {
+        const cands = [
+          mr.resolvedIdentifiers?.gymosMemberId,
+          mr.normalizedData?.proposedGymosId,
+          mr.normalizedData?.legacyMemberId,
+          mr.normalizedData?.biometricPin,
+        ];
+        for (const raw of cands) {
+          const s = String(raw ?? '').trim();
+          if (memberIdService.isValidNumericMemberId(s)) {
+            const n = Number(s);
+            if (n > sessionMaxNumeric) sessionMaxNumeric = n;
+          }
+        }
+      }
+      if (sessionMaxNumeric > 0) {
+        await memberIdService.advanceMemberIdSequence({ tenantId, minSequence: sessionMaxNumeric }).catch(() => {});
+      }
+    }
+
     let hasMore = true;
     while (hasMore) {
       // Check for PAUSE / CANCEL between batches
@@ -1250,7 +1284,12 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                       const exTokens = normTokens(candidateExisting.name);
                       const samePerson =
                         String(candidateExisting.name || '').trim().toLowerCase() === resolvedFullName.trim().toLowerCase() ||
-                        (impTokens.length > 0 && exTokens.length > 0 && impTokens.some((t) => exTokens.includes(t)));
+                        (d.phone &&
+                          candidateExisting.phone &&
+                          String(candidateExisting.phone).replace(/\D/g, '') === String(d.phone).replace(/\D/g, '') &&
+                          impTokens.length > 0 &&
+                          exTokens.length > 0 &&
+                          impTokens.some((t) => exTokens.includes(t)));
                       if (samePerson) {
                         reconciledExisting = candidateExisting;
                       }

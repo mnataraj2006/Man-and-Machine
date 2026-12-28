@@ -56,6 +56,7 @@ const runCase = async (name, fn) => {
 async function main() {
   mongod = await MongoMemoryServer.create();
   await mongoose.connect(mongod.getUri());
+  await IdentityReservation.init();
 
   const tenant = await Tenant.create({ name: 'Hardening Gym', slug: `harden-${Date.now()}`, status: 'ACTIVE' });
   const branch = await Branch.create({ tenantId: tenant._id, name: 'Main', city: 'Kovilpatti', branchCode: 'HM' });

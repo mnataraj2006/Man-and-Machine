@@ -247,9 +247,24 @@ async function run() {
     assert.strictEqual(rec.invalidRecords, 5, 'Invalid records must be 5');
     assert.strictEqual(rec.archivedMatches, 1, 'Archived matches must be 1');
     assert.strictEqual(
-      rec.newMembers + rec.existingMembers + rec.archivedMatches + rec.duplicateRows + rec.invalidRecords + rec.needsReview,
+      rec.needsReview,
+      11,
+      'Action-needed needsReview count must include 5 invalid + 5 pending duplicates + 1 pending archived'
+    );
+    assert.strictEqual(
+      rec.newMembers + rec.existingMembers + rec.archivedMatches + rec.duplicateRows + rec.invalidRecords,
       222,
-      'Mutually exclusive classifications must sum to 222'
+      'Primary mutually exclusive classifications must sum to 222'
+    );
+    assert.strictEqual(
+      rec.decisionCounts.createNew +
+        rec.decisionCounts.updateExisting +
+        rec.decisionCounts.keepExisting +
+        rec.decisionCounts.skipDuplicate +
+        rec.decisionCounts.requiresReview +
+        rec.decisionCounts.invalidBlocked,
+      222,
+      'Mutually exclusive decisionCounts must sum to 222'
     );
 
     // Verify page 5 contains records 201..222

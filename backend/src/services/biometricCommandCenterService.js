@@ -1594,10 +1594,13 @@ const normStaffPin = (v) => {
   return '';
 };
 
+let _syncCommandSeq = 0;
 const generateSyncCommandId = (seq = 0) => {
-  const epochSlice = Math.floor(Date.now() / 1000) % 2000000;
-  const rand = (Math.floor(Math.random() * 900) + seq) % 900 + 100;
-  return `${epochSlice}${rand}`;
+  _syncCommandSeq = (_syncCommandSeq + 1) % 10000;
+  const epochMsSlice = String(Date.now()).slice(-7);
+  const seqPart = String((_syncCommandSeq + Number(seq || 0)) % 10000).padStart(4, '0');
+  const randPart = String(Math.floor(Math.random() * 100)).padStart(2, '0');
+  return `${epochMsSlice}${seqPart}${randPart}`;
 };
 
 /**
@@ -1935,7 +1938,7 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null, retentio
 
   for (const cmd of existingCommands) {
     if (!CLEANUP_ELIGIBLE_STATUSES.has(cmd.status)) continue;
-    const pin = normPin(cmd.targetPin);
+    const pin = normStaffPin(cmd.targetPin);
     if (!pin) continue;
 
     if (cmd.commandType === 'DATA_DELETE_USERINFO') {
@@ -2022,7 +2025,7 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null, retentio
     (c) => c.status === 'PENDING' && c.metadata?.pilotApproved === true && c.metadata?.syncHold !== true
   ).length;
   const conflictBlockedCommands = existingCommands.filter(
-    (c) => c.status === 'PENDING' && conflictPins.has(normPin(c.targetPin))
+    (c) => c.status === 'PENDING' && conflictPins.has(normStaffPin(c.targetPin))
   );
 
   // Build curated pilot candidates mixing BOTH VALID and INVALID access cases
@@ -2055,7 +2058,7 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null, retentio
     });
   };
   for (const cmd of necessaryExistingCommands) {
-    const pin = normPin(cmd.targetPin);
+    const pin = normStaffPin(cmd.targetPin);
     if (!pin || conflictPins.has(pin)) continue;
     pushCandidate(gymByPin.get(pin), 'REUSE_EXISTING', cmd);
   }
@@ -2106,7 +2109,7 @@ async function buildFullSyncPlan({ tenantId, deviceId, branchId = null, retentio
     p2RecentlyExpiredRetain: recentlyExpiredRetainUsers.length,
     p3LongExpiredRemovable: longExpiredRemovableUsers.length,
     skippedAbsentInactive: skippedAbsentInactiveUsers.length,
-    unnecessaryPendingCreates: obsoleteUpdateCommands.filter((c) => c.status === 'PENDING' && skippedAbsentPins.has(normPin(c.targetPin))).length,
+    unnecessaryPendingCreates: obsoleteUpdateCommands.filter((c) => c.status === 'PENDING' && skippedAbsentPins.has(normStaffPin(c.targetPin))).length,
     estimatedSlotsSaved: skippedAbsentInactiveUsers.length + longExpiredRemovableUsers.length,
     protectedUsers: protectedAdmins.length,
     identityConflicts: identityConflicts.length,
@@ -2338,14 +2341,14 @@ async function applyFullSync({
     const selectedPinSet = new Set(selectedPins);
 
     const pilotExistingIds = necessaryExistingCommands
-      .filter((c) => selectedPinSet.has(normPin(c.targetPin)) && !conflictBlockedCommands.some((bc) => String(bc._id) === String(c._id)))
+      .filter((c) => selectedPinSet.has(normStaffPin(c.targetPin)) && !conflictBlockedCommands.some((bc) => String(bc._id) === String(c._id)))
       .map((c) => c._id);
 
     let pilotReusedCount = 0;
     const reusedPinSet = new Set();
     if (pilotExistingIds.length > 0) {
       for (const c of necessaryExistingCommands) {
-        if (pilotExistingIds.some((id) => String(id) === String(c._id))) reusedPinSet.add(normPin(c.targetPin));
+        if (pilotExistingIds.some((id) => String(id) === String(c._id))) reusedPinSet.add(normStaffPin(c.targetPin));
       }
       const approveRes = await BiometricDeviceCommand.updateMany(
         { _id: { $in: pilotExistingIds }, tenantId, status: 'PENDING' },
@@ -2616,6 +2619,11 @@ async function resolveIdentityConflict({
     throw err;
   }
 
+  const now = new Date();
+  let resolvedSubjectType = 'CLIENT';
+  let resolvedName = '';
+  let isEligible = false;
+
   const client = await ClientProfile.findOne({
     tenantId,
     isDeleted: { $ne: true },
@@ -2624,22 +2632,58 @@ async function resolveIdentityConflict({
     .select('_id name biometricAccessDisabled')
     .lean();
 
-  if (!client) {
-    const err = new Error(`No live GymOS member profile found for PIN ${cleanPin}.`);
-    err.statusCode = 404;
-    throw err;
-  }
+  if (client) {
+    const activeMem = await Membership.findOne({
+      tenantId,
+      clientProfileId: client._id,
+      status: 'ACTIVE',
+      expiryDate: { $gte: now },
+      $or: [{ startDate: null }, { startDate: { $exists: false } }, { startDate: { $lte: now } }],
+    })
+      .select('_id')
+      .lean();
+    resolvedSubjectType = 'CLIENT';
+    resolvedName = client.name;
+    isEligible = Boolean(activeMem) && client.biometricAccessDisabled !== true;
+  } else {
+    const employee = await Employee.findOne({
+      tenantId,
+      isDeleted: { $ne: true },
+      $or: [{ biometricUserId: cleanPin }, { legacyEmployeeId: cleanPin }, { employeeId: cleanPin }],
+    })
+      .select('_id fullName employmentStatus biometricAccessStatus')
+      .lean();
 
-  const now = new Date();
-  const activeMem = await Membership.findOne({
-    tenantId,
-    clientProfileId: client._id,
-    status: 'ACTIVE',
-    expiryDate: { $gte: now },
-    $or: [{ startDate: null }, { startDate: { $exists: false } }, { startDate: { $lte: now } }],
-  })
-    .select('_id')
-    .lean();
+    if (employee) {
+      const empStatus = String(employee.employmentStatus || 'ACTIVE').toUpperCase();
+      const bioAccess = String(employee.biometricAccessStatus || '').toUpperCase();
+      resolvedSubjectType = 'EMPLOYEE';
+      resolvedName = employee.fullName;
+      isEligible =
+        empStatus === 'ACTIVE' &&
+        !['DISABLED', 'SUSPENDED', 'REVOKED', 'BLOCKED'].includes(bioAccess);
+    } else {
+      const trainer = await TrainerProfile.findOne({
+        tenantId,
+        isDeleted: { $ne: true },
+        biometricUserId: cleanPin,
+      })
+        .populate('userId', 'name fullName')
+        .select('_id userId biometricUserId employmentStatus')
+        .lean();
+
+      if (trainer) {
+        const trainerStatus = String(trainer.employmentStatus || 'ACTIVE').toUpperCase();
+        resolvedSubjectType = 'TRAINER';
+        resolvedName = String(trainer.userId?.fullName || trainer.userId?.name || `Trainer ${cleanPin}`).trim();
+        isEligible = trainerStatus === 'ACTIVE';
+      } else {
+        const err = new Error(`No live GymOS member, employee, or trainer profile found for PIN ${cleanPin}.`);
+        err.statusCode = 404;
+        throw err;
+      }
+    }
+  }
 
   const accessCfg = resolveDeviceAccessConfig(device) || {};
   const validGrp = Number(accessCfg.allowedGroup ?? accessCfg.validGroup ?? 1);
@@ -2647,16 +2691,17 @@ async function resolveIdentityConflict({
   const validTz = String(accessCfg.allowedTimezone ?? accessCfg.validTimezone ?? '0000000100000000');
   const invalidTz = String(accessCfg.deniedTimezone ?? accessCfg.invalidTimezone ?? '0000000000000000');
 
-  const isEligible = Boolean(activeMem) && client.biometricAccessDisabled !== true;
   const targetGrp = isEligible ? validGrp : invalidGrp;
   const targetTz = isEligible ? validTz : invalidTz;
 
+  const isAlphanumericPin = !/^\d+$/.test(cleanPin);
   const built = buildDataUpdateUserInfoPayload({
     pin: cleanPin,
-    name: client.name,
+    name: resolvedName,
     grp: targetGrp,
     tz: targetTz,
     preserveCredentials: !confirmClearCredentials,
+    allowAlphanumeric: isAlphanumericPin && deviceSupportsAlphanumericPin(device),
   });
 
   // Supersede any conflicting existing PENDING update command for this PIN
@@ -2684,7 +2729,7 @@ async function resolveIdentityConflict({
     commandId: `${generateSyncCommandId(0)}9`,
     commandType: 'DATA_UPDATE_USERINFO',
     commandPayload: built.payload,
-    subjectType: 'CLIENT',
+    subjectType: resolvedSubjectType,
     targetPin: cleanPin,
     accessControlAction: isEligible ? 'RESTORE_ACCESS' : 'REVOKE_ACCESS',
     desiredAccessGroup: targetGrp,
@@ -2708,8 +2753,9 @@ async function resolveIdentityConflict({
     tenantId,
     newState: {
       pin: cleanPin,
+      subjectType: resolvedSubjectType,
       previousDeviceName: phys?.name || '',
-      newName: client.name,
+      newName: resolvedName,
       accessGroup: targetGrp,
       commandId: cmd.commandId,
     },
@@ -2718,11 +2764,12 @@ async function resolveIdentityConflict({
   return {
     commandId: cmd.commandId,
     pin: cleanPin,
+    subjectType: resolvedSubjectType,
     previousDeviceName: phys?.name || '',
-    newName: client.name,
+    newName: resolvedName,
     accessLabel: isEligible ? 'VALID' : 'INVALID',
     accessGroup: targetGrp,
-    message: `Queued conflict resolution for PIN ${cleanPin}: "${phys?.name || '—'}" → "${client.name}" (${isEligible ? 'VALID' : 'INVALID'}, CMD ${cmd.commandId}).`,
+    message: `Queued conflict resolution for PIN ${cleanPin}: "${phys?.name || '—'}" → "${resolvedName}" (${isEligible ? 'VALID' : 'INVALID'}, CMD ${cmd.commandId}).`,
   };
 }
 

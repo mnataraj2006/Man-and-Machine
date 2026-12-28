@@ -5,7 +5,6 @@ import {
   Play,
   ShieldCheck,
 } from 'lucide-react';
-import DeviceConnectivityBadge from '../DeviceConnectivityBadge.jsx';
 import { DECISIONS, formatCurrency } from '../../../utils/migrationDecisions.js';
 
 export default function StepConfirmImport({
@@ -135,26 +134,21 @@ export default function StepConfirmImport({
         </div>
       )}
 
-      {/* Destination Branch & Biometric Device Sync */}
+      {/* Destination Branch (Database-only import; biometric sync runs in Command Center) */}
       <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Fingerprint className="w-4 h-4 text-[var(--accent-primary)]" />
+            <ShieldCheck className="w-4 h-4 text-[var(--accent-primary)]" />
             <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
-              Destination branch &amp; biometric synchronization
+              Destination branch
             </h3>
           </div>
-          <label className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-primary)] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={syncBiometrics}
-              onChange={(e) => onSyncBiometricsChange(e.target.checked)}
-            />
-            Sync member access to devices after database import
-          </label>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-secondary)]">
+            Database import only
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           <div>
             <label className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1">
               Target branch
@@ -172,56 +166,20 @@ export default function StepConfirmImport({
               ))}
             </select>
           </div>
-          <div className="text-[12px] text-[var(--text-muted)] self-end pb-1.5">
-            Database migration runs first and completes independently of biometric device commands. Existing fingerprints are never overwritten.
+          <div className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)]/60 p-3 flex items-start gap-2.5 text-[12px] text-[var(--text-secondary)]">
+            <Fingerprint className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="font-semibold text-[var(--text-primary)]">
+                Biometric device sync runs separately in Command Center
+              </div>
+              <p className="text-[var(--text-muted)] leading-relaxed">
+                Original Member IDs and Biometric PINs are preserved and mapped in the database during this import. No commands are sent to physical terminals here. After import completes, open{' '}
+                <strong className="text-[var(--text-primary)]">Biometric Devices → Command Center → Preview Full Sync</strong>{' '}
+                to verify device capacity, review the 90-day retention plan, run a pilot batch, and sync safely.
+              </p>
+            </div>
           </div>
         </div>
-
-        {syncBiometrics && (
-          <div className="space-y-2 pt-2 border-t border-[var(--border-secondary)]">
-            <div className="text-[12px] font-medium text-[var(--text-secondary)]">
-              Target biometric terminals ({branchDevices.length})
-            </div>
-            {branchDevices.length === 0 ? (
-              <div className="text-[12px] text-[var(--text-muted)]">
-                No biometric terminals registered for this branch. Database records will still import safely.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {branchDevices.map((d) => {
-                  const checked = selectedDeviceIds.includes(String(d._id));
-                  return (
-                    <label
-                      key={d._id}
-                      className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-md border cursor-pointer ${
-                        checked
-                          ? 'border-[var(--accent-solid)] bg-[var(--accent-soft)]/50'
-                          : 'border-[var(--border-primary)] bg-[var(--bg-secondary)]/50'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => onToggleDevice(String(d._id))}
-                        />
-                        <div className="min-w-0">
-                          <div className="text-[12.5px] font-medium text-[var(--text-primary)] truncate">
-                            {d.deviceName || d.name || d.serialNumber}
-                          </div>
-                          <div className="text-[11px] font-mono text-[var(--text-muted)]">
-                            {d.serialNumber || '—'}
-                          </div>
-                        </div>
-                      </div>
-                      <DeviceConnectivityBadge device={d} compact />
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Footer Navigation */}

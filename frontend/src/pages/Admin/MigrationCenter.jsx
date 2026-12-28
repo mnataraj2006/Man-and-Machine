@@ -89,7 +89,7 @@ export default function MigrationCenter() {
   const [devices, setDevices] = useState([]);
   const [selectedBranchId, setSelectedBranchId] = useState('');
   const [selectedDeviceIds, setSelectedDeviceIds] = useState([]);
-  const [syncBiometrics, setSyncBiometrics] = useState(true);
+  const [syncBiometrics, setSyncBiometrics] = useState(false);
 
   // Upload state
   const [uploadFiles, setUploadFiles] = useState([]);
@@ -125,8 +125,7 @@ export default function MigrationCenter() {
       if (!selectedBranchId && bList.length > 0) {
         const preferred = selectedBranch && selectedBranch !== 'ALL' ? selectedBranch : bList[0]._id;
         setSelectedBranchId(preferred);
-        const branchDevs = (bd.devices || []).filter((d) => String(d.branchId) === String(preferred));
-        setSelectedDeviceIds(branchDevs.map((d) => String(d._id)));
+        setSelectedDeviceIds([]);
       }
     } catch (err) {
       setError(err.message || 'Failed to load migration overview.');
@@ -184,9 +183,8 @@ export default function MigrationCenter() {
         if (Array.isArray(sess?.config?.selectedDeviceIds)) {
           setSelectedDeviceIds(sess.config.selectedDeviceIds.map((d) => String(d)));
         }
-        if (typeof sess?.config?.syncBiometricsAfterMigration === 'boolean') {
-          setSyncBiometrics(sess.config.syncBiometricsAfterMigration);
-        }
+        // Main Migration Center runs database-only imports; hardware sync happens in Biometric Command Center.
+        setSyncBiometrics(false);
         if (searchParams.get('sessionId') !== String(sid)) {
           const next = new URLSearchParams(searchParams);
           next.set('sessionId', String(sid));
@@ -484,8 +482,8 @@ export default function MigrationCenter() {
           currentStep: 4,
           config: {
             destinationBranchId: selectedBranchId,
-            selectedDeviceIds: syncBiometrics ? selectedDeviceIds : [],
-            syncBiometricsAfterMigration: syncBiometrics,
+            selectedDeviceIds: [],
+            syncBiometricsAfterMigration: false,
             biometricMode: 'MEMBER_ONLY',
           },
         });
@@ -525,8 +523,8 @@ export default function MigrationCenter() {
         currentStep: 4,
         config: {
           destinationBranchId: selectedBranchId,
-          selectedDeviceIds: syncBiometrics ? selectedDeviceIds : [],
-          syncBiometricsAfterMigration: syncBiometrics,
+          selectedDeviceIds: [],
+          syncBiometricsAfterMigration: false,
           biometricMode: 'MEMBER_ONLY',
         },
       });
