@@ -335,7 +335,16 @@ const RESOURCE_LIMIT_MAP = {
 
 const ENTITLEMENT_CACHE = new Map();
 const ENTITLEMENT_CACHE_TTL_MS = 15 * 1000;
+const ENTITLEMENT_CACHE_MAX_SIZE = 2000;
 let registrySyncedAt = 0;
+
+function setEntitlementCacheEntry(key, value) {
+  if (ENTITLEMENT_CACHE.size >= ENTITLEMENT_CACHE_MAX_SIZE) {
+    const oldestKey = ENTITLEMENT_CACHE.keys().next().value;
+    if (oldestKey !== undefined) ENTITLEMENT_CACHE.delete(oldestKey);
+  }
+  ENTITLEMENT_CACHE.set(key, { cachedAt: Date.now(), value });
+}
 
 function invalidateLocalEntitlementCache(tenantId = null) {
   if (!tenantId) {
@@ -526,9 +535,17 @@ function validateFeatureCombination(featureKeys = [], registryList = FEATURE_CAT
   };
 }
 
+function getIstEndOfDay(date = new Date()) {
+  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+  const ist = new Date(date.getTime() + IST_OFFSET_MS);
+  ist.setUTCHours(23, 59, 59, 999);
+  return new Date(ist.getTime() - IST_OFFSET_MS);
+}
+
 async function countActiveMembersForTenant(tenantId, now = new Date()) {
   if (!tenantId || !mongoose.Types.ObjectId.isValid(tenantId)) return 0;
   const tId = new mongoose.Types.ObjectId(tenantId);
+  const endOfToday = getIstEndOfDay(now);
   const agg = await Membership.aggregate([
     {
       $match: {
@@ -536,21 +553,40 @@ async function countActiveMembersForTenant(tenantId, now = new Date()) {
         status: 'ACTIVE',
         expiryDate: { $gt: now },
         'reversal.isReversed': { $ne: true },
-        clientProfileId: { $ne: null },
+        $and: [
+          {
+            $or: [
+              { startDate: null },
+              { startDate: { $exists: false } },
+              { startDate: { $lte: endOfToday } },
+            ],
+          },
+          {
+            $or: [
+              { clientProfileId: { $ne: null } },
+              { userId: { $ne: null } },
+            ],
+          },
+        ],
       },
     },
-    { $group: { _id: '$clientProfileId' } },
     {
       $lookup: {
         from: 'clientprofiles',
-        let: { cid: '$_id' },
+        let: { cid: '$clientProfileId', uid: '$userId' },
         pipeline: [
           {
             $match: {
-              $expr: { $eq: ['$_id', '$$cid'] },
               tenantId: tId,
               isDeleted: { $ne: true },
               status: { $ne: 'DELETED' },
+              $expr: {
+                $cond: [
+                  { $ne: ['$$cid', null] },
+                  { $eq: ['$_id', '$$cid'] },
+                  { $and: [{ $ne: ['$$uid', null] }, { $eq: ['$userId', '$$uid'] }] },
+                ],
+              },
             },
           },
           { $project: { _id: 1 } },
@@ -558,55 +594,167 @@ async function countActiveMembersForTenant(tenantId, now = new Date()) {
         as: 'profile',
       },
     },
-    { $match: { 'profile.0': { $exists: true } } },
+    {
+      $match: {
+        $or: [
+          { 'profile.0': { $exists: true } },
+          { clientProfileId: null, userId: { $ne: null } },
+        ],
+      },
+    },
+    {
+      $group: {
+        _id: {
+          $ifNull: [
+            { $arrayElemAt: ['$profile._id', 0] },
+            { $ifNull: ['$clientProfileId', '$userId'] },
+          ],
+        },
+      },
+    },
     { $count: 'total' },
   ]);
   return Number(agg[0]?.total || 0);
 }
 
+// Per-tenant monotonic epoch & coalescing guard so reconcileTenantUsage() NEVER overwrites concurrent atomic reservations
+const RESERVATION_EPOCH = new Map(); // tenantId -> number
+const RECONCILE_INFLIGHT = new Map(); // tenantId -> Promise
+const ACTIVE_RESERVATIONS = new Map(); // tenantId -> Map<counterField, { count, expiresAt }>
+
+function bumpReservationEpoch(tenantId) {
+  const tid = String(tenantId);
+  RESERVATION_EPOCH.set(tid, (RESERVATION_EPOCH.get(tid) || 0) + 1);
+}
+
+function trackSlotReservation(tenantId, counterField, amount = 1, ttlMs = 15000) {
+  const tid = String(tenantId);
+  bumpReservationEpoch(tid);
+  let fieldMap = ACTIVE_RESERVATIONS.get(tid);
+  if (!fieldMap) {
+    fieldMap = new Map();
+    ACTIVE_RESERVATIONS.set(tid, fieldMap);
+  }
+  const now = Date.now();
+  const prev = fieldMap.get(counterField);
+  const activeCount = prev && prev.expiresAt > now ? prev.count : 0;
+  fieldMap.set(counterField, { count: activeCount + amount, expiresAt: now + ttlMs });
+}
+
+function untrackSlotReservation(tenantId, counterField, amount = 1) {
+  const tid = String(tenantId);
+  bumpReservationEpoch(tid);
+  const fieldMap = ACTIVE_RESERVATIONS.get(tid);
+  if (!fieldMap) return;
+  const prev = fieldMap.get(counterField);
+  if (!prev) return;
+  const next = Math.max(0, prev.count - amount);
+  if (next === 0 || prev.expiresAt <= Date.now()) fieldMap.delete(counterField);
+  else fieldMap.set(counterField, { count: next, expiresAt: prev.expiresAt });
+  if (fieldMap.size === 0) ACTIVE_RESERVATIONS.delete(tid);
+}
+
+function getInFlightReservationCount(tenantId, counterField) {
+  const fieldMap = ACTIVE_RESERVATIONS.get(String(tenantId));
+  if (!fieldMap) return 0;
+  const entry = fieldMap.get(counterField);
+  if (!entry || entry.expiresAt <= Date.now()) {
+    fieldMap.delete(counterField);
+    return 0;
+  }
+  return entry.count;
+}
+
 async function reconcileTenantUsage(tenantId) {
   if (!tenantId || !mongoose.Types.ObjectId.isValid(tenantId)) return null;
-  const tId = new mongoose.Types.ObjectId(tenantId);
-  const currentMonth = getCurrentUsageMonth();
+  const tidKey = String(tenantId);
+  if (RECONCILE_INFLIGHT.has(tidKey)) {
+    return RECONCILE_INFLIGHT.get(tidKey);
+  }
 
-  const [activeMembers, branches, trainers, employees, admins, biometricDevices, accessControllers, existing] =
-    await Promise.all([
-      countActiveMembersForTenant(tId),
-      Branch.countDocuments({ tenantId: tId, isActive: true }),
-      User.countDocuments({ tenantId: tId, role: 'TRAINER', status: { $in: ['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'] } }),
-      Employee.countDocuments({ tenantId: tId, employmentStatus: 'ACTIVE' }),
-      User.countDocuments({
-        tenantId: tId,
-        role: { $in: ['ADMIN', 'GYM_OWNER', 'GYM_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'RECEPTIONIST'] },
-        status: { $in: ['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'] },
-      }),
-      BiometricDevice.countDocuments({ tenantId: tId, isActive: true, isDeleted: { $ne: true }, status: { $nin: ['REPLACED', 'DELETED'] } }),
-      AccessController.countDocuments({ tenantId: tId, isActive: true }).catch(() => 0),
-      TenantUsageCounter.findOne({ tenantId: tId }).lean(),
-    ]);
+  const promise = (async () => {
+    const tId = new mongoose.Types.ObjectId(tenantId);
+    const currentMonth = getCurrentUsageMonth();
+    const startEpoch = RESERVATION_EPOCH.get(tidKey) || 0;
+    const existing = await TenantUsageCounter.findOne({ tenantId: tId }).lean();
 
-  const sameMonth = existing && existing.usageMonth === currentMonth;
+    const [activeMembers, branches, trainers, employees, admins, biometricDevices, accessControllers] =
+      await Promise.all([
+        countActiveMembersForTenant(tId),
+        Branch.countDocuments({ tenantId: tId, isActive: true }),
+        User.countDocuments({ tenantId: tId, role: 'TRAINER', status: { $in: ['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'] } }),
+        Employee.countDocuments({ tenantId: tId, employmentStatus: 'ACTIVE' }),
+        User.countDocuments({
+          tenantId: tId,
+          role: { $in: ['ADMIN', 'GYM_OWNER', 'GYM_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'RECEPTIONIST'] },
+          status: { $in: ['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'] },
+        }),
+        BiometricDevice.countDocuments({ tenantId: tId, isActive: true, isDeleted: { $ne: true }, status: { $nin: ['REPLACED', 'DELETED'] } }),
+        AccessController.countDocuments({ tenantId: tId, isEnabled: true }).catch(() => Number(existing?.integrations || 0)),
+      ]);
 
-  return TenantUsageCounter.findOneAndUpdate(
-    { tenantId: tId },
-    {
-      $set: {
-        activeMembers,
-        branches,
-        trainers,
-        employees,
-        admins,
-        biometricDevices,
-        integrations: biometricDevices + accessControllers,
-        usageMonth: currentMonth,
-        smsSentThisMonth: sameMonth ? Number(existing.smsSentThisMonth || 0) : 0,
-        whatsappSentThisMonth: sameMonth ? Number(existing.whatsappSentThisMonth || 0) : 0,
-        emailsSentThisMonth: sameMonth ? Number(existing.emailsSentThisMonth || 0) : 0,
-        lastReconciledAt: new Date(),
+    const sameMonth = existing && existing.usageMonth === currentMonth;
+    const epochChanged = (RESERVATION_EPOCH.get(tidKey) || 0) !== startEpoch;
+
+    // If a concurrent atomic reservation ran during this reconciliation, NEVER overwrite counters downward!
+    if (epochChanged && existing) {
+      return TenantUsageCounter.findOneAndUpdate(
+        { tenantId: tId },
+        {
+          $max: {
+            activeMembers,
+            branches,
+            trainers,
+            employees,
+            admins,
+            biometricDevices,
+            integrations: biometricDevices + accessControllers,
+          },
+          $set: {
+            usageMonth: currentMonth,
+            lastReconciledAt: new Date(),
+          },
+        },
+        { upsert: true, returnDocument: 'after' }
+      ).lean();
+    }
+
+    const safeCount = (field, computed) => {
+      const inflight = getInFlightReservationCount(tId, field);
+      if (inflight > 0 && existing) {
+        return Math.max(computed, Number(existing[field] || 0));
+      }
+      return computed;
+    };
+
+    return TenantUsageCounter.findOneAndUpdate(
+      { tenantId: tId },
+      {
+        $set: {
+          activeMembers: safeCount('activeMembers', activeMembers),
+          branches: safeCount('branches', branches),
+          trainers: safeCount('trainers', trainers),
+          employees: safeCount('employees', employees),
+          admins: safeCount('admins', admins),
+          biometricDevices: safeCount('biometricDevices', biometricDevices),
+          integrations: safeCount('integrations', biometricDevices + accessControllers),
+          usageMonth: currentMonth,
+          smsSentThisMonth: sameMonth ? Number(existing.smsSentThisMonth || 0) : 0,
+          whatsappSentThisMonth: sameMonth ? Number(existing.whatsappSentThisMonth || 0) : 0,
+          emailsSentThisMonth: sameMonth ? Number(existing.emailsSentThisMonth || 0) : 0,
+          lastReconciledAt: new Date(),
+        },
       },
-    },
-    { upsert: true, returnDocument: 'after' }
-  ).lean();
+      { upsert: true, returnDocument: 'after' }
+    ).lean();
+  })().finally(() => {
+    if (RECONCILE_INFLIGHT.get(tidKey) === promise) {
+      RECONCILE_INFLIGHT.delete(tidKey);
+    }
+  });
+
+  RECONCILE_INFLIGHT.set(tidKey, promise);
+  return promise;
 }
 
 async function getOrReconcileUsage(tenantId) {
@@ -748,7 +896,7 @@ async function getTenantEntitlements(tenantId, { bypassCache = false } = {}) {
         memberRegistrationSettings: tenant?.memberRegistrationSettings || { allowPublicSelfRegistration: true },
         warnings: [],
       };
-      ENTITLEMENT_CACHE.set(cacheKey, { cachedAt: Date.now(), value: result });
+      setEntitlementCacheEntry(cacheKey, result);
       return result;
     }
 
@@ -764,12 +912,31 @@ async function getTenantEntitlements(tenantId, { bypassCache = false } = {}) {
       memberRegistrationSettings: tenant?.memberRegistrationSettings || { allowPublicSelfRegistration: false },
       warnings: [{ resource: 'subscription', level: 'BLOCKED', message: 'Active SaaS subscription required.' }],
     };
-    ENTITLEMENT_CACHE.set(cacheKey, { cachedAt: Date.now(), value: result });
+    setEntitlementCacheEntry(cacheKey, result);
     return result;
   }
 
+  const now = new Date();
   const plan = sub.planId || {};
-  const isEntitled = ENTITLED_STATUSES.has(sub.status) && tenant?.status !== 'SUSPENDED';
+  let effectiveStatus = sub.status;
+  // Real-time expiration guard: never remain entitled past trialEndDate / gracePeriodEnd / cancelAtPeriodEnd even if scheduler is delayed
+  if (effectiveStatus === 'TRIALING' && sub.trialEndDate && new Date(sub.trialEndDate).getTime() <= now.getTime()) {
+    effectiveStatus = 'EXPIRED';
+  } else if (
+    (effectiveStatus === 'GRACE_PERIOD' || effectiveStatus === 'PAST_DUE') &&
+    sub.gracePeriodEnd &&
+    new Date(sub.gracePeriodEnd).getTime() <= now.getTime()
+  ) {
+    effectiveStatus = 'SUSPENDED';
+  } else if (
+    effectiveStatus === 'ACTIVE' &&
+    sub.cancelAtPeriodEnd &&
+    sub.currentPeriodEnd &&
+    new Date(sub.currentPeriodEnd).getTime() <= now.getTime()
+  ) {
+    effectiveStatus = 'CANCELLED';
+  }
+  const isEntitled = ENTITLED_STATUSES.has(effectiveStatus) && tenant?.status !== 'SUSPENDED';
 
   // Respect subscriber grandfathering / snapshot unless plan policy is APPLY_IMMEDIATELY
   const useSnapshot =
@@ -859,7 +1026,7 @@ async function getTenantEntitlements(tenantId, { bypassCache = false } = {}) {
     hasSubscription: true,
     isLegacyUnassigned: false,
     isEntitled,
-    status: sub.status,
+    status: effectiveStatus,
     planVersion: sub.planVersion || sub.planSnapshot?.planVersion || plan.version || 1,
     subscription: sub,
     plan,
@@ -869,7 +1036,7 @@ async function getTenantEntitlements(tenantId, { bypassCache = false } = {}) {
     memberRegistrationSettings: tenant?.memberRegistrationSettings || { allowPublicSelfRegistration: true },
     warnings,
   };
-  ENTITLEMENT_CACHE.set(cacheKey, { cachedAt: Date.now(), value: result });
+  setEntitlementCacheEntry(cacheKey, result);
   return result;
 }
 
@@ -927,11 +1094,26 @@ async function assertWithinPlanLimit(tenantId, resourceKey, { increment = false,
   );
   if (limit < 0) {
     if (increment && meta.monthly) {
-      await TenantUsageCounter.updateOne(
-        { tenantId },
-        { $set: { usageMonth: getCurrentUsageMonth() }, $inc: { [meta.counterField]: amount } },
-        { upsert: true }
-      ).catch(() => {});
+      const currentMonth = getCurrentUsageMonth();
+      const updatedMonthly = await TenantUsageCounter.findOneAndUpdate(
+        { tenantId, usageMonth: currentMonth },
+        { $inc: { [meta.counterField]: amount } },
+        { returnDocument: 'after' }
+      ).lean().catch(() => null);
+      if (!updatedMonthly) {
+        await TenantUsageCounter.updateOne(
+          { tenantId },
+          {
+            $set: {
+              usageMonth: currentMonth,
+              smsSentThisMonth: meta.counterField === 'smsSentThisMonth' ? amount : 0,
+              whatsappSentThisMonth: meta.counterField === 'whatsappSentThisMonth' ? amount : 0,
+              emailsSentThisMonth: meta.counterField === 'emailsSentThisMonth' ? amount : 0,
+            },
+          },
+          { upsert: true }
+        ).catch(() => {});
+      }
     }
     return { allowed: true, limit: -1, current: Number(ent.usage?.[meta.counterField] || 0) };
   }
@@ -960,6 +1142,7 @@ async function assertWithinPlanLimit(tenantId, resourceKey, { increment = false,
       err.code = 'PLAN_LIMIT_REACHED';
       throw err;
     }
+    trackSlotReservation(tenantId, meta.counterField, amount);
     invalidateEntitlementCache(tenantId);
     return { allowed: true, limit, current: updated[meta.counterField] };
   }
@@ -980,6 +1163,7 @@ async function assertWithinPlanLimit(tenantId, resourceKey, { increment = false,
 async function releaseReservedSlot(tenantId, resourceKey, amount = 1) {
   const meta = RESOURCE_LIMIT_MAP[resourceKey];
   if (!meta || !tenantId) return;
+  untrackSlotReservation(tenantId, meta.counterField, amount);
   await TenantUsageCounter.updateOne(
     { tenantId, [meta.counterField]: { $gte: amount } },
     { $inc: { [meta.counterField]: -amount } }

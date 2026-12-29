@@ -776,7 +776,28 @@ async function executeMembershipRenewal({
         ? 'ACTIVE'
         : 'PENDING_PAYMENT';
 
-    const txResult = await runWithOptionalTransaction(async (session) => {
+    // Atomic SaaS active-member quota guard when renewing/reactivating an inactive/expired member into ACTIVE
+    let reservedMemberSlot = false;
+    if (newMembershipStatus === 'ACTIVE' && tenantId) {
+      const existingActive = await Membership.exists({
+        tenantId,
+        status: 'ACTIVE',
+        expiryDate: { $gt: now },
+        'reversal.isReversed': { $ne: true },
+        ...(context.member.clientProfileId
+          ? { clientProfileId: context.member.clientProfileId }
+          : { userId: context.member.userId }),
+      });
+      if (!existingActive) {
+        const entitlementService = require('./saasUsageEntitlementService');
+        await entitlementService.assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
+        reservedMemberSlot = true;
+      }
+    }
+
+    let txResult;
+    try {
+      txResult = await runWithOptionalTransaction(async (session) => {
       const opts = session ? { session } : {};
       const previousMembershipId = context.currentStatus.currentMembership?._id || null;
 
@@ -889,6 +910,13 @@ async function executeMembershipRenewal({
 
       return { membership, invoice, payment, profile: synced?.profile || null };
     });
+    } catch (txErr) {
+      if (reservedMemberSlot && tenantId) {
+        const entitlementService = require('./saasUsageEntitlementService');
+        await entitlementService.releaseReservedSlot(tenantId, 'activeMembers').catch(() => {});
+      }
+      throw txErr;
+    }
 
     // Audit log (best-effort)
     PlatformAuditLog.create({

@@ -141,23 +141,9 @@ const downloadInvoice = async (req, res, next) => {
   try {
     const tenantId = getTenantIdFromReq(req);
     const inv = await saasSubscriptionService.getTenantInvoiceById(tenantId, req.params.id);
-    const isSandboxInvoice = Boolean(inv.isTestInvoice || inv.environment === 'SANDBOX');
-    const sandboxBanner = isSandboxInvoice
-      ? `<div style="background:#FEF3F2;border:1px solid #FECDCA;color:#B42318;padding:10px 14px;border-radius:6px;margin-bottom:16px;font-weight:600;">SANDBOX TEST RECEIPT — NO REAL PAYMENT WAS CHARGED. NOT A VALID TAX INVOICE.</div>`
-      : '';
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${inv.invoiceNumber}</title>
-<style>body{font-family:sans-serif;max-width:760px;margin:40px auto;color:#111}h1{margin:0}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border-bottom:1px solid #ddd;padding:10px;text-align:left}.right{text-align:right}</style></head>
-<body>${sandboxBanner}<h1>${inv.sellerInfo?.legalName || 'Man & Machine Fitness SaaS'}</h1>
-<p>Invoice: <strong>${inv.invoiceNumber}</strong> | Status: <strong>${inv.status}</strong>${isSandboxInvoice ? ' (SANDBOX TEST)' : ''} | Date: ${new Date(inv.issuedAt).toDateString()}</p>
-<p>Billed To: <strong>${inv.customerInfo?.name || ''}</strong> (${inv.customerInfo?.email || ''}) ${inv.customerInfo?.gstin ? `| GSTIN: ${inv.customerInfo.gstin}` : ''}</p>
-<table><thead><tr><th>Description</th><th>Interval</th><th class="right">Amount</th></tr></thead>
-<tbody><tr><td>${inv.planName} SaaS Subscription</td><td>${inv.billingInterval}</td><td class="right">${inv.currency} ${inv.subtotal}</td></tr>
-<tr><td colspan="2">Discount</td><td class="right">-${inv.currency} ${inv.discountAmount}</td></tr>
-<tr><td colspan="2">GST (${inv.taxConfig?.gstEnabled ? `${inv.taxConfig.gstRatePercent}%` : 'Exempt'})</td><td class="right">${inv.currency} ${(inv.taxConfig?.cgstAmount || 0) + (inv.taxConfig?.sgstAmount || 0) + (inv.taxConfig?.igstAmount || 0)}</td></tr>
-<tr><td colspan="2"><strong>Total</strong></td><td class="right"><strong>${inv.currency} ${inv.totalAmount}</strong></td></tr></tbody></table>
-</body></html>`;
+    const html = await saasSubscriptionService.generateInvoiceHtml(inv._id, tenantId);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${inv.invoiceNumber}.html"`);
+    res.setHeader('Content-Disposition', `attachment; filename="${String(inv.invoiceNumber || 'saas-invoice').replace(/[^a-zA-Z0-9._-]/g, '_')}.html"`);
     res.status(200).send(html);
   } catch (err) {
     next(err);
@@ -511,9 +497,10 @@ const withdrawScheduledChanges = async (req, res, next) => {
 const completeSandboxPayment = async (req, res, next) => {
   try {
     const tenantId = getTenantIdFromReq(req);
+    const sandboxAccessKey = req.body?.sandboxAccessKey || req.headers['x-sandbox-test-key'] || '';
     const result = await saasSubscriptionService.completeSandboxPayment(
       tenantId,
-      { orderId: req.body?.orderId },
+      { orderId: req.body?.orderId, sandboxAccessKey },
       req.user
     );
     res.status(200).json({ success: true, ...result });

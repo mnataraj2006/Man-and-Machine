@@ -18,6 +18,10 @@ const whatsappMessageSchema = new mongoose.Schema({
   retryCount: { type: Number, default: 0, min: 0 },
 }, { timestamps: true });
 
-whatsappMessageSchema.index({ eventKey: 1 }, { unique: true, sparse: true });
-whatsappMessageSchema.index({ providerMessageId: 1 }, { sparse: true });
+whatsappMessageSchema.plugin(tenantPlugin, { compoundDateIndex: true });
+whatsappMessageSchema.index(
+  { tenantId: 1, eventKey: 1 },
+  { unique: true, partialFilterExpression: { eventKey: { $type: 'string' } } }
+);
+whatsappMessageSchema.index({ tenantId: 1, providerMessageId: 1 }, { sparse: true });
 module.exports = mongoose.model('WhatsAppMessage', whatsappMessageSchema);

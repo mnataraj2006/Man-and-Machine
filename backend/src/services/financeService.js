@@ -771,24 +771,30 @@ const recordPaymentOnInvoice = async (
  * Idempotent migration of legacy Payment records (that lack an invoiceId) and billable Memberships
  * so existing MongoDB records appear accurately inside Finance without duplicating anything.
  */
-let syncPromise = null;
-const ensureLegacyInvoicesSynced = async () => {
-  if (syncPromise) return syncPromise;
+const syncPromisesByTenant = new Map();
+const ensureLegacyInvoicesSynced = async (tenantId = null) => {
+  if (!tenantId) {
+    // Refuse unscoped cross-tenant legacy sync
+    return;
+  }
+  const key = String(tenantId);
+  if (syncPromisesByTenant.has(key)) return syncPromisesByTenant.get(key);
 
-  syncPromise = (async () => {
+  const p = (async () => {
     try {
-      // 1. Sync unlinked Payments -> Invoices
+      const tenantFilter = { tenantId };
+      // 1. Sync unlinked Payments -> Invoices (strictly tenant-scoped)
       const unlinkedPayments = await Payment.find({
+        ...tenantFilter,
         invoiceId: null,
         status: { $in: ['PAID', 'PENDING', 'REFUNDED'] },
       }).sort({ date: 1, createdAt: 1 });
 
-      for (const p of unlinkedPayments) {
-        // Double-check if a Membership references this paymentId
-        const linkedMem = await Membership.findOne({ paymentId: p._id }).lean();
-        const linkedBooking = await TrainerBooking.findOne({ paymentId: p._id }).lean();
+      for (const pay of unlinkedPayments) {
+        const linkedMem = await Membership.findOne({ ...tenantFilter, paymentId: pay._id }).lean();
+        const linkedBooking = await TrainerBooking.findOne({ ...tenantFilter, paymentId: pay._id }).lean();
 
-        const total = roundMoney(linkedMem?.finalAmount || p.amount || 0);
+        const total = roundMoney(linkedMem?.finalAmount || pay.amount || 0);
         const subtotal = roundMoney(linkedMem?.basePrice || total);
         const joiningFee = roundMoney(linkedMem?.joiningFee || 0);
         let discount = 0;
@@ -804,27 +810,31 @@ const ensureLegacyInvoicesSynced = async () => {
           : 'OTHER_SERVICE';
 
         await createInvoiceAndOptionalPayment({
-          clientId: p.userId,
-          branchId: p.branchId,
+          tenantId,
+          clientId: pay.userId,
+          clientProfileId: pay.clientProfileId || linkedMem?.clientProfileId || null,
+          branchId: pay.branchId,
           membershipId: linkedMem?._id || null,
           trainerBookingId: linkedBooking?._id || null,
           category,
-          description: p.description,
+          description: pay.description,
           subtotal,
           joiningFee,
           discount,
-          totalAmount: total || roundMoney(p.amount),
-          paymentMethod: p.paymentMethod,
-          invoiceDate: p.date || p.createdAt,
-          existingPayment: p,
+          totalAmount: total || roundMoney(pay.amount),
+          paymentMethod: pay.paymentMethod,
+          invoiceDate: pay.date || pay.createdAt,
+          existingPayment: pay,
         });
       }
 
-      // 2. Sync historical paid/active Memberships that had finalAmount > 0 and no Invoice or Payment at all
+      // 2. Sync historical paid/active Memberships (strictly tenant-scoped)
       const linkedMembershipIds = await Invoice.distinct('membershipId', {
+        ...tenantFilter,
         membershipId: { $ne: null },
       });
       const legacyMemberships = await Membership.find({
+        ...tenantFilter,
         _id: { $nin: linkedMembershipIds },
         paymentId: null,
         $or: [{ finalAmount: { $gt: 0 } }, { amount: { $gt: 0 } }],
@@ -844,7 +854,9 @@ const ensureLegacyInvoicesSynced = async () => {
 
         const isPaid = m.status === 'ACTIVE' || m.status === 'EXPIRED' || m.status === 'PAUSED';
         const { payment } = await createInvoiceAndOptionalPayment({
+          tenantId,
           clientId: m.userId,
+          clientProfileId: m.clientProfileId || null,
           branchId: m.branchId,
           membershipId: m._id,
           category: 'MEMBERSHIP_PURCHASE',
@@ -865,11 +877,12 @@ const ensureLegacyInvoicesSynced = async () => {
         }
       }
     } finally {
-      syncPromise = null;
+      syncPromisesByTenant.delete(key);
     }
   })();
 
-  return syncPromise;
+  syncPromisesByTenant.set(key, p);
+  return p;
 };
 
 // ==========================================

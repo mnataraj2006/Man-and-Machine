@@ -82,10 +82,17 @@ async function run() {
       status: 'ACTIVE',
     });
 
-    // Active member + soft-deleted member + active employee
-    await ClientProfile.create([
+    // Active member (with active Membership) + soft-deleted member (with active Membership) + active employee
+    const [activeProfile, deletedProfile] = await ClientProfile.create([
       { tenantId: tenant._id, branchId: branch1._id, clientId: 'CHN-001', name: 'Active Member', phone: '9888888801', status: 'ACTIVE', isDeleted: false },
       { tenantId: tenant._id, branchId: branch1._id, clientId: 'CHN-002', name: 'Deleted Member', phone: '9888888802', status: 'ACTIVE', isDeleted: true },
+    ]);
+    const Membership = require('../models/Membership');
+    const nowMem = new Date();
+    const expMem = new Date(nowMem.getTime() + 30 * 86400000);
+    await Membership.create([
+      { tenantId: tenant._id, branchId: branch1._id, clientProfileId: activeProfile._id, planName: 'Monthly', status: 'ACTIVE', startDate: nowMem, expiryDate: expMem, amount: 1000 },
+      { tenantId: tenant._id, branchId: branch1._id, clientProfileId: deletedProfile._id, planName: 'Monthly', status: 'ACTIVE', startDate: nowMem, expiryDate: expMem, amount: 1000 },
     ]);
     await Employee.create({
       tenantId: tenant._id,

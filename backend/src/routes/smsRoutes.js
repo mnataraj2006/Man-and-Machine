@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const smsController = require('../controllers/smsController');
 const { requireTenantPermission } = require('../utils/tenantPermissions');
+const { requireFeature } = require('../services/saasUsageEntitlementService');
 const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 
 const commsActionLimiter = createRateLimiter({
@@ -19,8 +20,8 @@ router.get('/templates', requireTenantPermission('settings.manage'), smsControll
 router.put('/templates/:key', requireTenantPermission('settings.manage'), smsController.updateSmsTemplate);
 router.get('/logs', requireTenantPermission('settings.manage'), smsController.listSmsLogs);
 router.post('/scheduler/run', requireTenantPermission('settings.manage'), commsActionLimiter, smsController.runScheduledPassNow);
-router.post('/dlr', smsController.handleDeliveryReceipt);
-router.post('/test', requireTenantPermission('settings.manage'), commsActionLimiter, smsController.sendTestSms);
+router.post('/dlr', requireTenantPermission('settings.manage'), smsController.handleDeliveryReceipt);
+router.post('/test', requireFeature('SMS_NOTIFICATIONS'), requireTenantPermission('settings.manage'), commsActionLimiter, smsController.sendTestSms);
 
 // Email Templates, Logs, SMTP Test & Delivery Receipts
 router.get('/email/templates', requireTenantPermission('settings.manage'), smsController.listEmailTemplates);
@@ -29,7 +30,7 @@ router.post('/email/templates/:key/preview', requireTenantPermission('settings.m
 router.get('/email/logs', requireTenantPermission('settings.manage'), smsController.listEmailLogs);
 router.get('/email/logs/:id', requireTenantPermission('settings.manage'), smsController.getEmailLogById);
 router.post('/email/test-connection', requireTenantPermission('settings.manage'), commsActionLimiter, smsController.testSmtpConnection);
-router.post('/email/send-test', requireTenantPermission('settings.manage'), commsActionLimiter, smsController.sendTestEmail);
-router.post('/email/dlr', smsController.handleEmailDeliveryReceipt);
+router.post('/email/send-test', requireFeature('EMAIL_NOTIFICATIONS'), requireTenantPermission('settings.manage'), commsActionLimiter, smsController.sendTestEmail);
+router.post('/email/dlr', requireTenantPermission('settings.manage'), smsController.handleEmailDeliveryReceipt);
 
 module.exports = router;

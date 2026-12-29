@@ -893,7 +893,7 @@ const checkoutMembership = async (req, res, next) => {
         return res.status(400).json({ success: false, message: 'Please select a coach for Personal Trainer training preference.' });
       }
 
-      const trainerUser = await User.findOne({ _id: trainerId, role: 'TRAINER', status: 'ACTIVE' });
+      const trainerUser = await User.findOne({ _id: trainerId, ...getTenantFilter(req), role: 'TRAINER', status: 'ACTIVE' });
       if (!trainerUser) {
         return res.status(404).json({ success: false, message: 'Selected trainer is inactive or does not exist.' });
       }
@@ -1066,7 +1066,7 @@ const purchaseMembership = async (req, res, next) => {
         return res.status(400).json({ success: false, message: 'Session date and time slot are required for coach booking.' });
       }
 
-      trainerUser = await User.findOne({ _id: trainerId, role: 'TRAINER', status: 'ACTIVE' });
+      trainerUser = await User.findOne({ _id: trainerId, ...getTenantFilter(req), role: 'TRAINER', status: 'ACTIVE' });
       if (!trainerUser) {
         return res.status(404).json({ success: false, message: 'Selected coach is unavailable or inactive.' });
       }
@@ -1089,10 +1089,11 @@ const purchaseMembership = async (req, res, next) => {
     const expiryDate = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
     const normalizedMethod = (paymentMethod === 'COUNTER' ? 'CASH' : paymentMethod || 'UPI').toUpperCase().trim();
+    // SECURITY: Client-initiated purchases must NEVER self-confirm as PAID/ACTIVE without server-side payment verification.
     const isCashMethod = normalizedMethod === 'CASH';
-    const isPaid = !isCashMethod && Boolean(instantConfirm);
-    const paymentStatus = isCashMethod ? 'PENDING_APPROVAL' : isPaid ? 'PAID' : 'PENDING';
-    const membershipStatus = isCashMethod ? 'PENDING_PAYMENT' : isPaid ? 'ACTIVE' : 'PENDING';
+    const isPaid = false;
+    const paymentStatus = isCashMethod ? 'PENDING_APPROVAL' : 'PENDING';
+    const membershipStatus = isCashMethod ? 'PENDING_PAYMENT' : 'PENDING';
 
     // 1. Create Payment Record
     const paymentRef = `TXN-MEM-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Date.now().toString().slice(-4)}`;
@@ -1530,6 +1531,7 @@ const getTrainerPublicProfile = async (req, res, next) => {
 
     const trainerUser = await User.findOne({
       _id: trainerId,
+      ...getTenantFilter(req),
       role: 'TRAINER',
       status: 'ACTIVE',
     }).populate('branchId', 'name city address phone');
@@ -1591,7 +1593,7 @@ const getTrainerAvailability = async (req, res, next) => {
       });
     }
 
-    const trainer = await User.findOne({ _id: trainerId, role: 'TRAINER', status: 'ACTIVE' });
+    const trainer = await User.findOne({ _id: trainerId, ...getTenantFilter(req), role: 'TRAINER', status: 'ACTIVE' });
     if (!trainer) {
       return res.status(404).json({
         success: false,
@@ -1719,6 +1721,7 @@ const bookTrainerSession = async (req, res, next) => {
     // 1. Verify Trainer
     const trainerUser = await User.findOne({
       _id: trainerId,
+      ...getTenantFilter(req),
       role: 'TRAINER',
       status: 'ACTIVE',
     }).populate('branchId', 'name city');

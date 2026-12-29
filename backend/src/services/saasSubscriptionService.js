@@ -32,14 +32,64 @@ const INTERVAL_MONTHS = {
 
 function addMonths(date, months) {
   const d = new Date(date);
-  d.setMonth(d.getMonth() + months);
+  const targetDay = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  const maxDayInMonth = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(targetDay, maxDayInMonth));
   return d;
 }
 
 function addDays(date, days) {
   const d = new Date(date);
-  d.setDate(d.getDate() + days);
+  d.setUTCDate(d.getUTCDate() + days);
   return d;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildPlanSnapshot(plan, { billingInterval = 'MONTHLY', agreedPrice = null, capturedAt = new Date() } = {}) {
+  if (!plan) return null;
+  const intervalKey =
+    billingInterval === 'ANNUAL'
+      ? 'annual'
+      : billingInterval === 'HALF_YEARLY'
+        ? 'halfYearly'
+        : billingInterval === 'QUARTERLY'
+          ? 'quarterly'
+          : 'monthly';
+  return {
+    planVersion: plan.version || 1,
+    planName: plan.name || '',
+    agreedPrice:
+      agreedPrice !== null && agreedPrice !== undefined && agreedPrice !== ''
+        ? Number(agreedPrice)
+        : Number(plan.pricing?.[intervalKey] || 0),
+    currency: plan.pricing?.currency || 'INR',
+    enabledFeatures: Array.isArray(plan.enabledFeatures) ? [...plan.enabledFeatures] : [],
+    limits: plan.limits ? { ...plan.limits } : null,
+    capturedAt,
+  };
+}
+
+function assertPlanAccessibleToTenant(plan, tenantId) {
+  if (!plan) return;
+  if (plan.isCustom && Array.isArray(plan.assignedTenantIds) && plan.assignedTenantIds.length > 0) {
+    const allowed = plan.assignedTenantIds.some((id) => String(id) === String(tenantId));
+    if (!allowed) {
+      const err = new Error('Forbidden: this custom subscription plan is not assigned to your gym.');
+      err.statusCode = 403;
+      err.code = 'PLAN_NOT_ASSIGNED';
+      throw err;
+    }
+  }
 }
 
 function assertValidTransition(fromStatus, toStatus) {
@@ -917,6 +967,11 @@ async function extendTrial(subscriptionId, extraDays, reason = '', adminUser = n
     err.statusCode = 404;
     throw err;
   }
+  if (!['TRIALING', 'EXPIRED'].includes(sub.status)) {
+    const err = new Error(`Cannot extend trial while subscription is ${sub.status}.`);
+    err.statusCode = 409;
+    throw err;
+  }
 
   const baseDate = sub.trialEndDate && new Date(sub.trialEndDate) > new Date() ? new Date(sub.trialEndDate) : new Date();
   const newEnd = addDays(baseDate, days);
@@ -1102,6 +1157,9 @@ async function createBillingCheckoutOrder(tenantId, { planId = null, billingInte
   }
 
   const isSamePlanRenewal = Boolean(sub && String(sub.planId) === String(plan._id));
+  if (!isSamePlanRenewal) {
+    assertPlanAccessibleToTenant(plan, tenantId);
+  }
   if (plan.status !== 'PUBLISHED' && !isSamePlanRenewal) {
     const err = new Error('Selected subscription plan is not currently available for purchase.');
     err.statusCode = 400;
@@ -1189,19 +1247,63 @@ async function createBillingCheckoutOrder(tenantId, { planId = null, billingInte
   };
 }
 
-async function finalizeCapturedPayment({ payment, providerPaymentId, signature = '', actorUserId = null, source = 'VERIFY' }) {
-  if (payment.status === 'CAPTURED') {
-    const sub = await SaasSubscription.findById(payment.subscriptionId).populate('planId');
-    const invoice = await SaasInvoice.findById(payment.invoiceId);
-    return { alreadyCaptured: true, payment, subscription: sub, invoice };
+async function finalizeCapturedPayment({
+  payment,
+  providerPaymentId,
+  signature = '',
+  actorUserId = null,
+  source = 'VERIFY',
+  expectedAmountPaise = null,
+  expectedCurrency = null,
+  webhookProvider = null,
+}) {
+  // Environment isolation: a SANDBOX webhook/provider can never capture a LIVE order
+  if (webhookProvider === 'SANDBOX' && payment.environment === 'LIVE') {
+    const err = new Error('Sandbox payment events cannot activate live subscriptions.');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (expectedAmountPaise !== null && expectedAmountPaise !== undefined && Number(expectedAmountPaise) !== Number(payment.amountPaise)) {
+    const err = new Error(`Payment amount mismatch (expected ${payment.amountPaise} paise, got ${expectedAmountPaise}).`);
+    err.statusCode = 400;
+    err.code = 'PAYMENT_AMOUNT_MISMATCH';
+    throw err;
+  }
+  if (expectedCurrency && String(expectedCurrency).toUpperCase() !== String(payment.currency || 'INR').toUpperCase()) {
+    const err = new Error(`Payment currency mismatch (expected ${payment.currency}, got ${expectedCurrency}).`);
+    err.statusCode = 400;
+    err.code = 'PAYMENT_CURRENCY_MISMATCH';
+    throw err;
   }
 
   const now = new Date();
-  payment.status = 'CAPTURED';
-  payment.providerPaymentId = providerPaymentId;
-  if (signature) payment.providerSignature = signature;
-  payment.paidAt = now;
-  await payment.save();
+  // Atomic state transition prevents concurrent verify + webhook from double-extending subscription period
+  const setFields = {
+    status: 'CAPTURED',
+    providerPaymentId,
+    paidAt: now,
+  };
+  if (signature) setFields.providerSignature = signature;
+
+  const claimedPayment = await SaasPayment.findOneAndUpdate(
+    { _id: payment._id, status: { $in: ['CREATED', 'AUTHORIZED', 'FAILED'] } },
+    { $set: setFields },
+    { returnDocument: 'after' }
+  );
+
+  if (!claimedPayment) {
+    const currentPayment = await SaasPayment.findById(payment._id);
+    if (currentPayment?.status === 'CAPTURED') {
+      const sub = await SaasSubscription.findById(currentPayment.subscriptionId).populate('planId');
+      const invoice = await SaasInvoice.findById(currentPayment.invoiceId);
+      return { alreadyCaptured: true, payment: currentPayment, subscription: sub, invoice };
+    }
+    const err = new Error(`Payment cannot be captured from status ${currentPayment?.status || 'UNKNOWN'}.`);
+    err.statusCode = 409;
+    throw err;
+  }
+
+  payment = claimedPayment;
 
   const invoice = await SaasInvoice.findByIdAndUpdate(
     payment.invoiceId,
@@ -1213,6 +1315,7 @@ async function finalizeCapturedPayment({ payment, providerPaymentId, signature =
   const targetPlan = await SaasPlan.findById(payment.planId);
   const prevStatus = sub.status;
   const prevPlanId = sub.planId;
+  const planChanged = String(prevPlanId) !== String(payment.planId);
 
   const periodBase =
     sub.status === 'ACTIVE' && sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) > now
@@ -1221,6 +1324,15 @@ async function finalizeCapturedPayment({ payment, providerPaymentId, signature =
   const periodEnd = addMonths(periodBase, INTERVAL_MONTHS[payment.billingInterval] || 1);
 
   sub.planId = payment.planId;
+  sub.planVersion = targetPlan?.version || sub.planVersion || 1;
+  sub.planSnapshot = buildPlanSnapshot(targetPlan, {
+    billingInterval: payment.billingInterval,
+    agreedPrice: planChanged ? null : (sub.customPriceOverride ?? null),
+    capturedAt: now,
+  });
+  if (planChanged) {
+    sub.customPriceOverride = null;
+  }
   sub.billingInterval = payment.billingInterval;
   sub.scheduledPlanId = null;
   sub.scheduledBillingInterval = null;
@@ -1232,7 +1344,7 @@ async function finalizeCapturedPayment({ payment, providerPaymentId, signature =
   sub.cancelAtPeriodEnd = false;
   sub.renewalRetryCount = 0;
 
-  if (String(prevPlanId) !== String(payment.planId)) {
+  if (planChanged) {
     sub.planChangeHistory.push({
       fromPlanId: prevPlanId,
       toPlanId: payment.planId,
@@ -1292,9 +1404,12 @@ async function verifyAndCapturePayment(tenantId, { orderId, paymentId, signature
 
   const validSig = paymentGateway.verifyPaymentSignature({ orderId, paymentId, signature });
   if (!validSig) {
-    payment.status = 'FAILED';
-    payment.failureReason = 'Invalid payment signature';
-    await payment.save();
+    // Never downgrade an already CAPTURED or REFUNDED payment on a forged/invalid signature replay
+    if (!['CAPTURED', 'REFUNDED'].includes(payment.status)) {
+      payment.status = 'FAILED';
+      payment.failureReason = 'Invalid payment signature';
+      await payment.save();
+    }
     const err = new Error('Invalid payment signature verification failed.');
     err.statusCode = 400;
     throw err;
@@ -1411,6 +1526,9 @@ async function processWebhook({ rawBody, signature, payload, provider = 'SANDBOX
         payment,
         providerPaymentId: paymentId || payment.providerPaymentId || `wh_${eventId}`,
         source: 'WEBHOOK',
+        expectedAmountPaise: entity.amount !== undefined ? Number(entity.amount) : null,
+        expectedCurrency: entity.currency || null,
+        webhookProvider: provider,
       });
     } else if (eventType === 'payment.failed') {
       // Out-of-order protection: never downgrade an already CAPTURED payment to FAILED
@@ -1598,6 +1716,9 @@ async function requestPlanChange(tenantId, { targetPlanId, billingInterval = nul
     err.statusCode = 400;
     throw err;
   }
+  if (String(sub.planId?._id || sub.planId) !== String(targetPlan._id)) {
+    assertPlanAccessibleToTenant(targetPlan, tenantId);
+  }
 
   const interval = String(billingInterval || sub.billingInterval || 'MONTHLY').toUpperCase();
   const classification = classifyPlanAction({
@@ -1606,7 +1727,10 @@ async function requestPlanChange(tenantId, { targetPlanId, billingInterval = nul
     targetPlan,
     targetInterval: interval,
   });
-  const isDowngrade = classification.actionType === 'DOWNGRADE' || mode === 'SCHEDULED';
+  // Security: never allow scheduling an UPGRADE for free via mode='SCHEDULED'
+  const isDowngrade =
+    classification.actionType === 'DOWNGRADE' ||
+    (mode === 'SCHEDULED' && classification.actionType === 'CHANGE_BILLING_CYCLE');
 
   if (isDowngrade) {
     const ent = await entitlementService.getTenantEntitlements(tenantId, { bypassCache: true });
@@ -1696,6 +1820,11 @@ async function suspendSubscription(subscriptionId, reason = 'Overdue SaaS billin
     err.statusCode = 404;
     throw err;
   }
+  if (!['TRIALING', 'EXPIRED'].includes(sub.status)) {
+    const err = new Error(`Cannot extend trial while subscription is ${sub.status}.`);
+    err.statusCode = 409;
+    throw err;
+  }
   const prevStatus = sub.status;
   assertValidTransition(prevStatus, 'SUSPENDED');
   sub.status = 'SUSPENDED';
@@ -1723,6 +1852,11 @@ async function reactivateSubscription(subscriptionId, reason = 'Platform admin r
   if (!sub) {
     const err = new Error('Subscription not found.');
     err.statusCode = 404;
+    throw err;
+  }
+  if (!['TRIALING', 'EXPIRED'].includes(sub.status)) {
+    const err = new Error(`Cannot extend trial while subscription is ${sub.status}.`);
+    err.statusCode = 409;
     throw err;
   }
   const prevStatus = sub.status;
@@ -1786,10 +1920,16 @@ async function assignPlanToTenant(
     throw err;
   }
 
-  if (tenantOverrides?.enabledFeatures?.length) {
+  const overrideFeatureKeys = [
+    ...(tenantOverrides?.enabledFeatures || []),
+    ...((Array.isArray(tenantOverrides?.featureOverrides) ? tenantOverrides.featureOverrides : [])
+      .filter((o) => o?.mode === 'GRANT' && o?.featureKey)
+      .map((o) => o.featureKey)),
+  ];
+  if (overrideFeatureKeys.length) {
     const registry = await entitlementService.getFeatureRegistryList();
     const mergedFeatures = Array.from(
-      new Set([...(plan.enabledFeatures || []), ...(tenantOverrides.enabledFeatures || [])])
+      new Set([...(plan.enabledFeatures || []), ...overrideFeatureKeys])
     );
     const check = entitlementService.validateFeatureCombination(mergedFeatures, registry);
     if (!check.valid) {
@@ -1888,6 +2028,26 @@ async function assignPlanToTenant(
   await syncTenantSubscriptionSnapshot(tenantId, sub, plan.name);
   await entitlementService.reconcileTenantUsage(tenantId);
   entitlementService.invalidateEntitlementCache(tenantId);
+  if (adminUser?._id) {
+    await PlatformAuditLog.create({
+      actorUserId: adminUser._id,
+      actorRole: adminUser.role || 'PLATFORM_ADMIN',
+      action: 'SAAS_PLAN_ASSIGNED_TO_TENANT',
+      targetEntity: 'SaasSubscription',
+      targetId: String(sub._id),
+      tenantId,
+      newState: {
+        planId: String(plan._id),
+        planName: plan.name,
+        status: sub.status,
+        billingInterval,
+        discountPercent: sub.discountPercent,
+        customPriceOverride: sub.customPriceOverride,
+        isLegacyArrangement: sub.isLegacyArrangement,
+      },
+      reason: String(reason || '').trim(),
+    }).catch(() => {});
+  }
   return sub;
 }
 
@@ -2020,6 +2180,12 @@ async function withdrawScheduledChanges(tenantId, adminUser = null) {
   sub.scheduledPlanId = null;
   sub.scheduledBillingInterval = null;
   if (sub.status === 'CANCELLED' && sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) > new Date()) {
+    const tenantDoc = await Tenant.findById(tenantId).select('status').lean();
+    if (tenantDoc?.status === 'SUSPENDED') {
+      const err = new Error('Cannot reactivate a suspended tenant subscription directly.');
+      err.statusCode = 409;
+      throw err;
+    }
     assertValidTransition(prevStatus, 'ACTIVE');
     sub.status = 'ACTIVE';
   }
@@ -2036,9 +2202,19 @@ async function withdrawScheduledChanges(tenantId, adminUser = null) {
   return sub;
 }
 
-async function completeSandboxPayment(tenantId, { orderId }, adminUser = null) {
+async function completeSandboxPayment(tenantId, { orderId, sandboxAccessKey = '' }, adminUser = null) {
   if (!paymentGateway.isSandboxPaymentsAllowed()) {
     const err = new Error('Sandbox payments are disabled in this environment.');
+    err.statusCode = 403;
+    throw err;
+  }
+  const sandboxPolicy = require('./sandboxPaymentPolicyService');
+  const authCheck = await sandboxPolicy.evaluateSandboxAuthorization({
+    sandboxAccessKey,
+    actorUser: adminUser,
+  });
+  if (!authCheck.authorized) {
+    const err = new Error(authCheck.reason || 'Sandbox payment authorization required.');
     err.statusCode = 403;
     throw err;
   }
@@ -2223,6 +2399,29 @@ async function getTenantInvoiceById(tenantId, invoiceId) {
   return invoice;
 }
 
+async function generateInvoiceHtml(invoiceId, tenantId) {
+  const inv = await getTenantInvoiceById(tenantId, invoiceId);
+  const isSandboxInvoice = Boolean(inv.isTestInvoice || inv.environment === 'SANDBOX');
+  const sandboxBanner = isSandboxInvoice
+    ? `<div style="background:#FEF3F2;border:1px solid #FECDCA;color:#B42318;padding:10px 14px;border-radius:6px;margin-bottom:16px;font-weight:600;">SANDBOX TEST RECEIPT — NO REAL PAYMENT WAS CHARGED. NOT A VALID TAX INVOICE.</div>`
+    : '';
+  const totalTax =
+    (Number(inv.taxConfig?.cgstAmount) || 0) +
+    (Number(inv.taxConfig?.sgstAmount) || 0) +
+    (Number(inv.taxConfig?.igstAmount) || 0);
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(inv.invoiceNumber)}</title>
+<style>body{font-family:sans-serif;max-width:760px;margin:40px auto;color:#111}h1{margin:0}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border-bottom:1px solid #ddd;padding:10px;text-align:left}.right{text-align:right}</style></head>
+<body>${sandboxBanner}<h1>${escapeHtml(inv.sellerInfo?.legalName || 'Man & Machine Fitness SaaS')}</h1>
+<p>Invoice: <strong>${escapeHtml(inv.invoiceNumber)}</strong> | Status: <strong>${escapeHtml(inv.status)}</strong>${isSandboxInvoice ? ' (SANDBOX TEST)' : ''} | Date: ${escapeHtml(new Date(inv.issuedAt).toDateString())}</p>
+<p>Billed To: <strong>${escapeHtml(inv.customerInfo?.name || '')}</strong> (${escapeHtml(inv.customerInfo?.email || '')}) ${inv.customerInfo?.gstin ? `| GSTIN: ${escapeHtml(inv.customerInfo.gstin)}` : ''}</p>
+<table><thead><tr><th>Description</th><th>Interval</th><th class="right">Amount</th></tr></thead>
+<tbody><tr><td>${escapeHtml(inv.planName)} SaaS Subscription</td><td>${escapeHtml(inv.billingInterval)}</td><td class="right">${escapeHtml(inv.currency)} ${escapeHtml(inv.subtotal)}</td></tr>
+<tr><td colspan="2">Discount</td><td class="right">-${escapeHtml(inv.currency)} ${escapeHtml(inv.discountAmount)}</td></tr>
+<tr><td colspan="2">GST (${inv.taxConfig?.gstEnabled ? `${escapeHtml(inv.taxConfig.gstRatePercent)}%` : 'Exempt'})</td><td class="right">${escapeHtml(inv.currency)} ${escapeHtml(Math.round(totalTax * 100) / 100)}</td></tr>
+<tr><td colspan="2"><strong>Total</strong></td><td class="right"><strong>${escapeHtml(inv.currency)} ${escapeHtml(inv.totalAmount)}</strong></td></tr></tbody></table>
+</body></html>`;
+}
+
 async function getPlatformAnalytics() {
   const nonSandboxPaymentFilter = { environment: { $ne: 'SANDBOX' }, isTestTransaction: { $ne: true } };
   const liveTenantDocs = await Tenant.find({ isTestTenant: { $ne: true } }).select('_id').lean();
@@ -2241,15 +2440,28 @@ async function getPlatformAnalytics() {
     Promise.resolve(liveTenantIds.length),
     SaasSubscription.find({ tenantId: { $in: liveTenantIds } }).populate('planId', 'name code pricing').lean(),
     SaasPayment.aggregate([
-      { $match: { status: 'CAPTURED', ...nonSandboxPaymentFilter } },
+      { $match: { status: 'CAPTURED', tenantId: { $in: liveTenantIds }, ...nonSandboxPaymentFilter } },
       { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } },
     ]),
     SaasPayment.aggregate([
-      { $match: { status: 'REFUNDED', ...nonSandboxPaymentFilter } },
+      {
+        $match: {
+          tenantId: { $in: liveTenantIds },
+          ...nonSandboxPaymentFilter,
+          $or: [{ status: 'REFUNDED' }, { status: 'CAPTURED', 'refund.amount': { $gt: 0 } }],
+        },
+      },
       { $group: { _id: null, total: { $sum: '$refund.amount' }, count: { $sum: 1 } } },
     ]),
     SaasInvoice.aggregate([
-      { $match: { status: { $in: ['ISSUED', 'OVERDUE'] }, environment: { $ne: 'SANDBOX' }, isTestInvoice: { $ne: true } } },
+      {
+        $match: {
+          status: { $in: ['ISSUED', 'OVERDUE'] },
+          tenantId: { $in: liveTenantIds },
+          environment: { $ne: 'SANDBOX' },
+          isTestInvoice: { $ne: true },
+        },
+      },
       { $group: { _id: null, total: { $sum: '$totalAmount' }, count: { $sum: 1 } } },
     ]),
     SaasPlan.find({}).sort({ sortOrder: 1 }).lean(),
@@ -2273,16 +2485,32 @@ async function getPlatformAnalytics() {
     const planName = s.planId?.name || 'Unassigned';
     planDistribution[planName] = (planDistribution[planName] || 0) + 1;
 
-    if (s.status === 'ACTIVE' && s.planId?.pricing) {
-      const price =
+    if (s.status === 'ACTIVE' && (s.planId?.pricing || s.planSnapshot?.agreedPrice > 0)) {
+      const intervalDivisor =
+        s.billingInterval === 'ANNUAL'
+          ? 12
+          : s.billingInterval === 'HALF_YEARLY'
+            ? 6
+            : s.billingInterval === 'QUARTERLY'
+              ? 3
+              : 1;
+      const rawPrice =
         s.customPriceOverride !== null && s.customPriceOverride !== undefined
           ? Number(s.customPriceOverride)
-          : s.billingInterval === 'ANNUAL'
-            ? Number(s.planId.pricing.annual || 0) / 12
-            : s.billingInterval === 'QUARTERLY'
-              ? Number(s.planId.pricing.quarterly || 0) / 3
-              : Number(s.planId.pricing.monthly || 0);
-      const netMonthly = price * (1 - (Number(s.discountPercent || 0) / 100));
+          : s.planSnapshot?.agreedPrice > 0
+            ? Number(s.planSnapshot.agreedPrice)
+            : Number(
+                s.planId?.pricing?.[
+                  s.billingInterval === 'ANNUAL'
+                    ? 'annual'
+                    : s.billingInterval === 'HALF_YEARLY'
+                      ? 'halfYearly'
+                      : s.billingInterval === 'QUARTERLY'
+                        ? 'quarterly'
+                        : 'monthly'
+                ] || 0
+              );
+      const netMonthly = (rawPrice / intervalDivisor) * (1 - (Number(s.discountPercent || 0) / 100));
       mrr += netMonthly;
     }
   }
@@ -2359,7 +2587,10 @@ module.exports = {
   processRefund,
   getTenantBillingOverview,
   getTenantInvoiceById,
+  generateInvoiceHtml,
   getPlatformAnalytics,
+  buildPlanSnapshot,
+  addMonths,
   listPlatformTenantsWithSubscriptions,
   notifyTenantOwners,
   syncTenantSubscriptionSnapshot,

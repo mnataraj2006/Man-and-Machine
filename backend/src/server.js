@@ -91,7 +91,7 @@ const corsOptions = {
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'x-step-up-token', 'x-session-id'],
 };
 
 // Security headers & request latency monitoring
@@ -135,7 +135,7 @@ app.use(
 );
 // Preserve the exact bytes used to validate signed WhatsApp, communication & SaaS billing webhook callbacks.
 // Skip global JSON/urlencoded parsing for /iclock so ADMS routes always receive raw text/plain payloads untouched.
-const jsonParser = express.json({ limit: '1mb', verify: (req, res, buffer) => { if (req.originalUrl === '/api/whatsapp/webhook' || req.originalUrl.startsWith('/api/webhooks/communications') || req.originalUrl.startsWith('/api/billing/webhook')) req.rawBody = Buffer.from(buffer); } });
+const jsonParser = express.json({ limit: '1mb', verify: (req, res, buffer) => { if (req.originalUrl.startsWith('/api/whatsapp/webhook') || req.originalUrl.startsWith('/api/webhooks/communications') || req.originalUrl.startsWith('/api/billing/webhook')) req.rawBody = Buffer.from(buffer); } });
 const urlencodedParser = express.urlencoded({ extended: true, limit: '1mb' });
 app.use((req, res, next) => (req.originalUrl && req.originalUrl.startsWith('/iclock') ? next() : jsonParser(req, res, next)));
 app.use((req, res, next) => (req.originalUrl && req.originalUrl.startsWith('/iclock') ? next() : urlencodedParser(req, res, next)));

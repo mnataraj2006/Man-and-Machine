@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const tenantPlugin = require('./plugins/tenantPlugin');
 
 const bulkEmployeeResultSchema = new mongoose.Schema(
   {
@@ -63,5 +64,6 @@ const bulkEmployeeJobSchema = new mongoose.Schema(
 );
 
 bulkEmployeeJobSchema.index({ tenantId: 1, status: 1, createdAt: -1 });
+bulkEmployeeJobSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 module.exports = mongoose.model('BulkEmployeeJob', bulkEmployeeJobSchema);

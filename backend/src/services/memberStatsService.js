@@ -112,6 +112,7 @@ async function computeOperationalMemberStats({ tenantId = null, branchId = null,
       ? await Membership.find({
           ...scope.tenantFilter,
           ...scope.branchFilter,
+          'reversal.isReversed': { $ne: true },
           $or: ownerOr,
         })
           .select('userId clientProfileId status startDate expiryDate')

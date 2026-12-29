@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const tenantPlugin = require('./plugins/tenantPlugin');
 
 const tenantUsageCounterSchema = new mongoose.Schema(
   {
@@ -25,6 +26,8 @@ const tenantUsageCounterSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+tenantUsageCounterSchema.plugin(tenantPlugin);
 
 const TenantUsageCounter = mongoose.model('TenantUsageCounter', tenantUsageCounterSchema);
 

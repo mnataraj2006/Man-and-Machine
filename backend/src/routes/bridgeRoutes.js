@@ -255,7 +255,7 @@ router.post('/devices', async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Device name is required.' });
     }
 
-    const existing = await BiometricDevice.findOne({ serialNumber }).lean();
+    const existing = await BiometricDevice.findOne({ serialNumber, isDeleted: { $ne: true }, status: { $ne: 'DELETED' } }).lean();
     if (existing) {
       if (String(existing.tenantId) !== String(req.bridgeTenantId)) {
         return res.status(409).json({ success: false, message: 'This device serial number is already registered to another gym.' });
@@ -271,7 +271,22 @@ router.post('/devices', async (req, res, next) => {
       ? String(body.devicePurpose).toUpperCase()
       : 'CHECK_IN';
 
-    const latestDevice = await BiometricDevice.findOne({ branchId: req.bridgeBranchId }).sort({ deviceId: -1 }).select('deviceId').lean();
+    const conflictingPurpose = await BiometricDevice.exists({
+      tenantId: req.bridgeTenantId,
+      branchId: req.bridgeBranchId,
+      devicePurpose,
+      isActive: true,
+      isDeleted: { $ne: true },
+      status: { $nin: ['REPLACED', 'DELETED'] },
+    });
+    if (conflictingPurpose) {
+      return res.status(409).json({
+        success: false,
+        message: `An active ${devicePurpose} device is already registered for this branch.`,
+      });
+    }
+
+    const latestDevice = await BiometricDevice.findOne({ branchId: req.bridgeBranchId, isDeleted: { $ne: true } }).sort({ deviceId: -1 }).select('deviceId').lean();
     const nextDeviceId = (latestDevice?.deviceId || 0) + 1;
 
     await entitlementService.assertWithinPlanLimit(req.bridgeTenantId, 'biometricDevices', { increment: true });

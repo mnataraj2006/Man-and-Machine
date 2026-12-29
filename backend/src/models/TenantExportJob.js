@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const tenantPlugin = require('./plugins/tenantPlugin');
 
 const tenantExportJobSchema = new mongoose.Schema(
   {
@@ -68,5 +69,6 @@ const tenantExportJobSchema = new mongoose.Schema(
 );
 
 tenantExportJobSchema.index({ tenantId: 1, createdAt: -1 });
+tenantExportJobSchema.plugin(tenantPlugin);
 
 module.exports = mongoose.model('TenantExportJob', tenantExportJobSchema);

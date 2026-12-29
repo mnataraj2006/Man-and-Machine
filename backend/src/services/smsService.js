@@ -444,21 +444,6 @@ const sendNotification = async ({
   }
   const tenantActor = resolvedTenantId ? { tenantId: resolvedTenantId } : null;
 
-  if (resolvedTenantId) {
-    try {
-      const entitlementService = require('./saasUsageEntitlementService');
-      await entitlementService.assertFeatureEntitled(resolvedTenantId, 'SMS_NOTIFICATIONS');
-      await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'sms', { increment: true });
-    } catch (limitErr) {
-      return {
-        ok: false,
-        skipped: true,
-        reason: limitErr.code || 'SMS_NOT_ENTITLED',
-        message: limitErr.message,
-      };
-    }
-  }
-
   const { settings } = await getOrCreateSettings(tenantActor);
   if (settings.smsEnabled === false) {
     return { ok: false, skipped: true, reason: 'GLOBAL_SMS_DISABLED' };
@@ -556,10 +541,32 @@ const sendNotification = async ({
     });
   } catch (err) {
     if (err.code === 11000 && eventKey) {
-      const existing = await SmsLog.findOne({ eventKey }).lean();
+      const existing = await SmsLog.findOne({ ...(resolvedTenantId ? { tenantId: resolvedTenantId } : {}), eventKey }).lean();
       return { ok: false, duplicate: true, log: existing };
     }
     throw err;
+  }
+
+  let reservedSmsSlot = false;
+  const entitlementService = require('./saasUsageEntitlementService');
+  if (resolvedTenantId) {
+    try {
+      await entitlementService.assertFeatureEntitled(resolvedTenantId, 'SMS_NOTIFICATIONS');
+      await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'sms', { increment: true });
+      reservedSmsSlot = true;
+    } catch (limitErr) {
+      logDoc.status = 'FAILED';
+      logDoc.failedAt = new Date();
+      logDoc.failureReason = limitErr.message || 'SMS quota or entitlement exceeded.';
+      await logDoc.save();
+      return {
+        ok: false,
+        skipped: true,
+        reason: limitErr.code || 'SMS_NOT_ENTITLED',
+        message: limitErr.message,
+        log: logDoc,
+      };
+    }
   }
 
   const providerRes = await smsProviderService.sendSms({
@@ -577,6 +584,9 @@ const sendNotification = async ({
     logDoc.providerMessageId = providerRes.providerMessageId || '';
     logDoc.providerResponse = providerRes.providerResponse || 'ACCEPTED';
   } else {
+    if (reservedSmsSlot && resolvedTenantId) {
+      await entitlementService.releaseReservedSlot(resolvedTenantId, 'sms', 1).catch(() => {});
+    }
     logDoc.status = 'FAILED';
     logDoc.failedAt = new Date();
     logDoc.providerResponse = providerRes.providerResponse || '';

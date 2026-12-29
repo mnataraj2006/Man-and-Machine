@@ -379,6 +379,15 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
       }
     }
     if (!mfaOk) {
+      // Only increment failed attempts when an invalid MFA/recovery code was actually supplied
+      if (mfaCode || recoveryCode) {
+        const nextAttempts = (user.failedLoginAttempts || 0) + 1;
+        user.failedLoginAttempts = nextAttempts;
+        if (nextAttempts >= 5) {
+          user.lockUntil = new Date(Date.now() + 15 * 60 * 1000);
+        }
+        await user.save();
+      }
       const mfaErr = new Error('Multi-factor authentication verification code required.');
       mfaErr.statusCode = 401;
       mfaErr.code = 'MFA_REQUIRED';
@@ -639,6 +648,20 @@ const verifyActivationToken = async (rawToken) => {
     throw error;
   }
 
+  if (user.isDeleted) {
+    const error = new Error('Account has been deleted. Please contact management.');
+    error.statusCode = 403;
+    throw error;
+  }
+  if (user.tenantId) {
+    const Tenant = require('../models/Tenant');
+    const tenantDoc = await Tenant.findById(user.tenantId).select('status').lean();
+    if (tenantDoc && ['SUSPENDED', 'ARCHIVED', 'INACTIVE'].includes(tenantDoc.status)) {
+      const error = new Error('This gym account is suspended or archived. Activation is unavailable.');
+      error.statusCode = 403;
+      throw error;
+    }
+  }
   if (user.status !== 'PENDING_ACTIVATION' || user.activationUsedAt) {
     const error = new Error('This account has already been activated or is no longer eligible for activation.');
     error.statusCode = 400;
@@ -682,6 +705,20 @@ const activateAccountWithToken = async (rawToken, newPassword) => {
     throw error;
   }
 
+  if (user.isDeleted) {
+    const error = new Error('Account has been deleted. Please contact management.');
+    error.statusCode = 403;
+    throw error;
+  }
+  if (user.tenantId) {
+    const Tenant = require('../models/Tenant');
+    const tenantDoc = await Tenant.findById(user.tenantId).select('status').lean();
+    if (tenantDoc && ['SUSPENDED', 'ARCHIVED', 'INACTIVE'].includes(tenantDoc.status)) {
+      const error = new Error('This gym account is suspended or archived. Activation is unavailable.');
+      error.statusCode = 403;
+      throw error;
+    }
+  }
   if (user.status !== 'PENDING_ACTIVATION' || user.activationUsedAt) {
     const error = new Error('This account has already been activated.');
     error.statusCode = 400;

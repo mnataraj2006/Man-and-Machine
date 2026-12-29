@@ -28,16 +28,19 @@ const multiUpload = multer({
 
 const requireMigrationEntitlement = async (req, res, next) => {
   try {
-    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
-    if (!tenantId) return next();
+    const tenantId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId || null;
+    if (!tenantId) {
+      return res.status(403).json({
+        success: false,
+        code: 'MISSING_TENANT_CONTEXT',
+        message: 'Forbidden: valid gym tenant context is required for Migration Center.',
+      });
+    }
     const ent = await entitlementService.getTenantEntitlements(tenantId);
     if (!ent.isEntitled) {
       return res.status(403).json({ success: false, code: 'SUBSCRIPTION_SUSPENDED', message: 'Subscription is not active.' });
     }
-    const allowed =
-      ent.isLegacyUnassigned ||
-      ent.features.includes('MIGRATION_CENTER') ||
-      ent.features.includes('CLIENT_MANAGEMENT');
+    const allowed = ent.isLegacyUnassigned || ent.features.includes('MIGRATION_CENTER');
     if (!allowed) {
       return res.status(403).json({ success: false, code: 'FEATURE_NOT_ENTITLED', message: 'Migration Center is not enabled on your plan.' });
     }

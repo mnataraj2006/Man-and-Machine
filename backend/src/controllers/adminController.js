@@ -22,6 +22,7 @@ const BiometricDevice = require('../models/BiometricDevice');
 const financeService = require('../services/financeService');
 const biometricDeviceService = require('../services/biometricDeviceService');
 const notificationService = require('../services/notificationService');
+const { assertWithinPlanLimit, assertFeatureEntitled, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
 const {
   processTrainerPhotoBuffer,
   saveProcessedTrainerPhoto,
@@ -4122,9 +4123,15 @@ const getTrainerBookings = async (req, res, next) => {
     const tenantFilter = getTenantFilter(req);
     const query = { ...tenantFilter };
 
+    const branchFilter = {};
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
-      query.branchId = branchId;
+      enforceAdminBranchAccess(req.user, branchId);
+      await assertBranchBelongsToTenant(branchId, req);
+      branchFilter.branchId = branchId;
+    } else if (req.user?.branchId) {
+      branchFilter.branchId = req.user.branchId;
     }
+    Object.assign(query, branchFilter);
     if (status && status !== 'ALL') {
       query.bookingStatus = status;
     }
@@ -4174,14 +4181,16 @@ const confirmTrainerBookingPayment = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { paymentMethod = 'CASH' } = req.body;
+    const tenantId = requireTenantId(req);
 
-    const booking = await TrainerBooking.findById(id)
+    const booking = await TrainerBooking.findOne({ _id: id, tenantId })
       .populate('clientId', 'name email phone')
       .populate('trainerId', 'name email phone branchId');
 
     if (!booking) {
       return res.status(404).json({ success: false, message: 'Trainer booking record not found.' });
     }
+    enforceAdminBranchAccess(req.user, booking.branchId);
 
     booking.paymentStatus = 'PAID';
     booking.bookingStatus = 'CONFIRMED';
@@ -4190,8 +4199,8 @@ const confirmTrainerBookingPayment = async (req, res, next) => {
     // Update or create Payment record
     let payment = null;
     if (booking.paymentId) {
-      payment = await Payment.findByIdAndUpdate(
-        booking.paymentId,
+      payment = await Payment.findOneAndUpdate(
+        { _id: booking.paymentId, tenantId },
         { status: 'PAID', paymentMethod, updatedBy: req.user ? req.user._id : null },
         { new: true }
       );
@@ -4200,6 +4209,7 @@ const confirmTrainerBookingPayment = async (req, res, next) => {
           payment.receiptNumber = await financeService.generateSequentialNumber({
             kind: 'RECEIPT',
             branchId: booking.branchId,
+            tenantId,
             date: new Date(),
           });
           await payment.save();
@@ -4211,6 +4221,7 @@ const confirmTrainerBookingPayment = async (req, res, next) => {
         );
       } else if (payment) {
         await financeService.createInvoiceAndOptionalPayment({
+          tenantId,
           clientId: booking.clientId._id,
           branchId: booking.branchId,
           trainerBookingId: booking._id,
@@ -4226,6 +4237,7 @@ const confirmTrainerBookingPayment = async (req, res, next) => {
       }
     } else {
       payment = await Payment.create({
+        tenantId,
         userId: booking.clientId._id,
         branchId: booking.branchId,
         transactionId: `TXN-${booking.bookingReference}`,
@@ -4238,6 +4250,7 @@ const confirmTrainerBookingPayment = async (req, res, next) => {
       });
       booking.paymentId = payment._id;
       await financeService.createInvoiceAndOptionalPayment({
+        tenantId,
         clientId: booking.clientId._id,
         branchId: booking.branchId,
         trainerBookingId: booking._id,
@@ -5923,34 +5936,57 @@ const createClientMembership = async (req, res, next) => {
       ? 'PARTIAL'
       : 'UNPAID';
 
-    const membership = await Membership.create({
-      userId: user?._id || null,
-      clientProfileId: profile?._id || null,
-      branchId: targetBranchId,
-      planId: snapshot.planId,
-      planName: snapshot.planName,
-      status: memStatus,
-      startDate: sDate,
-      expiryDate: expDate,
-      durationDays: snapshot.durationDays,
-      durationMonths: snapshot.durationMonths,
-      basePrice: snapshot.basePrice,
-      joiningFee: snapshot.joiningFee,
-      discountType: snapshot.discountType,
-      discountValue: snapshot.discountValue,
-      discountAmount: discountAmt,
-      finalAmount: snapshot.finalAmount,
-      amount: snapshot.finalAmount,
-      paidAmount: clampedInitialPaid,
-      outstandingAmount: computedOutstanding,
-      paymentStatus: computedPaymentStatus,
-      feeStatus: computedFeeStatus,
-      isFree: isFreePlan,
-      feeNotRecorded: false,
-      ...(idempotencyKey ? { idempotencyKey } : {}),
-      paymentMethod: normalizedMethod,
-      assignedBy: req.user ? req.user._id : null,
-    });
+    // Atomic SaaS active-member quota reservation when activating a membership for a member without an existing active slot
+    let reservedMemSlot = false;
+    if (memStatus === 'ACTIVE') {
+      const existingActiveMem = await Membership.exists({
+        tenantId,
+        status: 'ACTIVE',
+        expiryDate: { $gt: new Date() },
+        'reversal.isReversed': { $ne: true },
+        ...(profile?._id ? { clientProfileId: profile._id } : { userId: user?._id }),
+      });
+      if (!existingActiveMem) {
+        await assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
+        reservedMemSlot = true;
+      }
+    }
+
+    let membership;
+    try {
+      membership = await Membership.create({
+        tenantId,
+        userId: user?._id || null,
+        clientProfileId: profile?._id || null,
+        branchId: targetBranchId,
+        planId: snapshot.planId,
+        planName: snapshot.planName,
+        status: memStatus,
+        startDate: sDate,
+        expiryDate: expDate,
+        durationDays: snapshot.durationDays,
+        durationMonths: snapshot.durationMonths,
+        basePrice: snapshot.basePrice,
+        joiningFee: snapshot.joiningFee,
+        discountType: snapshot.discountType,
+        discountValue: snapshot.discountValue,
+        discountAmount: discountAmt,
+        finalAmount: snapshot.finalAmount,
+        amount: snapshot.finalAmount,
+        paidAmount: clampedInitialPaid,
+        outstandingAmount: computedOutstanding,
+        paymentStatus: computedPaymentStatus,
+        feeStatus: computedFeeStatus,
+        isFree: isFreePlan,
+        feeNotRecorded: false,
+        ...(idempotencyKey ? { idempotencyKey } : {}),
+        paymentMethod: normalizedMethod,
+        assignedBy: req.user ? req.user._id : null,
+      });
+    } catch (memCreateErr) {
+      if (reservedMemSlot) await releaseReservedSlot(tenantId, 'activeMembers');
+      throw memCreateErr;
+    }
 
     let generatedInvoice = null;
     let generatedPayment = null;
@@ -6405,6 +6441,23 @@ const resumeClientMembership = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Only a frozen or paused membership can be resumed.' });
     }
 
+    // Check activeMembers quota if member does not already hold another active non-expired slot
+    const existingOtherActive = await Membership.exists({
+      tenantId,
+      _id: { $ne: membership._id },
+      status: 'ACTIVE',
+      expiryDate: { $gt: new Date() },
+      'reversal.isReversed': { $ne: true },
+      ...(membership.clientProfileId
+        ? { clientProfileId: membership.clientProfileId }
+        : { userId: membership.userId }),
+    });
+    let reservedResumeSlot = false;
+    if (!existingOtherActive) {
+      await assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
+      reservedResumeSlot = true;
+    }
+
     const branch = await Branch.findById(membership.branchId).select('timezone').lean();
     const branchTz = resolveTimezone(branch);
     const now = new Date();
@@ -6442,7 +6495,12 @@ const resumeClientMembership = async (req, res, next) => {
       performedBy: req.user ? req.user._id : null,
     });
 
-    await membership.save();
+    try {
+      await membership.save();
+    } catch (saveErr) {
+      if (reservedResumeSlot) await releaseReservedSlot(tenantId, 'activeMembers');
+      throw saveErr;
+    }
 
     const synced = await syncClientProfileMembership({
       userId: membership.userId,
@@ -7311,7 +7369,10 @@ const getExercises = async (req, res, next) => {
 
     if (category && category !== 'ALL') query.category = category;
     if (muscleGroup && muscleGroup !== 'ALL') query.muscleGroup = muscleGroup;
-    if (search && search.trim()) query.name = { $regex: search.trim(), $options: 'i' };
+    if (search && search.trim()) {
+      const escapedSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      query.name = { $regex: escapedSearch, $options: 'i' };
+    }
 
     let exercises = await Exercise.find(query).sort({ muscleGroup: 1, name: 1 });
 
@@ -7345,7 +7406,8 @@ const createExercise = async (req, res, next) => {
 
     if (!name) return res.status(400).json({ success: false, message: 'Exercise name is required' });
 
-    const existing = await Exercise.findOne({ name: { $regex: new RegExp(`^${name.trim()}$`, 'i') } });
+    const escapedName = name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const existing = await Exercise.findOne({ name: { $regex: new RegExp(`^${escapedName}$`, 'i') } });
     if (existing) {
       return res.status(400).json({ success: false, message: 'An exercise with this name already exists' });
     }
@@ -7369,8 +7431,9 @@ const createExercise = async (req, res, next) => {
 
 const getWorkoutTemplates = async (req, res, next) => {
   try {
-    const templates = await WorkoutPlan.find({ isTemplate: true }).sort({ createdAt: -1 });
-    const assignedPlans = await WorkoutPlan.find({ isTemplate: { $ne: true } })
+    const tenantFilter = getTenantFilter(req);
+    const templates = await WorkoutPlan.find({ ...tenantFilter, isTemplate: true }).sort({ createdAt: -1 });
+    const assignedPlans = await WorkoutPlan.find({ ...tenantFilter, isTemplate: { $ne: true } })
       .sort({ createdAt: -1 })
       .limit(30)
       .populate('assignedTo', 'name email phone')
@@ -7384,11 +7447,28 @@ const getWorkoutTemplates = async (req, res, next) => {
 
 const createWorkoutTemplate = async (req, res, next) => {
   try {
+    const tenantId = requireTenantId(req);
     const { title, description, goal, schedule, exercises, isTemplate = true, mode = 'TRAINER_MANAGED', assignedTo, branchId } = req.body;
 
     if (!title) return res.status(400).json({ success: false, message: 'Workout title is required' });
 
+    let validatedAssignedTo = null;
+    if (assignedTo && mongoose.Types.ObjectId.isValid(assignedTo)) {
+      const targetClient = await User.findOne({ _id: assignedTo, tenantId, role: 'CLIENT' }).select('_id').lean();
+      if (!targetClient) {
+        return res.status(404).json({ success: false, message: 'Assigned client not found in your organization.' });
+      }
+      validatedAssignedTo = targetClient._id;
+    }
+
+    let validatedBranchId = null;
+    if (branchId && mongoose.Types.ObjectId.isValid(branchId)) {
+      const branch = await assertBranchBelongsToTenant(branchId, req);
+      validatedBranchId = branch._id;
+    }
+
     const plan = await WorkoutPlan.create({
+      tenantId,
       title: title.trim(),
       description: description || '',
       goal: goal || 'Muscle Building',
@@ -7396,8 +7476,8 @@ const createWorkoutTemplate = async (req, res, next) => {
       exercises: exercises || [],
       isTemplate: Boolean(isTemplate),
       mode,
-      assignedTo: assignedTo && mongoose.Types.ObjectId.isValid(assignedTo) ? assignedTo : null,
-      branchId: branchId && mongoose.Types.ObjectId.isValid(branchId) ? branchId : null,
+      assignedTo: validatedAssignedTo,
+      branchId: validatedBranchId,
       isActive: true,
     });
 
@@ -7563,9 +7643,15 @@ const getPayments = async (req, res, next) => {
     const tenantFilter = getTenantFilter(req);
     const query = { ...tenantFilter };
 
+    const branchFilter = {};
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
-      query.branchId = branchId;
+      enforceAdminBranchAccess(req.user, branchId);
+      await assertBranchBelongsToTenant(branchId, req);
+      branchFilter.branchId = branchId;
+    } else if (req.user?.branchId) {
+      branchFilter.branchId = req.user.branchId;
     }
+    Object.assign(query, branchFilter);
 
     if (status && status !== 'ALL') {
       query.status = status;
@@ -7973,7 +8059,8 @@ const getReportsData = async (req, res, next) => {
 
 const getAnnouncements = async (req, res, next) => {
   try {
-    const announcements = await Notification.find({ category: 'ANNOUNCEMENT' })
+    const tenantFilter = getTenantFilter(req);
+    const announcements = await Notification.find({ ...tenantFilter, category: 'ANNOUNCEMENT' })
       .sort({ createdAt: -1 })
       .limit(50)
       .populate('userId', 'name email');
@@ -8003,6 +8090,7 @@ const getAnnouncements = async (req, res, next) => {
 
 const createAnnouncement = async (req, res, next) => {
   try {
+    const tenantId = requireTenantId(req);
     const { title, message, branchId } = req.body;
 
     if (!title?.trim() || !message?.trim()) {
@@ -8013,13 +8101,22 @@ const createAnnouncement = async (req, res, next) => {
     const cleanMessage = message.trim();
     const hasBranchFilter = branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId);
 
-    const userQuery = { role: 'CLIENT', ...(hasBranchFilter ? { branchId } : {}) };
-    const profileQuery = { ...(hasBranchFilter ? { branchId } : {}), email: { $exists: true, $ne: '' } };
+    let scopedBranchId = null;
+    if (hasBranchFilter) {
+      enforceAdminBranchAccess(req.user, branchId);
+      const validatedBranch = await assertBranchBelongsToTenant(branchId, req);
+      scopedBranchId = validatedBranch._id;
+    } else if (req.user?.branchId) {
+      scopedBranchId = req.user.branchId;
+    }
+
+    const userQuery = { tenantId, role: 'CLIENT', isDeleted: { $ne: true }, ...(scopedBranchId ? { branchId: scopedBranchId } : {}) };
+    const profileQuery = { tenantId, isDeleted: { $ne: true }, ...(scopedBranchId ? { branchId: scopedBranchId } : {}), email: { $exists: true, $ne: '' } };
 
     const [clients, profilesWithEmail, branchDoc] = await Promise.all([
       User.find(userQuery).select('_id name email').lean(),
       ClientProfile.find(profileQuery).select('name email').lean(),
-      hasBranchFilter ? Branch.findById(branchId).select('city name').lean() : Promise.resolve(null),
+      scopedBranchId ? Branch.findOne({ _id: scopedBranchId, tenantId }).select('city name').lean() : Promise.resolve(null),
     ]);
 
     if (clients.length === 0 && profilesWithEmail.length === 0) {
@@ -8028,6 +8125,7 @@ const createAnnouncement = async (req, res, next) => {
 
     if (clients.length > 0) {
       const notificationsToInsert = clients.map((c) => ({
+        tenantId,
         userId: c._id,
         title: cleanTitle,
         message: cleanMessage,
@@ -8053,9 +8151,18 @@ const createAnnouncement = async (req, res, next) => {
 
     const emailRecipients = Array.from(emailMap.values());
     const emailConfigured = isEmailConfigured();
+    let emailEntitled = false;
+    if (emailConfigured && emailRecipients.length > 0) {
+      try {
+        await assertFeatureEntitled(tenantId, 'EMAIL_NOTIFICATIONS');
+        emailEntitled = true;
+      } catch {
+        emailEntitled = false;
+      }
+    }
     const branchLabel = branchDoc?.city ? `${branchDoc.city} Branch` : 'All Branches';
 
-    if (emailConfigured && emailRecipients.length > 0) {
+    if (emailConfigured && emailEntitled && emailRecipients.length > 0) {
       setImmediate(async () => {
         const batchSize = 5;
         for (let i = 0; i < emailRecipients.length; i += batchSize) {
@@ -8068,6 +8175,7 @@ const createAnnouncement = async (req, res, next) => {
                 title: cleanTitle,
                 message: cleanMessage,
                 branchName: branchLabel,
+                tenantId,
               })
             )
           );
@@ -8078,11 +8186,11 @@ const createAnnouncement = async (req, res, next) => {
     res.status(201).json({
       success: true,
       message:
-        emailConfigured && emailRecipients.length > 0
+        emailConfigured && emailEntitled && emailRecipients.length > 0
           ? `Announcement broadcast to ${clients.length} athlete notification(s) and queued via email for ${emailRecipients.length} recipient(s).`
           : `Announcement broadcast to ${clients.length} athlete notification(s).${emailConfigured ? '' : ' (Email delivery is not configured.)'}`,
       recipientCount: clients.length,
-      emailRecipientCount: emailRecipients.length,
+      emailRecipientCount: emailEntitled ? emailRecipients.length : 0,
       emailConfigured,
     });
   } catch (err) {
@@ -8107,9 +8215,15 @@ const getEnquiries = async (req, res, next) => {
 
     const query = { ...getTenantFilter(req) };
 
+    const branchFilter = {};
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
-      query.branchId = branchId;
+      enforceAdminBranchAccess(req.user, branchId);
+      await assertBranchBelongsToTenant(branchId, req);
+      branchFilter.branchId = branchId;
+    } else if (req.user?.branchId) {
+      branchFilter.branchId = req.user.branchId;
     }
+    Object.assign(query, branchFilter);
 
     if (status && status !== 'ALL') {
       query.status = status;
@@ -8155,7 +8269,12 @@ const createEnquiry = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Name, phone, and interested branch are required' });
     }
 
+    const createEnquiryTenantId = requireTenantId(req);
+    await assertBranchBelongsToTenant(branchId, req);
+    enforceAdminBranchAccess(req.user, branchId);
+
     const enquiry = await Enquiry.create({
+      tenantId: createEnquiryTenantId,
       name: name.trim(),
       phone: phone.trim(),
       email: email ? email.toLowerCase().trim() : '',
@@ -8177,14 +8296,20 @@ const updateEnquiry = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { name, phone, email, branchId, fitnessGoal, status, followUpDate, notes } = req.body;
+    const tenantId = requireTenantId(req);
 
-    const enquiry = await Enquiry.findById(id);
+    const enquiry = await Enquiry.findOne({ _id: id, tenantId });
     if (!enquiry) return res.status(404).json({ success: false, message: 'Enquiry not found' });
+    enforceAdminBranchAccess(req.user, enquiry.branchId);
 
+    if (branchId) {
+      await assertBranchBelongsToTenant(branchId, req);
+      enforceAdminBranchAccess(req.user, branchId);
+      enquiry.branchId = branchId;
+    }
     if (name) enquiry.name = name.trim();
     if (phone) enquiry.phone = phone.trim();
     if (email !== undefined) enquiry.email = email.toLowerCase().trim();
-    if (branchId) enquiry.branchId = branchId;
     if (fitnessGoal) enquiry.fitnessGoal = fitnessGoal;
     if (status) enquiry.status = status;
     if (followUpDate !== undefined) enquiry.followUpDate = followUpDate ? new Date(followUpDate) : null;
@@ -8206,6 +8331,7 @@ const convertEnquiryToClient = async (req, res, next) => {
 
     const enquiry = await Enquiry.findOne({ _id: id, ...tenantFilter });
     if (!enquiry) return res.status(404).json({ success: false, message: 'Enquiry not found' });
+    enforceAdminBranchAccess(req.user, enquiry.branchId);
 
     if (enquiry.status === 'CONVERTED' && enquiry.convertedUserId) {
       return res.status(400).json({ success: false, message: 'This enquiry has already been converted to a client.' });
@@ -8216,8 +8342,11 @@ const convertEnquiryToClient = async (req, res, next) => {
 
     let clientUser = existing;
     if (!clientUser) {
-      if (password !== undefined && String(password).length < 8) {
-        return res.status(400).json({ success: false, message: 'Password must be at least 8 characters long.' });
+      await assertFeatureEntitled(tenantId, 'CLIENT_LOGIN');
+      await assertWithinPlanLimit(tenantId, 'activeMembers', { increment: false });
+      if (password !== undefined) {
+        const { assertPasswordMatchesPolicy } = require('../utils/passwordPolicy');
+        await assertPasswordMatchesPolicy(String(password));
       }
       const useInvite = !password;
       const rawToken = useInvite ? generateSecureToken(32) : null;
@@ -8275,7 +8404,7 @@ const convertEnquiryToClient = async (req, res, next) => {
 const getSettings = async (req, res, next) => {
   try {
     const admin = req.user;
-    const branches = await Branch.find();
+    const branches = await Branch.find(getTenantFilter(req));
 
     res.status(200).json({
       success: true,

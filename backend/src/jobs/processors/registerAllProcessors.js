@@ -40,21 +40,32 @@ function registerAllProcessors() {
         return { delivered: true, mocked: true, channel, operation };
       }
 
+      const entitlementService = require('../../services/saasUsageEntitlementService');
       if (channel === 'EMAIL') {
-        const { sendEmail } = require('../../services/emailService');
-        return sendEmail(job.data.emailPayload || {});
+        await entitlementService.assertFeatureEntitled(tenantId, 'EMAIL_NOTIFICATIONS');
+        const emailService = require('../../services/emailService');
+        const payload = job.data.emailPayload || {};
+        if (typeof emailService.sendEmailNotification === 'function') {
+          return emailService.sendEmailNotification({ ...payload, tenantId });
+        }
+        return { skipped: true, reason: 'EMAIL_HANDLER_MISSING', channel, operation };
       }
       if (channel === 'WHATSAPP') {
+        await entitlementService.assertFeatureEntitled(tenantId, 'WHATSAPP_NOTIFICATIONS');
         const whatsappService = require('../../services/whatsappService');
-        if (typeof whatsappService.sendTemplateMessage === 'function') {
-          return whatsappService.sendTemplateMessage(job.data.whatsappPayload || {});
+        const payload = job.data.whatsappPayload || {};
+        if (typeof whatsappService.queueTemplateMessage === 'function') {
+          return whatsappService.queueTemplateMessage({ ...payload, tenantId });
         }
+        return { skipped: true, reason: 'WHATSAPP_HANDLER_MISSING', channel, operation };
       }
+      await entitlementService.assertFeatureEntitled(tenantId, 'SMS_NOTIFICATIONS');
       const smsService = require('../../services/smsService');
-      if (typeof smsService.sendSms === 'function' && job.data.smsPayload) {
-        return smsService.sendSms(job.data.smsPayload);
+      const smsPayload = job.data.smsPayload || null;
+      if (typeof smsService.sendNotification === 'function' && smsPayload) {
+        return smsService.sendNotification({ ...smsPayload, tenantId });
       }
-      return { delivered: true, channel, operation };
+      return { skipped: true, reason: 'SMS_HANDLER_OR_PAYLOAD_MISSING', channel, operation };
     });
   });
 

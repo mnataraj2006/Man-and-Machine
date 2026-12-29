@@ -115,7 +115,7 @@ const emailLogSchema = new mongoose.Schema(
 );
 
 emailLogSchema.index(
-  { eventKey: 1 },
+  { tenantId: 1, eventKey: 1 },
   { unique: true, partialFilterExpression: { eventKey: { $type: 'string' } } }
 );
 emailLogSchema.index({ createdAt: -1 });

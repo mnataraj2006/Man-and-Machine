@@ -86,7 +86,7 @@ const accessControlEventSchema = new mongoose.Schema(
 
 accessControlEventSchema.index({ controllerId: 1, createdAt: -1 });
 accessControlEventSchema.index(
-  { commandId: 1, eventStage: 1 },
+  { tenantId: 1, commandId: 1, eventStage: 1 },
   { unique: true, partialFilterExpression: { commandId: { $type: 'string' } } }
 );
 
