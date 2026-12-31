@@ -76,6 +76,8 @@ async function run() {
         'ADVANCED_REPORTS',
         'BIOMETRIC_INTEGRATION',
         'BIOMETRIC_ACCESS',
+        'ATTENDANCE_TRACKING',
+        'DATA_EXPORTS',
         'MIGRATION_CENTER',
         'MULTI_BRANCH',
       ],

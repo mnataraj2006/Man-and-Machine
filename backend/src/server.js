@@ -174,7 +174,20 @@ app.use((req, _res, next) => {
   next();
 });
 
-// Serve uploaded media files with browser caching & nosniff security header
+// Serve ONLY intentionally public uploaded media assets (tenant branding & public trainer showcase photos).
+// Private employee photos, avatars, exports, backups, and migrations are blocked from unauthenticated static serving.
+const PUBLIC_UPLOAD_PREFIXES = ['/tenants/', '/trainers/'];
+app.use('/uploads', (req, res, next) => {
+  const reqPath = String(req.path || '');
+  if (reqPath.includes('..') || !PUBLIC_UPLOAD_PREFIXES.some((p) => reqPath.startsWith(p))) {
+    return res.status(403).json({
+      success: false,
+      code: 'PRIVATE_FILE_ACCESS_DENIED',
+      message: 'Forbidden: direct unauthenticated access to this upload path is not permitted.',
+    });
+  }
+  return next();
+});
 app.use(
   '/uploads',
   express.static(path.join(__dirname, '../uploads'), {

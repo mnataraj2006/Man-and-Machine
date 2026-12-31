@@ -2622,8 +2622,10 @@ const createClient = async (req, res, next) => {
     if (duplicate) return res.status(409).json({ success: false, message: 'A matching client profile already exists. Verify the existing client before registering again.', existingClient: { id: duplicate._id, name: duplicate.name || duplicate.userId?.name, phone: duplicate.phone || duplicate.userId?.phone, email: duplicate.email || duplicate.userId?.email } });
     if (existingUser) return res.status(409).json({ success: false, message: 'This email is already linked to an account.' });
 
+    // Creating a ClientProfile without an active Membership consumes 0 active-member slots.
+    // Verify the tenant is entitled to CLIENT_MANAGEMENT (active-member quota is enforced atomically on membership activation).
+    await assertFeatureEntitled(clientTenantId, 'CLIENT_MANAGEMENT');
     let reservedMemberSlot = false;
-    await assertWithinPlanLimit(clientTenantId, 'activeMembers', { increment: false });
 
     let user = null;
     let rawActivationToken = null;

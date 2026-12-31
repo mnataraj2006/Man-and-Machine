@@ -23,6 +23,7 @@ const {
 } = require('./financeService');
 const { runWithOptionalTransaction } = require('../utils/membershipSync');
 const { assertSameTenant, assertBranchBelongsToTenant, getTenantId } = require('../utils/tenantContext');
+const entitlementService = require('./saasUsageEntitlementService');
 const dashboardCache = require('../utils/dashboardCache');
 const {
   findSupportedModel,
@@ -850,17 +851,27 @@ const replaceDevice = async (id, data = {}, adminUser = null, req = null) => {
   assertAdminBranchAccess(adminUser, targetBranchId);
   await assertBranchBelongsToTenant(targetBranchId, adminUser);
 
-  const existingWithSn = await BiometricDevice.findOne({
-    serialNumber: incomingSn,
-    isDeleted: { $ne: true },
-    status: { $ne: 'DELETED' },
-  })
-    .select('_id tenantId')
-    .lean();
+  // Cross-tenant serial number conflict precheck (intentional raw collection check projecting only _id)
+  const existingWithSn = await BiometricDevice.collection.findOne(
+    {
+      serialNumber: incomingSn,
+      isDeleted: { $ne: true },
+      status: { $ne: 'DELETED' },
+    },
+    { projection: { _id: 1, tenantId: 1 } }
+  );
   if (existingWithSn) {
     const err = new Error(`A biometric device with serial number ${incomingSn} is already registered.`);
     err.statusCode = 409;
     throw err;
+  }
+
+  // Safe 1:1 replacement: replacing an active device does not consume an extra slot; replacing a disabled device enforces quota
+  const wasSourceActive = Boolean(device.isActive);
+  let reservedReplacementSlot = false;
+  if (!wasSourceActive && device.tenantId) {
+    await entitlementService.assertWithinPlanLimit(device.tenantId, 'biometricDevices', { increment: true });
+    reservedReplacementSlot = true;
   }
 
   const now = new Date();
@@ -1014,6 +1025,9 @@ const replaceDevice = async (id, data = {}, adminUser = null, req = null) => {
         },
       };
     } catch (innerErr) {
+      if (reservedReplacementSlot && device.tenantId) {
+        await entitlementService.releaseReservedSlot(device.tenantId, 'biometricDevices').catch(() => {});
+      }
       if (!session) {
         await BiometricUserMapping.deleteMany({ deviceId: newDevice._id }).catch(() => {});
         await BiometricDevice.deleteOne({ _id: newDevice._id }).catch(() => {});

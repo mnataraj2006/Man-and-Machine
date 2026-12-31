@@ -196,20 +196,39 @@ async function run() {
     assert.strictEqual(detailA.data.tenant.slug, 'olympus-gym');
     console.log('PASS [4-5]: Tenant listing pagination and tenant details isolation verified');
 
-    // 6 & 7. Tenant suspension and reactivation
+    // 6 & 7. Tenant suspension and reactivation (with legitimate step-up verification)
+    const { issueStepUpToken } = require('./src/services/stepUpAuthService');
+    const stepUpSusp = await issueStepUpToken({
+      userId: ownerUser._id,
+      action: 'TENANT_STATUS_CHANGE',
+      targetId: String(tenantA._id),
+      password: 'Password@123',
+    });
     const suspRes = await httpReq(server, {
       method: 'PATCH',
       path: `/api/platform/tenants/${tenantA._id}/status`,
-      headers: { Authorization: `Bearer ${ownerToken}` },
+      headers: {
+        Authorization: `Bearer ${ownerToken}`,
+        'x-step-up-token': stepUpSusp.stepUpToken,
+      },
       body: { status: 'SUSPENDED', reason: 'Compliance hold' },
     });
     assert.strictEqual(suspRes.status, 200);
     assert.strictEqual(suspRes.data.tenant.status, 'SUSPENDED');
 
+    const stepUpReact = await issueStepUpToken({
+      userId: ownerUser._id,
+      action: 'TENANT_STATUS_CHANGE',
+      targetId: String(tenantA._id),
+      password: 'Password@123',
+    });
     const reactRes = await httpReq(server, {
       method: 'PATCH',
       path: `/api/platform/tenants/${tenantA._id}/status`,
-      headers: { Authorization: `Bearer ${ownerToken}` },
+      headers: {
+        Authorization: `Bearer ${ownerToken}`,
+        'x-step-up-token': stepUpReact.stepUpToken,
+      },
       body: { status: 'ACTIVE', reason: 'Compliance cleared' },
     });
     assert.strictEqual(reactRes.status, 200);
@@ -341,10 +360,18 @@ async function run() {
     });
     assert.strictEqual(nonOwnerCreateUser.status, 403);
 
+    const stepUpCreateUser = await issueStepUpToken({
+      userId: ownerUser._id,
+      action: 'PLATFORM_USER_PRIVILEGE_CHANGE',
+      password: 'Password@123',
+    });
     const ownerCreateUser = await httpReq(server, {
       method: 'POST',
       path: '/api/platform/users',
-      headers: { Authorization: `Bearer ${ownerToken}` },
+      headers: {
+        Authorization: `Bearer ${ownerToken}`,
+        'x-step-up-token': stepUpCreateUser.stepUpToken,
+      },
       body: { name: 'Tech Support', email: 'tech@manandmachine.test', password: 'Password@123', role: 'PLATFORM_TECHNICAL_SUPPORT' },
     });
     assert.strictEqual(ownerCreateUser.status, 201);

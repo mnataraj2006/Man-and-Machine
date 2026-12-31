@@ -677,6 +677,7 @@ async function reconcileTenantUsage(tenantId) {
     const currentMonth = getCurrentUsageMonth();
     const startEpoch = RESERVATION_EPOCH.get(tidKey) || 0;
     const existing = await TenantUsageCounter.findOne({ tenantId: tId }).lean();
+    const startDbVersion = Number(existing?.reservationVersion || 0);
 
     const [activeMembers, branches, trainers, employees, admins, biometricDevices, accessControllers] =
       await Promise.all([
@@ -695,10 +696,12 @@ async function reconcileTenantUsage(tenantId) {
 
     const sameMonth = existing && existing.usageMonth === currentMonth;
     const epochChanged = (RESERVATION_EPOCH.get(tidKey) || 0) !== startEpoch;
+    const hasRecentCrossProcessReservation = Boolean(
+      existing?.lastReservedAt && Date.now() - new Date(existing.lastReservedAt).getTime() < 10000
+    );
 
-    // If a concurrent atomic reservation ran during this reconciliation, NEVER overwrite counters downward!
-    if (epochChanged && existing) {
-      return TenantUsageCounter.findOneAndUpdate(
+    const applyMaxOnly = () =>
+      TenantUsageCounter.findOneAndUpdate(
         { tenantId: tId },
         {
           $max: {
@@ -717,6 +720,10 @@ async function reconcileTenantUsage(tenantId) {
         },
         { upsert: true, returnDocument: 'after' }
       ).lean();
+
+    // If a concurrent atomic reservation ran in this process OR recently in ANY process, NEVER overwrite downward!
+    if ((epochChanged || hasRecentCrossProcessReservation) && existing) {
+      return applyMaxOnly();
     }
 
     const safeCount = (field, computed) => {
@@ -727,10 +734,43 @@ async function reconcileTenantUsage(tenantId) {
       return computed;
     };
 
+    // Distributed optimistic concurrency guard: only $set if no OTHER process bumped reservationVersion in MongoDB
+    const versionFilter = existing
+      ? startDbVersion === 0
+        ? { tenantId: tId, $or: [{ reservationVersion: 0 }, { reservationVersion: { $exists: false } }] }
+        : { tenantId: tId, reservationVersion: startDbVersion }
+      : { tenantId: tId };
+
+    if (existing) {
+      const updated = await TenantUsageCounter.findOneAndUpdate(
+        versionFilter,
+        {
+          $set: {
+            activeMembers: safeCount('activeMembers', activeMembers),
+            branches: safeCount('branches', branches),
+            trainers: safeCount('trainers', trainers),
+            employees: safeCount('employees', employees),
+            admins: safeCount('admins', admins),
+            biometricDevices: safeCount('biometricDevices', biometricDevices),
+            integrations: safeCount('integrations', biometricDevices + accessControllers),
+            usageMonth: currentMonth,
+            smsSentThisMonth: sameMonth ? Number(existing.smsSentThisMonth || 0) : 0,
+            whatsappSentThisMonth: sameMonth ? Number(existing.whatsappSentThisMonth || 0) : 0,
+            emailsSentThisMonth: sameMonth ? Number(existing.emailsSentThisMonth || 0) : 0,
+            lastReconciledAt: new Date(),
+          },
+        },
+        { returnDocument: 'after' }
+      ).lean();
+      if (updated) return updated;
+      // Another process reserved/released a slot concurrently -> apply non-destructive $max only
+      return applyMaxOnly();
+    }
+
     return TenantUsageCounter.findOneAndUpdate(
       { tenantId: tId },
       {
-        $set: {
+        $setOnInsert: {
           activeMembers: safeCount('activeMembers', activeMembers),
           branches: safeCount('branches', branches),
           trainers: safeCount('trainers', trainers),
@@ -739,9 +779,10 @@ async function reconcileTenantUsage(tenantId) {
           biometricDevices: safeCount('biometricDevices', biometricDevices),
           integrations: safeCount('integrations', biometricDevices + accessControllers),
           usageMonth: currentMonth,
-          smsSentThisMonth: sameMonth ? Number(existing.smsSentThisMonth || 0) : 0,
-          whatsappSentThisMonth: sameMonth ? Number(existing.whatsappSentThisMonth || 0) : 0,
-          emailsSentThisMonth: sameMonth ? Number(existing.emailsSentThisMonth || 0) : 0,
+          smsSentThisMonth: 0,
+          whatsappSentThisMonth: 0,
+          emailsSentThisMonth: 0,
+          reservationVersion: 0,
           lastReconciledAt: new Date(),
         },
       },
@@ -1128,7 +1169,7 @@ async function assertWithinPlanLimit(tenantId, resourceKey, { increment = false,
 
     const updated = await TenantUsageCounter.findOneAndUpdate(
       filter,
-      { $inc: { [meta.counterField]: amount } },
+      { $inc: { [meta.counterField]: amount, reservationVersion: 1 }, $set: { lastReservedAt: new Date() } },
       { returnDocument: 'after' }
     ).lean();
 
@@ -1166,7 +1207,7 @@ async function releaseReservedSlot(tenantId, resourceKey, amount = 1) {
   untrackSlotReservation(tenantId, meta.counterField, amount);
   await TenantUsageCounter.updateOne(
     { tenantId, [meta.counterField]: { $gte: amount } },
-    { $inc: { [meta.counterField]: -amount } }
+    { $inc: { [meta.counterField]: -amount, reservationVersion: 1 } }
   ).catch(() => {});
   invalidateEntitlementCache(tenantId);
 }

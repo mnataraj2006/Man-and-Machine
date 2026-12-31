@@ -366,7 +366,11 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
       if (!result.found) {
         if (isQueuedReplay) {
           const deletedDev = await biometricDeviceService.findMostRecentDeletedDeviceBySN(sn, req.admsTenantId || null);
-          if (deletedDev && isBridgeAuthorizedForDevice(req, deletedDev)) {
+          const deletedDevAuthorized =
+            deletedDev &&
+            (!req.admsTenantId || String(deletedDev.tenantId || '') === String(req.admsTenantId)) &&
+            (!req.admsBridge?.branchId || String(deletedDev.branchId || '') === String(req.admsBridge.branchId));
+          if (deletedDevAuthorized) {
             const bioEnt = await assertDeviceTenantBiometricEntitled(deletedDev);
             if (!bioEnt.ok) return res.status(403).type('text/plain').send(bioEnt.message);
             const reconciled = await runInDeviceTenantContext(deletedDev, 'adms-attlog-replay', () =>

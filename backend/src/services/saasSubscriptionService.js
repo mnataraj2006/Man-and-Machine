@@ -121,6 +121,13 @@ async function syncTenantSubscriptionSnapshot(tenantId, subscription, planName =
       },
     }
   );
+  entitlementService.invalidateEntitlementCache(tenantId);
+  try {
+    const { publishInvalidation } = require('./platformConfigCache');
+    publishInvalidation(`tenant:${tenantId}`);
+  } catch {
+    // best-effort cache invalidation
+  }
 }
 
 async function notifyTenantOwners(tenantId, { eventKey, subject, message }) {
@@ -172,6 +179,7 @@ async function ensureDefaultPlans() {
 
   const premiumFeatures = [
     ...basicFeatures,
+    'MIGRATION_CENTER',
     'CLIENT_LOGIN',
     'CLIENT_PORTAL',
     'CLIENT_SELF_REGISTRATION',
@@ -1277,16 +1285,24 @@ async function finalizeCapturedPayment({
   }
 
   const now = new Date();
-  // Atomic state transition prevents concurrent verify + webhook from double-extending subscription period
+  // Atomic state transition prevents concurrent verify + webhook from double-extending subscription period.
+  // Also supports safe crash recovery when status === 'CAPTURED' but activationStatus !== 'COMPLETED'.
   const setFields = {
     status: 'CAPTURED',
+    activationStatus: 'PROCESSING',
     providerPaymentId,
-    paidAt: now,
+    paidAt: payment.paidAt || now,
   };
   if (signature) setFields.providerSignature = signature;
 
   const claimedPayment = await SaasPayment.findOneAndUpdate(
-    { _id: payment._id, status: { $in: ['CREATED', 'AUTHORIZED', 'FAILED'] } },
+    {
+      _id: payment._id,
+      $or: [
+        { status: { $in: ['CREATED', 'AUTHORIZED', 'FAILED'] } },
+        { status: 'CAPTURED', activationStatus: { $in: ['PENDING', 'FAILED'] } },
+      ],
+    },
     { $set: setFields },
     { returnDocument: 'after' }
   );
@@ -1304,65 +1320,94 @@ async function finalizeCapturedPayment({
   }
 
   payment = claimedPayment;
+  const { runWithOptionalTransaction } = require('../utils/membershipSync');
+  let txOut;
+  try {
+    txOut = await runWithOptionalTransaction(async (session) => {
+      const opts = session ? { session } : {};
+      const inv = await SaasInvoice.findByIdAndUpdate(
+        payment.invoiceId,
+        { $set: { status: 'PAID', paidAt: payment.paidAt || now, paymentId: payment._id, paymentReference: providerPaymentId } },
+        { returnDocument: 'after', ...opts }
+      );
 
-  const invoice = await SaasInvoice.findByIdAndUpdate(
-    payment.invoiceId,
-    { $set: { status: 'PAID', paidAt: now, paymentId: payment._id, paymentReference: providerPaymentId } },
-    { returnDocument: 'after' }
-  );
+      const subDoc = await SaasSubscription.findById(payment.subscriptionId).session(session || null);
+      const targetPlanDoc = await SaasPlan.findById(payment.planId).session(session || null);
+      const alreadyApplied = (subDoc.auditLogs || []).some(
+        (a) => a.reason && String(a.reason).includes(`paymentId=${String(payment._id)}`)
+      );
 
-  const sub = await SaasSubscription.findById(payment.subscriptionId);
-  const targetPlan = await SaasPlan.findById(payment.planId);
-  const prevStatus = sub.status;
-  const prevPlanId = sub.planId;
-  const planChanged = String(prevPlanId) !== String(payment.planId);
+      if (!alreadyApplied) {
+        const prevStatus = subDoc.status;
+        const prevPlanId = subDoc.planId;
+        const planChanged = String(prevPlanId) !== String(payment.planId);
 
-  const periodBase =
-    sub.status === 'ACTIVE' && sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) > now
-      ? new Date(sub.currentPeriodEnd)
-      : now;
-  const periodEnd = addMonths(periodBase, INTERVAL_MONTHS[payment.billingInterval] || 1);
+        const periodBase =
+          subDoc.status === 'ACTIVE' && subDoc.currentPeriodEnd && new Date(subDoc.currentPeriodEnd) > now
+            ? new Date(subDoc.currentPeriodEnd)
+            : now;
+        const periodEnd = addMonths(periodBase, INTERVAL_MONTHS[payment.billingInterval] || 1);
 
-  sub.planId = payment.planId;
-  sub.planVersion = targetPlan?.version || sub.planVersion || 1;
-  sub.planSnapshot = buildPlanSnapshot(targetPlan, {
-    billingInterval: payment.billingInterval,
-    agreedPrice: planChanged ? null : (sub.customPriceOverride ?? null),
-    capturedAt: now,
-  });
-  if (planChanged) {
-    sub.customPriceOverride = null;
-  }
-  sub.billingInterval = payment.billingInterval;
-  sub.scheduledPlanId = null;
-  sub.scheduledBillingInterval = null;
-  sub.status = 'ACTIVE';
-  sub.currentPeriodStart = periodBase;
-  sub.currentPeriodEnd = periodEnd;
-  sub.nextBillingDate = periodEnd;
-  sub.gracePeriodEnd = null;
-  sub.cancelAtPeriodEnd = false;
-  sub.renewalRetryCount = 0;
+        subDoc.planId = payment.planId;
+        subDoc.planVersion = targetPlanDoc?.version || subDoc.planVersion || 1;
+        subDoc.planSnapshot = buildPlanSnapshot(targetPlanDoc, {
+          billingInterval: payment.billingInterval,
+          agreedPrice: planChanged ? null : (subDoc.customPriceOverride ?? null),
+          capturedAt: now,
+        });
+        if (planChanged) {
+          subDoc.customPriceOverride = null;
+        }
+        subDoc.billingInterval = payment.billingInterval;
+        subDoc.scheduledPlanId = null;
+        subDoc.scheduledBillingInterval = null;
+        subDoc.status = 'ACTIVE';
+        subDoc.currentPeriodStart = periodBase;
+        subDoc.currentPeriodEnd = periodEnd;
+        subDoc.nextBillingDate = periodEnd;
+        subDoc.gracePeriodEnd = null;
+        subDoc.cancelAtPeriodEnd = false;
+        subDoc.renewalRetryCount = 0;
 
-  if (planChanged) {
-    sub.planChangeHistory.push({
-      fromPlanId: prevPlanId,
-      toPlanId: payment.planId,
-      action: 'UPGRADE',
-      reason: `Paid ${source} (${providerPaymentId})`,
-      actorUserId,
-      effectiveAt: now,
+        if (planChanged) {
+          subDoc.planChangeHistory.push({
+            fromPlanId: prevPlanId,
+            toPlanId: payment.planId,
+            action: 'UPGRADE',
+            reason: `Paid ${source} (${providerPaymentId})`,
+            actorUserId,
+            effectiveAt: now,
+          });
+        }
+
+        subDoc.auditLogs.push({
+          action: prevStatus === 'SUSPENDED' ? 'SUBSCRIPTION_REACTIVATED' : 'PAYMENT_CAPTURED',
+          previousStatus: prevStatus,
+          newStatus: 'ACTIVE',
+          reason: `Payment ${providerPaymentId} captured via ${source} (paymentId=${String(payment._id)})`,
+          actorUserId,
+        });
+        await subDoc.save(opts);
+      }
+
+      await SaasPayment.updateOne(
+        { _id: payment._id },
+        { $set: { activationStatus: 'COMPLETED' } },
+        opts
+      );
+      payment.activationStatus = 'COMPLETED';
+
+      return { invoice: inv, sub: subDoc, targetPlan: targetPlanDoc };
     });
+  } catch (actErr) {
+    await SaasPayment.updateOne(
+      { _id: payment._id, activationStatus: 'PROCESSING' },
+      { $set: { activationStatus: 'FAILED', failureReason: String(actErr?.message || 'Activation failed').slice(0, 500) } }
+    ).catch(() => {});
+    throw actErr;
   }
 
-  sub.auditLogs.push({
-    action: prevStatus === 'SUSPENDED' ? 'SUBSCRIPTION_REACTIVATED' : 'PAYMENT_CAPTURED',
-    previousStatus: prevStatus,
-    newStatus: 'ACTIVE',
-    reason: `Payment ${providerPaymentId} captured via ${source}`,
-    actorUserId,
-  });
-  await sub.save();
+  const { invoice, sub, targetPlan } = txOut;
 
   await syncTenantSubscriptionSnapshot(sub.tenantId, sub, targetPlan?.name || '');
   await entitlementService.reconcileTenantUsage(sub.tenantId);
@@ -1820,11 +1865,6 @@ async function suspendSubscription(subscriptionId, reason = 'Overdue SaaS billin
     err.statusCode = 404;
     throw err;
   }
-  if (!['TRIALING', 'EXPIRED'].includes(sub.status)) {
-    const err = new Error(`Cannot extend trial while subscription is ${sub.status}.`);
-    err.statusCode = 409;
-    throw err;
-  }
   const prevStatus = sub.status;
   assertValidTransition(prevStatus, 'SUSPENDED');
   sub.status = 'SUSPENDED';
@@ -1852,11 +1892,6 @@ async function reactivateSubscription(subscriptionId, reason = 'Platform admin r
   if (!sub) {
     const err = new Error('Subscription not found.');
     err.statusCode = 404;
-    throw err;
-  }
-  if (!['TRIALING', 'EXPIRED'].includes(sub.status)) {
-    const err = new Error(`Cannot extend trial while subscription is ${sub.status}.`);
-    err.statusCode = 409;
     throw err;
   }
   const prevStatus = sub.status;

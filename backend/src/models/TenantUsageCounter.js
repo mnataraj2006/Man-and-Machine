@@ -18,10 +18,13 @@ const tenantUsageCounterSchema = new mongoose.Schema(
     biometricDevices: { type: Number, default: 0, min: 0 },
     integrations: { type: Number, default: 0, min: 0 },
     storageMb: { type: Number, default: 0, min: 0 },
+    storageBytes: { type: Number, default: 0, min: 0 },
     usageMonth: { type: String, default: '' }, // YYYY-MM
     smsSentThisMonth: { type: Number, default: 0, min: 0 },
     whatsappSentThisMonth: { type: Number, default: 0, min: 0 },
     emailsSentThisMonth: { type: Number, default: 0, min: 0 },
+    reservationVersion: { type: Number, default: 0 },
+    lastReservedAt: { type: Date, default: null },
     lastReconciledAt: { type: Date, default: Date.now },
   },
   { timestamps: true }

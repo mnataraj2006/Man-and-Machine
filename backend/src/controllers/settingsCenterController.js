@@ -498,12 +498,37 @@ const updateStaffAccessStatus = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Only the Gym Owner can modify the owner account.' });
     }
 
+    const ADMIN_SEAT_ROLES = ['ADMIN', 'GYM_OWNER', 'GYM_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'RECEPTIONIST'];
     const prevStatus = target.status;
+    const isReactivatingAdminSeat =
+      status === 'ACTIVE' &&
+      !['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'].includes(prevStatus) &&
+      ADMIN_SEAT_ROLES.includes(target.role);
+
+    let reservedAdminSlot = false;
+    if (isReactivatingAdminSeat && tenantId) {
+      const entitlementService = require('../services/saasUsageEntitlementService');
+      await entitlementService.assertWithinPlanLimit(tenantId, 'admins', { increment: true });
+      reservedAdminSlot = true;
+    }
+
     target.status = status;
     if (status !== 'ACTIVE') {
       target.tokenVersion = (target.tokenVersion || 0) + 1;
     }
-    await target.save();
+    try {
+      await target.save();
+    } catch (saveErr) {
+      if (reservedAdminSlot && tenantId) {
+        const entitlementService = require('../services/saasUsageEntitlementService');
+        await entitlementService.releaseReservedSlot(tenantId, 'admins').catch(() => {});
+      }
+      throw saveErr;
+    }
+    if (status !== 'ACTIVE' && ADMIN_SEAT_ROLES.includes(target.role) && tenantId) {
+      const entitlementService = require('../services/saasUsageEntitlementService');
+      await entitlementService.reconcileTenantUsage(tenantId).catch(() => {});
+    }
     try {
       const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
       if (typeof invalidateAuthUserCache === 'function') invalidateAuthUserCache(target._id);
@@ -609,9 +634,33 @@ const updateStaffAccessRole = async (req, res, next) => {
       }
     }
 
+    const ADMIN_SEAT_ROLES = ['ADMIN', 'GYM_OWNER', 'GYM_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'RECEPTIONIST'];
+    const prevIsAdminSeat = ADMIN_SEAT_ROLES.includes(prevRoleState.role);
+    const nextIsAdminSeat = ADMIN_SEAT_ROLES.includes(target.role);
+    const targetIsCountedStatus = ['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'].includes(target.status);
+
+    let reservedPromoteSlot = false;
+    if (!prevIsAdminSeat && nextIsAdminSeat && targetIsCountedStatus && tenantId) {
+      const entitlementService = require('../services/saasUsageEntitlementService');
+      await entitlementService.assertWithinPlanLimit(tenantId, 'admins', { increment: true });
+      reservedPromoteSlot = true;
+    }
+
     // Immediately invalidate existing JWTs across all instances (L1 + Redis minTokenVersion + Pub/Sub)
     target.tokenVersion = (target.tokenVersion || 0) + 1;
-    await target.save();
+    try {
+      await target.save();
+    } catch (saveErr) {
+      if (reservedPromoteSlot && tenantId) {
+        const entitlementService = require('../services/saasUsageEntitlementService');
+        await entitlementService.releaseReservedSlot(tenantId, 'admins').catch(() => {});
+      }
+      throw saveErr;
+    }
+    if (prevIsAdminSeat && !nextIsAdminSeat && tenantId) {
+      const entitlementService = require('../services/saasUsageEntitlementService');
+      await entitlementService.reconcileTenantUsage(tenantId).catch(() => {});
+    }
     try {
       const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
       if (typeof invalidateAuthUserCache === 'function') invalidateAuthUserCache(target._id);

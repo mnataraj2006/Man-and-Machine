@@ -72,6 +72,11 @@ const saasPaymentSchema = new mongoose.Schema(
       default: 'CREATED',
       index: true,
     },
+    activationStatus: {
+      type: String,
+      enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'],
+      default: 'PENDING',
+    },
     failureReason: { type: String, trim: true, default: '' },
     paidAt: { type: Date, default: null },
     refund: {

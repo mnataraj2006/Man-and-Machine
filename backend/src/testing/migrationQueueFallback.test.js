@@ -64,6 +64,33 @@ test('1. MongoDB persistent migration fallback executes 222-member migration, pr
 
     await MigrationJob.init();
     const tenant = await Tenant.create({ name: 'Fallback Test Gym', slug: `fb-gym-${Date.now()}` });
+    const SaasPlan = require('../models/SaasPlan');
+    const SaasSubscription = require('../models/SaasSubscription');
+    const plan = await SaasPlan.create({
+      code: `FB_PRO_${Date.now()}`,
+      name: 'Fallback Pro',
+      slug: `fallback-pro-${Date.now()}`,
+      pricing: { monthly: 2999, quarterly: 8499, annual: 29990 },
+      enabledFeatures: [
+        'GYM_ADMINISTRATION',
+        'CLIENT_MANAGEMENT',
+        'MEMBERSHIP_MANAGEMENT',
+        'ATTENDANCE_TRACKING',
+        'BIOMETRIC_INTEGRATION',
+        'MIGRATION_CENTER',
+      ],
+      limits: { maxBranches: -1, maxActiveMembers: -1, maxEmployees: -1, maxBiometricDevices: -1 },
+      status: 'PUBLISHED',
+    });
+    await SaasSubscription.create({
+      tenantId: tenant._id,
+      planId: plan._id,
+      subscriptionNumber: `SUB-FB-${Date.now()}`,
+      status: 'ACTIVE',
+      billingCycle: 'MONTHLY',
+      currentPeriodStart: new Date(),
+      currentPeriodEnd: new Date(Date.now() + 86400000 * 30),
+    });
     const branch = await Branch.create({ tenantId: tenant._id, name: 'Main Branch', city: 'Chennai' });
     await ClientSequence.ensureSequenceFloor({
       seqId: `${tenant._id}:member_numeric`,
