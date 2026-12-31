@@ -2899,11 +2899,16 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 if (outboxOps.length > 0) {
                   await OutboxEvent.collection.bulkWrite(outboxOps, { ordered: true, session: mongoSession });
                 }
+                if (fastPathReservationId) {
+                  await entitlementService.commitReservation(
+                    fastPathReservationId,
+                    tenantId,
+                    'migrationFastPathBatch',
+                    { session: mongoSession }
+                  );
+                }
               });
               txSucceeded = true;
-              if (fastPathReservationId) {
-                await entitlementService.commitReservation(fastPathReservationId, tenantId, 'migrationFastPathBatch');
-              }
             } catch (txErr) {
               if (reservedFastPathSlots > 0) {
                 await entitlementService.releaseReservedSlot(

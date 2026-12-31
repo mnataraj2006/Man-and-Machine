@@ -908,6 +908,16 @@ async function executeMembershipRenewal({
         session,
       });
 
+      if (typeof reservedMemberSlot === 'string' && tenantId) {
+        const entitlementService = require('./saasUsageEntitlementService');
+        await entitlementService.commitReservation(
+          reservedMemberSlot,
+          tenantId,
+          'renewMembership',
+          session ? { session } : {}
+        );
+      }
+
       return { membership, invoice, payment, profile: synced?.profile || null };
     });
     } catch (txErr) {
@@ -921,11 +931,6 @@ async function executeMembershipRenewal({
         ).catch(() => {});
       }
       throw txErr;
-    }
-
-    if (typeof reservedMemberSlot === 'string' && tenantId) {
-      const entitlementService = require('./saasUsageEntitlementService');
-      await entitlementService.commitReservation(reservedMemberSlot, tenantId, 'renewMembership');
     }
 
     // Audit log (best-effort)
