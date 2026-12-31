@@ -183,6 +183,22 @@ function evaluateMembershipValidity(
     };
   }
 
+  if (rawStatus === 'SUSPENDED') {
+    return {
+      effectiveStatus: 'SUSPENDED',
+      isValidToday: false,
+      daysRemaining: 0,
+      daysUntilExpiry: daysDiff,
+      expiryLabel: 'Suspended',
+      timezone: tz,
+      todayDateStr: todayStr,
+      startDateStr,
+      expiryDateStr,
+      effectiveStart,
+      effectiveExpiryEnd,
+    };
+  }
+
   if (rawStatus === 'FROZEN' || rawStatus === 'PAUSED') {
     return {
       effectiveStatus: 'FROZEN',

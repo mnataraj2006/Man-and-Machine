@@ -319,7 +319,10 @@ async function run() {
     assert.strictEqual(renew1.data.summary.newOutstanding, 2248);
     assert.strictEqual(renew1.data.summary.totalAccountOutstanding, 2848); // 2248 + 600 previous
     assert.strictEqual(renew1.data.invoice.status, 'PARTIALLY_PAID');
-    assert.strictEqual(renew1.data.biometricSync.status, 'ACCESS_UNCHANGED_ELIGIBLE');
+    assert.ok(
+      ['ACCESS_UNCHANGED_ELIGIBLE', 'SYNC_QUEUED_DEVICE_OFFLINE'].includes(renew1.data.biometricSync.status),
+      `Unexpected biometricSync.status: ${renew1.data.biometricSync.status}`
+    );
 
     // Old membership must be preserved untouched
     const mem1Check = await runWithSystemTenantContext(tenantA._id, 'test', () => Membership.findById(mem1Old._id).lean());

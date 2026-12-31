@@ -696,8 +696,12 @@ async function reconcileTenantUsage(tenantId) {
 
     const sameMonth = existing && existing.usageMonth === currentMonth;
     const epochChanged = (RESERVATION_EPOCH.get(tidKey) || 0) !== startEpoch;
+    // Cross-process guard: if ANY OS process reserved a slot within the last 120s
+    // (covers slow migrations, payment captures, and 15s/30s/60s in-flight ops),
+    // never overwrite the counter down — only apply $max updates.
+    const RESERVATION_GUARD_MS = 120 * 1000;
     const hasRecentCrossProcessReservation = Boolean(
-      existing?.lastReservedAt && Date.now() - new Date(existing.lastReservedAt).getTime() < 10000
+      existing?.lastReservedAt && Date.now() - new Date(existing.lastReservedAt).getTime() < RESERVATION_GUARD_MS
     );
 
     const applyMaxOnly = () =>

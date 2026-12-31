@@ -214,7 +214,7 @@ const postText = (server, path, body) =>
     await check('6. GET /iclock/getrequest.aspx updates lastSeenAt -> ONLINE; stale timeout -> OFFLINE; invalid SN -> 404', async () => {
       const biometricDeviceService = require('./src/services/biometricDeviceService');
       const staleTime = new Date(Date.now() - 10 * 60 * 1000);
-      await BiometricDevice.updateOne({ _id: device._id }, { $set: { lastSeenAt: staleTime, lastHeartbeatAt: staleTime, status: 'OFFLINE' } });
+      await BiometricDevice.updateOne({ _id: device._id }, { $set: { lastSeenAt: staleTime, lastDeviceHeartbeatAt: staleTime, lastHeartbeatAt: staleTime, status: 'OFFLINE' } });
 
       const offlineOverview = await biometricDeviceService.getDevicesOverview({ tenantId: tenant._id });
       assert.strictEqual(offlineOverview.devices[0].effectiveStatus, 'OFFLINE');

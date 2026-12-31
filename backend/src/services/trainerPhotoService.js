@@ -118,7 +118,7 @@ const processTrainerPhotoBuffer = async (buffer) => {
 /**
  * Persist a processed photo buffer to disk using a safe, non-guessable storage key.
  */
-const saveProcessedTrainerPhoto = async (trainerId, processed) => {
+const saveProcessedTrainerPhoto = async (trainerId, processed, tenantId = null) => {
   ensureUploadDir();
   const safeId = String(trainerId).replace(/[^a-zA-Z0-9_-]/g, '');
   const randomSuffix = crypto.randomBytes(6).toString('hex');
@@ -129,7 +129,21 @@ const saveProcessedTrainerPhoto = async (trainerId, processed) => {
     throw new Error('Invalid storage path resolved.');
   }
 
-  await fs.promises.writeFile(targetPath, processed.buffer);
+  const { getActiveTenantContext } = require('../utils/tenantContext');
+  const effectiveTenantId = tenantId || getActiveTenantContext()?.tenantId || null;
+  const tenantStorageService = require('./tenantStorageService');
+  const reservedBytes = processed.buffer.length;
+  if (effectiveTenantId) {
+    await tenantStorageService.reserveTenantStorageBytes(effectiveTenantId, reservedBytes);
+  }
+  try {
+    await fs.promises.writeFile(targetPath, processed.buffer);
+  } catch (writeErr) {
+    if (effectiveTenantId) {
+      await tenantStorageService.releaseTenantStorageBytes(effectiveTenantId, reservedBytes).catch(() => {});
+    }
+    throw writeErr;
+  }
 
   return {
     url: `/uploads/trainers/${storageKey}`,
@@ -145,7 +159,7 @@ const saveProcessedTrainerPhoto = async (trainerId, processed) => {
 /**
  * Safely delete a stored photo by storageKey (ignores missing files, blocks traversal).
  */
-const deleteStoredTrainerPhoto = async (storageKey) => {
+const deleteStoredTrainerPhoto = async (storageKey, tenantId = null) => {
   if (!storageKey || typeof storageKey !== 'string') return;
   const safeName = path.basename(storageKey.trim());
   if (!safeName || safeName !== storageKey.trim()) return;
@@ -154,7 +168,20 @@ const deleteStoredTrainerPhoto = async (storageKey) => {
   if (!targetPath.startsWith(TRAINER_UPLOAD_DIR + path.sep)) return;
 
   try {
+    let freedBytes = 0;
+    try {
+      const stat = await fs.promises.stat(targetPath);
+      freedBytes = stat.size || 0;
+    } catch { /* ignore */ }
     await fs.promises.unlink(targetPath);
+    if (freedBytes > 0) {
+      const { getActiveTenantContext } = require('../utils/tenantContext');
+      const effectiveTenantId = tenantId || getActiveTenantContext()?.tenantId || null;
+      if (effectiveTenantId) {
+        const tenantStorageService = require('./tenantStorageService');
+        await tenantStorageService.releaseTenantStorageBytes(effectiveTenantId, freedBytes).catch(() => {});
+      }
+    }
   } catch (err) {
     if (err.code !== 'ENOENT') {
       console.warn(`Failed to delete trainer photo (${safeName}):`, err.message);

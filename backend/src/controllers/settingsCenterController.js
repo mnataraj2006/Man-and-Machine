@@ -223,10 +223,33 @@ const uploadProfilePhoto = async (req, res, next) => {
     const userDir = path.join(AVATAR_ROOT, String(req.user._id));
     fs.mkdirSync(userDir, { recursive: true });
     const filename = `avatar-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.webp`;
-    fs.writeFileSync(path.join(userDir, filename), processed);
+    const targetPath = path.join(userDir, filename);
+
+    const tenantId = req.user.tenantId || null;
+    const tenantStorageService = require('../services/tenantStorageService');
+    const reservedBytes = processed.length;
+    if (tenantId) {
+      await tenantStorageService.reserveTenantStorageBytes(tenantId, reservedBytes);
+    }
+    try {
+      fs.writeFileSync(targetPath, processed);
+    } catch (writeErr) {
+      if (tenantId) {
+        await tenantStorageService.releaseTenantStorageBytes(tenantId, reservedBytes).catch(() => {});
+      }
+      throw writeErr;
+    }
 
     const publicUrl = `/api/auth/user-avatar/${req.user._id}/${filename}`;
-    await User.updateOne({ _id: req.user._id }, { $set: { profilePhoto: publicUrl } });
+    try {
+      await User.updateOne({ _id: req.user._id }, { $set: { profilePhoto: publicUrl } });
+    } catch (dbErr) {
+      try { fs.unlinkSync(targetPath); } catch { /* ignore */ }
+      if (tenantId) {
+        await tenantStorageService.releaseTenantStorageBytes(tenantId, reservedBytes).catch(() => {});
+      }
+      throw dbErr;
+    }
 
     res.status(200).json({
       success: true,

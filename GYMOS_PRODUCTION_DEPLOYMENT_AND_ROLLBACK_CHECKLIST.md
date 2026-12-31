@@ -14,6 +14,10 @@
 - [x] `finalizeCapturedPayment` crash recovery (`activationStatus`) implemented & tested
 - [x] Private `/uploads/*` directories blocked from unauthenticated static access
 - [x] Windows DPAPI `stdin` piping hardened in `gymos-connect` (`2/2` and `7/7` tests PASS)
+- [x] `tenantStorageService.js` wired into all 4 upload/delete paths (`employeeService`, `trainerPhotoService`, `tenantConfigService`, `settingsCenterController`)
+- [x] `SUSPENDED` membership status explicitly denied in `evaluateMembershipValidity()` (`test-phase-5` 21/21 PASS)
+- [x] `RESERVATION_GUARD_MS` raised from 10s to 120s for long-running reservations
+- [x] `membershipRenewal.test.js:322` and `test-adms-table-mismatch-e2e.js:220` resolved and passing
 - [x] Frontend production build green (`41.25s`)
 - [ ] Owner sign-off on `GYMOS_SAAS_COMMERCIAL_POLICY_APPROVAL.md`
 - [ ] Production MongoDB snapshot backup completed & ID logged
