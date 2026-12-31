@@ -137,9 +137,8 @@ const registerClient = async ({
   const approvalPolicy = tenantDoc.memberRegistrationSettings?.approvalPolicy || 'AUTO_APPROVE';
   const requiresApproval = approvalPolicy === 'ADMIN_APPROVAL';
 
-  let reservedSlot = false;
-  await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'activeClients', { increment: true });
-  reservedSlot = true;
+  const slotRes = await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'activeClients', { increment: true });
+  const slotReservationId = slotRes?.reservationId || null;
 
   // 4. Create User record with role strictly locked to CLIENT
   const user = new User({
@@ -156,7 +155,7 @@ const registerClient = async ({
   try {
     await user.save();
   } catch (saveErr) {
-    if (reservedSlot) await entitlementService.releaseReservedSlot(resolvedTenantId, 'activeClients');
+    if (slotReservationId) await entitlementService.releaseReservedSlot(resolvedTenantId, 'activeClients', 1, { reservationId: slotReservationId }).catch(() => {});
     throw saveErr;
   }
 
@@ -177,10 +176,11 @@ const registerClient = async ({
       experienceLevel: experienceLevel || 'Beginner',
       joiningDate: new Date(),
     });
+    if (slotReservationId) await entitlementService.commitReservation(slotReservationId, resolvedTenantId).catch(() => {});
   } catch (profileErr) {
     // If profile creation fails, clean up the user and release slot
     await User.findByIdAndDelete(user._id);
-    if (reservedSlot) await entitlementService.releaseReservedSlot(resolvedTenantId, 'activeClients');
+    if (slotReservationId) await entitlementService.releaseReservedSlot(resolvedTenantId, 'activeClients', 1, { reservationId: slotReservationId }).catch(() => {});
     throw profileErr;
   }
 

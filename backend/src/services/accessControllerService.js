@@ -131,10 +131,10 @@ const registerController = async (payload, adminUser) => {
   }
 
   const entitlementService = require('./saasUsageEntitlementService');
-  let reservedIntegrationSlot = false;
+  let integrationReservationId = null;
   if (isEnabled) {
-    await entitlementService.assertWithinPlanLimit(tenantId, 'integrations', { increment: true });
-    reservedIntegrationSlot = true;
+    const intRes = await entitlementService.assertWithinPlanLimit(tenantId, 'integrations', { increment: true });
+    integrationReservationId = intRes?.reservationId || null;
   }
 
   let doc;
@@ -154,8 +154,9 @@ const registerController = async (payload, adminUser) => {
       isEnabled: Boolean(isEnabled),
       status: isEnabled ? 'UNCONFIGURED' : 'DISABLED',
     });
+    if (integrationReservationId) await entitlementService.commitReservation(integrationReservationId, tenantId).catch(() => {});
   } catch (createErr) {
-    if (reservedIntegrationSlot) await entitlementService.releaseReservedSlot(tenantId, 'integrations');
+    if (integrationReservationId) await entitlementService.releaseReservedSlot(tenantId, 'integrations', 1, { reservationId: integrationReservationId }).catch(() => {});
     throw createErr;
   }
 

@@ -552,8 +552,8 @@ const sendNotification = async ({
   if (resolvedTenantId) {
     try {
       await entitlementService.assertFeatureEntitled(resolvedTenantId, 'SMS_NOTIFICATIONS');
-      await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'sms', { increment: true });
-      reservedSmsSlot = true;
+      const smsRes = await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'sms', { increment: true });
+      reservedSmsSlot = smsRes?.reservationId || true;
     } catch (limitErr) {
       logDoc.status = 'FAILED';
       logDoc.failedAt = new Date();
@@ -579,13 +579,21 @@ const sendNotification = async ({
   });
 
   if (providerRes.ok) {
+    if (typeof reservedSmsSlot === 'string' && resolvedTenantId) {
+      await entitlementService.commitReservation(reservedSmsSlot, resolvedTenantId).catch(() => {});
+    }
     logDoc.status = 'SENT';
     logDoc.sentAt = new Date();
     logDoc.providerMessageId = providerRes.providerMessageId || '';
     logDoc.providerResponse = providerRes.providerResponse || 'ACCEPTED';
   } else {
     if (reservedSmsSlot && resolvedTenantId) {
-      await entitlementService.releaseReservedSlot(resolvedTenantId, 'sms', 1).catch(() => {});
+      await entitlementService.releaseReservedSlot(
+        resolvedTenantId,
+        'sms',
+        1,
+        typeof reservedSmsSlot === 'string' ? { reservationId: reservedSmsSlot } : {}
+      ).catch(() => {});
     }
     logDoc.status = 'FAILED';
     logDoc.failedAt = new Date();

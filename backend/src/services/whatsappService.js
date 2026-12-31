@@ -77,13 +77,20 @@ const queueTemplateMessage = async ({ clientId = null, branchId = null, tenantId
 
   const entitlementService = require('./saasUsageEntitlementService');
   await entitlementService.assertFeatureEntitled(resolvedTenantId, 'WHATSAPP_NOTIFICATIONS');
-  await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'whatsapp', { increment: true });
+  const waRes = await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'whatsapp', { increment: true });
+  const waReservationId = waRes?.reservationId || null;
 
   let message;
   try {
     message = await WhatsAppMessage.create({ tenantId: resolvedTenantId, clientId, branchId, phoneNumber: normalized, templateId: template._id, templateName: template.name, messageType, variables, triggeredBy, eventKey });
+    if (waReservationId) await entitlementService.commitReservation(waReservationId, resolvedTenantId).catch(() => {});
   } catch (err) {
-    await entitlementService.releaseReservedSlot(resolvedTenantId, 'whatsapp', 1).catch(() => {});
+    await entitlementService.releaseReservedSlot(
+      resolvedTenantId,
+      'whatsapp',
+      1,
+      waReservationId ? { reservationId: waReservationId } : {}
+    ).catch(() => {});
     if (err.code === 11000 && eventKey) return WhatsAppMessage.findOne({ tenantId: resolvedTenantId, eventKey });
     throw err;
   }

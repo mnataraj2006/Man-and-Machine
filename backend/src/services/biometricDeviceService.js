@@ -515,8 +515,10 @@ const registerDevice = async (data, adminUser) => {
     }
   }
 
+  let deviceReservationId = null;
   if (resolvedTenantId) {
-    await assertWithinPlanLimit(resolvedTenantId, 'biometricDevices', { increment: true });
+    const devRes = await assertWithinPlanLimit(resolvedTenantId, 'biometricDevices', { increment: true });
+    deviceReservationId = devRes?.reservationId || null;
   }
 
   let device;
@@ -565,9 +567,12 @@ const registerDevice = async (data, adminUser) => {
     status: activeFlag ? 'OFFLINE' : 'DISABLED',
     admsSecretKey: crypto.randomBytes(24).toString('hex'),
     });
+    if (deviceReservationId && resolvedTenantId) {
+      await entitlementService.commitReservation(deviceReservationId, resolvedTenantId).catch(() => {});
+    }
   } catch (createErr) {
-    if (resolvedTenantId) {
-      await releaseReservedSlot(resolvedTenantId, 'biometricDevices');
+    if (deviceReservationId && resolvedTenantId) {
+      await releaseReservedSlot(resolvedTenantId, 'biometricDevices', 1, { reservationId: deviceReservationId }).catch(() => {});
     }
     throw createErr;
   }
@@ -870,8 +875,8 @@ const replaceDevice = async (id, data = {}, adminUser = null, req = null) => {
   const wasSourceActive = Boolean(device.isActive);
   let reservedReplacementSlot = false;
   if (!wasSourceActive && device.tenantId) {
-    await entitlementService.assertWithinPlanLimit(device.tenantId, 'biometricDevices', { increment: true });
-    reservedReplacementSlot = true;
+    const repRes = await entitlementService.assertWithinPlanLimit(device.tenantId, 'biometricDevices', { increment: true });
+    reservedReplacementSlot = repRes?.reservationId || true;
   }
 
   const now = new Date();
@@ -1009,6 +1014,9 @@ const replaceDevice = async (id, data = {}, adminUser = null, req = null) => {
         { ...opts, returnDocument: 'after' }
       );
 
+      if (typeof reservedReplacementSlot === 'string' && device.tenantId) {
+        await entitlementService.commitReservation(reservedReplacementSlot, device.tenantId).catch(() => {});
+      }
       return {
         newDevice: activatedNewDevice || newDevice,
         previousDevice: oldDeviceUpdated,
@@ -1026,7 +1034,12 @@ const replaceDevice = async (id, data = {}, adminUser = null, req = null) => {
       };
     } catch (innerErr) {
       if (reservedReplacementSlot && device.tenantId) {
-        await entitlementService.releaseReservedSlot(device.tenantId, 'biometricDevices').catch(() => {});
+        await entitlementService.releaseReservedSlot(
+          device.tenantId,
+          'biometricDevices',
+          1,
+          typeof reservedReplacementSlot === 'string' ? { reservationId: reservedReplacementSlot } : {}
+        ).catch(() => {});
       }
       if (!session) {
         await BiometricUserMapping.deleteMany({ deviceId: newDevice._id }).catch(() => {});
@@ -1132,10 +1145,10 @@ const toggleDeviceStatus = async (id, enable, adminUser) => {
     });
   }
 
-  let reservedToggleSlot = false;
+  let toggleReservationId = null;
   if (enable && !device.isActive && device.tenantId) {
-    await entitlementService.assertWithinPlanLimit(device.tenantId, 'biometricDevices', { increment: true });
-    reservedToggleSlot = true;
+    const togRes = await entitlementService.assertWithinPlanLimit(device.tenantId, 'biometricDevices', { increment: true });
+    toggleReservationId = togRes?.reservationId || null;
   }
 
   device.isActive = Boolean(enable);
@@ -1143,8 +1156,13 @@ const toggleDeviceStatus = async (id, enable, adminUser) => {
   if (enable) device.errorMessage = '';
   try {
     await device.save();
+    if (toggleReservationId && device.tenantId) {
+      await entitlementService.commitReservation(toggleReservationId, device.tenantId).catch(() => {});
+    }
   } catch (saveErr) {
-    if (reservedToggleSlot) await entitlementService.releaseReservedSlot(device.tenantId, 'biometricDevices');
+    if (toggleReservationId && device.tenantId) {
+      await entitlementService.releaseReservedSlot(device.tenantId, 'biometricDevices', 1, { reservationId: toggleReservationId }).catch(() => {});
+    }
     throw saveErr;
   }
 
@@ -5176,10 +5194,10 @@ const activateDevice = async (deviceId, adminUser = null) => {
     device.accessControlSyncEnabled = true;
   }
   const wasInactive = !device.isActive;
-  let reservedSlot = false;
+  let finalizeReservationId = null;
   if (wasInactive && device.tenantId) {
-    await entitlementService.assertWithinPlanLimit(device.tenantId, 'biometricDevices', { increment: true });
-    reservedSlot = true;
+    const finRes = await entitlementService.assertWithinPlanLimit(device.tenantId, 'biometricDevices', { increment: true });
+    finalizeReservationId = finRes?.reservationId || null;
   }
 
   device.isActive = true;
@@ -5192,8 +5210,13 @@ const activateDevice = async (deviceId, adminUser = null) => {
   };
   try {
     await device.save();
+    if (finalizeReservationId && device.tenantId) {
+      await entitlementService.commitReservation(finalizeReservationId, device.tenantId).catch(() => {});
+    }
   } catch (saveErr) {
-    if (reservedSlot) await entitlementService.releaseReservedSlot(device.tenantId, 'biometricDevices');
+    if (finalizeReservationId && device.tenantId) {
+      await entitlementService.releaseReservedSlot(device.tenantId, 'biometricDevices', 1, { reservationId: finalizeReservationId }).catch(() => {});
+    }
     throw saveErr;
   }
 

@@ -2,30 +2,60 @@
 
 **Branch:** `audit/saas-core-business-integrity`  
 **Pull Request:** #31  
-**Final Verdict:** **READY FOR STAGING** (Controlled Production Release remains gated on the external items below)
+**Final Verdict:** **READY FOR STAGING** (Controlled Production Release remains gated on fresh green CI + Playwright QA, owner approval of 6 commercial policies, staging/production MongoDB migration dry-run, and physical biometric/Windows acceptance)
 
-## 1. Release Gate Matrix
+---
 
-| Gate | Status | Verified Evidence |
-|---|---|---|
-| **Durable Distributed Quota Reservations (NO timeout dependency)** | **PASS** | New `backend/src/models/QuotaReservation.js` with explicit `ACTIVE` / `COMMITTED` / `RELEASED` / `EXPIRED` lifecycle. `reconcileTenantUsage()` sums `committed + activeReserved` regardless of age (>120s / 10min+). Exact-once commit & duplicate-safe release (`duplicate: true`). Stale worker commit rejected (`409 RESERVATION_EXPIRED`). Monthly rollover enforced even in `applyMaxOnly()`. Verified by `saasDurableQuotaReservations.test.js` (**4/4 PASS**) & `saasPhase2BlockerClosure.test.js` (multi-process 2/10/50/100 **8/8 PASS**). |
-| **Tenant Isolation & Fail-Closed Guards** | **PASS** | Verified in `saasCoreBusinessAudit.test.js` (**23/23 PASS**). |
-| **Subscription Lifecycle & Cache Invalidation** | **PASS** | `suspendSubscription` / `reactivateSubscription` P0 bugs fixed; cache invalidation inside `syncTenantSubscriptionSnapshot()`. `test-phase-6-saas-billing-e2e.js` (**28/28 PASS**). |
-| **Suspended Membership Biometric Access Denial** | **PASS** | `SUSPENDED` explicitly denied in `evaluateMembershipValidity()`. `test-phase-5-biometric-e2e.js` (**21/21 PASS**). |
-| **Tightened Offline Renewal Biometric Sync Test** | **PASS** | `membershipRenewal.test.js:322` now strictly asserts `status === 'SYNC_QUEUED_DEVICE_OFFLINE'`, `eligibleNow === true`, and `queuedCommandsCount >= 1`. |
-| **Migrated Invoice Refund Balance Integrity** | **PASS** | `paymentInvoiceMigration.test.js:225` verified `5000 - (2000 - 500 + 3000) = 500` (`PARTIALLY_PAID`) — exact refund-aware math. |
-| **Storage Quota Wiring (`tenantStorageService.js`)** | **PASS** | Wired into `employeeService.js`, `trainerPhotoService.js`, `tenantConfigService.js`, and `settingsCenterController.js` using actual processed byte sizes with write/DB rollback and delete release. |
-| **Admin-Seat (`maxAdmins`) Enforcement** | **PASS** | Atomic enforcement on role promotion & reactivation in `settingsCenterController.js`. |
-| **Private `/uploads/*` Protection** | **PASS** | Static serving restricted to `/tenants/` and `/trainers/`. |
-| **Windows DPAPI `stdin` Hardening** | **PASS** | `gymos-connect` tests (`2/2` and `7/7` PASS). |
-| **CI Run `52972665184`** | **FIXED & PUSHED** | Every `src/testing/*.test.js` from `a*` through `orphanedDeviceUsers.test.js` passed (including `membershipRenewal.test.js` & 45k migration benchmark). Single failure `paymentInvoiceMigration.test.js:225` fixed locally & verified **PASS**. |
-| **Playwright QA Run `52972665091`** | **OPEN FOLLOW-UP** | Failed on Chromium Admin route checks (`admin-navigation`, `admin-workflows`, `admin-biometric-3tab`, `admin-migration-center-222`, `auth`); requires QA fixture/route investigation before production merge. |
-| **Commercial Policy Approvals (6 items)** | **PENDING OWNER** | `GYMOS_SAAS_COMMERCIAL_POLICY_APPROVAL.md` |
-| **Production MongoDB Index Migration** | **NOT RUN** | Rehearsed locally; run `--dry-run` before approved maintenance window. Updated runbook preserves maintenance-window writes/webhooks/attendance. |
-| **Physical eSSL/ZKTeco & Windows DPAPI ACL Verification** | **PENDING OWNER** | `GYMOS_PHYSICAL_BIOMETRIC_ACCEPTANCE_CHECKLIST.md` |
+## 1. Durable Quota Reservation Lifecycle Coverage Matrix (ALL 19 Production Callers)
 
-## 2. Explicit Non-Actions (Safety Maintained)
+All reservations use `backend/src/models/QuotaReservation.js` (`ACTIVE → COMMITTED / RELEASED / EXPIRED`) with:
+- Atomic counter `$inc` + `QuotaReservation.create` inside `runWithOptionalTransaction` (plus standalone rollback compensation).
+- Default **5-minute lease** (`effectiveTtlMs`) so no reservation is created with `expiresAt: null`.
+- Exact-once `commitReservation(reservationId, tenantId)` on success.
+- Duplicate-safe `releaseReservedSlot(tenantId, resourceKey, amount, { reservationId })` on failure (with monthly billing-month guard).
+- Scheduled `recoverAbandonedReservations()` inside `saasRenewalSchedulerService.js`.
+- Centralized helper `withQuotaReservation(tenantId, resourceKey, options, workFn)` exported for future callers.
+
+| File | Workflow / Operation | Resource Key | Reserve | Commit | Release (Exact-Once) |
+|---|---|---|---|---|---|
+| `controllers/adminController.js` | Create branch | `branches` | ✅ | ✅ | ✅ |
+| `controllers/adminController.js` | Create trainer | `trainers` | ✅ | ✅ | ✅ |
+| `controllers/adminController.js` | Assign/create active membership | `activeMembers` | ✅ | ✅ | ✅ |
+| `controllers/adminController.js` | Resume frozen membership | `activeMembers` | ✅ | ✅ | ✅ |
+| `controllers/employeeController.js` | Create employee | `employees` | ✅ | ✅ | ✅ |
+| `controllers/settingsCenterController.js` | Reactivate admin-seat user | `admins` | ✅ | ✅ | ✅ |
+| `controllers/settingsCenterController.js` | Promote user to admin-seat role | `admins` | ✅ | ✅ | ✅ |
+| `routes/bridgeRoutes.js` | Register device via GymOS Connect | `biometricDevices` | ✅ | ✅ | ✅ |
+| `services/accessControllerService.js` | Create enabled access controller | `integrations` | ✅ | ✅ | ✅ |
+| `services/authService.js` | Member self-registration | `activeClients` | ✅ | ✅ | ✅ |
+| `services/biometricDeviceService.js` | Create biometric device | `biometricDevices` | ✅ | ✅ | ✅ |
+| `services/biometricDeviceService.js` | Replace disabled device (`replaceDevice`) | `biometricDevices` | ✅ | ✅ | ✅ |
+| `services/biometricDeviceService.js` | Enable device (`toggleDeviceStatus`) | `biometricDevices` | ✅ | ✅ | ✅ |
+| `services/biometricDeviceService.js` | Activate draft device onboarding | `biometricDevices` | ✅ | ✅ | ✅ |
+| `services/emailService.js` | Send tenant email | `email` (monthly) | ✅ | ✅ | ✅ |
+| `services/smsService.js` | Send tenant SMS | `sms` (monthly) | ✅ | ✅ | ✅ |
+| `services/whatsappService.js` | Queue/send tenant WhatsApp | `whatsapp` (monthly) | ✅ | ✅ | ✅ |
+| `services/membershipRenewalService.js` | Renew expired/inactive member | `activeMembers` | ✅ | ✅ | ✅ |
+| `services/membershipUpgradeService.js` | Scheduled upcoming activation | `activeMembers` | ✅ | ✅ | ✅ |
+| `services/migrationExecutionService.js` | Member+membership migration (safe path) | `activeMembers` | ✅ | ✅ | ✅ |
+| `services/migrationExecutionService.js` | Membership migration (safe path) | `activeMembers` | ✅ | ✅ | ✅ |
+| `services/migrationExecutionService.js` | Employee migration | `employees` | ✅ | ✅ | ✅ |
+| `services/migrationExecutionService.js` | Trainer migration | `trainers` | ✅ | ✅ | ✅ |
+| `services/migrationExecutionService.js` | Member migration (fast-path batch) | `activeMembers` | ✅ | ✅ | ✅ |
+
+---
+
+## 2. CI Status Inspected
+
+| Workflow | Run ID | Status | Details |
+|---|---|---|---|
+| **Man & Machine CI Pipeline** | `53002543600` | `frontend-build`: **PASS (20s)** / `backend-and-bridge-tests`: **FAIL (3m14s)** | Failed at `biometricDeviceDeletion.test.js:186` because `biometricDeviceService.js` did not yet call `commitReservation()` after creating the first device (leaving an orphaned `ACTIVE` reservation). **Fixed in this commit.** |
+| **Playwright QA Automation** | `53002543587` | **IN PROGRESS** | Job `164112076448` still running at inspection time. |
+
+---
+
+## 3. Explicit Non-Actions (Safety Maintained)
 - Did **not** merge PR #31 into `main`.
 - Did **not** deploy to production.
-- Did **not** execute production database migrations.
+- Did **not** run production database migrations.
 - Did **not** approve commercial policies on behalf of the owner.

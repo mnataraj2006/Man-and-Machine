@@ -790,8 +790,8 @@ async function executeMembershipRenewal({
       });
       if (!existingActive) {
         const entitlementService = require('./saasUsageEntitlementService');
-        await entitlementService.assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
-        reservedMemberSlot = true;
+        const renRes = await entitlementService.assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
+        reservedMemberSlot = renRes?.reservationId || true;
       }
     }
 
@@ -913,9 +913,19 @@ async function executeMembershipRenewal({
     } catch (txErr) {
       if (reservedMemberSlot && tenantId) {
         const entitlementService = require('./saasUsageEntitlementService');
-        await entitlementService.releaseReservedSlot(tenantId, 'activeMembers').catch(() => {});
+        await entitlementService.releaseReservedSlot(
+          tenantId,
+          'activeMembers',
+          1,
+          typeof reservedMemberSlot === 'string' ? { reservationId: reservedMemberSlot } : {}
+        ).catch(() => {});
       }
       throw txErr;
+    }
+
+    if (typeof reservedMemberSlot === 'string' && tenantId) {
+      const entitlementService = require('./saasUsageEntitlementService');
+      await entitlementService.commitReservation(reservedMemberSlot, tenantId).catch(() => {});
     }
 
     // Audit log (best-effort)

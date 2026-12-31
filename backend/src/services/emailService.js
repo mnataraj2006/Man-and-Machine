@@ -389,8 +389,8 @@ const sendEmailNotification = async ({
   if (resolvedTenantId) {
     try {
       await entitlementService.assertFeatureEntitled(resolvedTenantId, 'EMAIL_NOTIFICATIONS');
-      await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'email', { increment: true });
-      reservedEmailSlot = true;
+      const emailRes = await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'email', { increment: true });
+      reservedEmailSlot = emailRes?.reservationId || true;
     } catch (limitErr) {
       logDoc.status = 'FAILED';
       logDoc.failureReason = limitErr.message || 'Email quota or entitlement exceeded.';
@@ -421,12 +421,20 @@ const sendEmailNotification = async ({
   logDoc.providerResponse = providerRes.providerResponse || '';
 
   if (providerRes.ok) {
+    if (typeof reservedEmailSlot === 'string' && resolvedTenantId) {
+      await entitlementService.commitReservation(reservedEmailSlot, resolvedTenantId).catch(() => {});
+    }
     logDoc.status = providerRes.status === 'DELIVERED' ? 'DELIVERED' : 'SENT';
     logDoc.sentAt = new Date();
     if (logDoc.status === 'DELIVERED') logDoc.deliveredAt = new Date();
   } else {
     if (reservedEmailSlot && resolvedTenantId) {
-      await entitlementService.releaseReservedSlot(resolvedTenantId, 'email', 1).catch(() => {});
+      await entitlementService.releaseReservedSlot(
+        resolvedTenantId,
+        'email',
+        1,
+        typeof reservedEmailSlot === 'string' ? { reservationId: reservedEmailSlot } : {}
+      ).catch(() => {});
     }
     logDoc.status = 'FAILED';
     logDoc.failureReason = providerRes.failureReason || 'Email send failed';

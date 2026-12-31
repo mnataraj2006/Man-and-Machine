@@ -277,6 +277,14 @@ async function runSaasLifecycleSweep({ now = new Date() } = {}) {
       summary.remindersSent += 1;
     }
 
+    // 6. Recover abandoned/expired durable quota reservations across all tenants
+    try {
+      const { recovered } = await entitlementService.recoverAbandonedReservations({ now });
+      summary.recoveredReservations = recovered;
+    } catch (err) {
+      summary.errors.push(`Quota reservation recovery: ${err.message}`);
+    }
+
     return summary;
   } finally {
     if (lockAcquired) {

@@ -75,14 +75,15 @@ const getEmployeeAttendance = async (req, res, next) => {
 
 const createEmployee = async (req, res, next) => {
   const tenantId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId || null;
-  const { assertWithinPlanLimit, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
-  let reserved = false;
+  const { assertWithinPlanLimit, commitReservation, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
+  let empReservationId = null;
   try {
     if (tenantId) {
-      await assertWithinPlanLimit(tenantId, 'employees', { increment: true });
-      reserved = true;
+      const empRes = await assertWithinPlanLimit(tenantId, 'employees', { increment: true });
+      empReservationId = empRes?.reservationId || null;
     }
     const result = await employeeService.createEmployee(req.body, req.file || null, req.user);
+    if (empReservationId) await commitReservation(empReservationId, tenantId).catch(() => {});
     const employee = result?.employee || result;
     const biometricWarning = result?.biometricWarning || '';
     res.status(201).json({
@@ -94,7 +95,7 @@ const createEmployee = async (req, res, next) => {
       biometricWarning,
     });
   } catch (err) {
-    if (reserved) await releaseReservedSlot(tenantId, 'employees');
+    if (empReservationId) await releaseReservedSlot(tenantId, 'employees', 1, { reservationId: empReservationId }).catch(() => {});
     next(err);
   }
 };

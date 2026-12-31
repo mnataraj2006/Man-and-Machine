@@ -1228,15 +1228,15 @@ const createBranch = async (req, res, next) => {
       return res.status(400).json({ success: false, code: 'DUPLICATE_BRANCH', message: 'A branch with this code already exists in your organization.' });
     }
 
-    const { assertWithinPlanLimit, assertFeatureEntitled, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
-    let reservedBranchSlot = false;
+    const { assertWithinPlanLimit, assertFeatureEntitled, commitReservation, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
+    let branchReservationId = null;
     if (tenantId) {
       const branchCount = await Branch.countDocuments({ tenantId, isActive: true });
       if (branchCount >= 1) {
         await assertFeatureEntitled(tenantId, 'MULTI_BRANCH');
       }
-      await assertWithinPlanLimit(tenantId, 'branches', { increment: true });
-      reservedBranchSlot = true;
+      const brRes = await assertWithinPlanLimit(tenantId, 'branches', { increment: true });
+      branchReservationId = brRes?.reservationId || null;
     }
 
     let branch;
@@ -1254,8 +1254,9 @@ const createBranch = async (req, res, next) => {
         facilities: Array.isArray(facilities) ? facilities : ['Fully Air-Conditioned Gym', 'Steam Bath', 'Clean Atmosphere', 'Bike Parking'],
         isActive: true,
       });
+      if (branchReservationId) await commitReservation(branchReservationId, tenantId).catch(() => {});
     } catch (createErr) {
-      if (reservedBranchSlot) await releaseReservedSlot(tenantId, 'branches');
+      if (branchReservationId) await releaseReservedSlot(tenantId, 'branches', 1, { reservationId: branchReservationId }).catch(() => {});
       throw createErr;
     }
 
@@ -3607,11 +3608,11 @@ const createTrainer = async (req, res, next) => {
     }
 
     const trainerTenantId = getTenantId(req) || branch.tenantId || null;
-    const { assertWithinPlanLimit, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
-    let reservedTrainerSlot = false;
+    const { assertWithinPlanLimit, commitReservation, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
+    let trainerReservationId = null;
     if (trainerTenantId) {
-      await assertWithinPlanLimit(trainerTenantId, 'trainers', { increment: true });
-      reservedTrainerSlot = true;
+      const trRes = await assertWithinPlanLimit(trainerTenantId, 'trainers', { increment: true });
+      trainerReservationId = trRes?.reservationId || null;
     }
 
     // Generate cryptographically secure 24-hour single-use activation token
@@ -3633,8 +3634,9 @@ const createTrainer = async (req, res, next) => {
         activationTokenExpiresAt: expiresAt,
         activationSentAt: new Date(),
       });
+      if (trainerReservationId) await commitReservation(trainerReservationId, trainerTenantId).catch(() => {});
     } catch (userErr) {
-      if (reservedTrainerSlot) await releaseReservedSlot(trainerTenantId, 'trainers');
+      if (trainerReservationId) await releaseReservedSlot(trainerTenantId, 'trainers', 1, { reservationId: trainerReservationId }).catch(() => {});
       throw userErr;
     }
 
@@ -5949,8 +5951,8 @@ const createClientMembership = async (req, res, next) => {
         ...(profile?._id ? { clientProfileId: profile._id } : { userId: user?._id }),
       });
       if (!existingActiveMem) {
-        await assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
-        reservedMemSlot = true;
+        const memRes = await assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
+        reservedMemSlot = memRes?.reservationId || true;
       }
     }
 
@@ -5985,8 +5987,19 @@ const createClientMembership = async (req, res, next) => {
         paymentMethod: normalizedMethod,
         assignedBy: req.user ? req.user._id : null,
       });
+      if (typeof reservedMemSlot === 'string') {
+        const { commitReservation } = require('../services/saasUsageEntitlementService');
+        await commitReservation(reservedMemSlot, tenantId).catch(() => {});
+      }
     } catch (memCreateErr) {
-      if (reservedMemSlot) await releaseReservedSlot(tenantId, 'activeMembers');
+      if (reservedMemSlot) {
+        await releaseReservedSlot(
+          tenantId,
+          'activeMembers',
+          1,
+          typeof reservedMemSlot === 'string' ? { reservationId: reservedMemSlot } : {}
+        ).catch(() => {});
+      }
       throw memCreateErr;
     }
 
@@ -6456,8 +6469,8 @@ const resumeClientMembership = async (req, res, next) => {
     });
     let reservedResumeSlot = false;
     if (!existingOtherActive) {
-      await assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
-      reservedResumeSlot = true;
+      const resumeRes = await assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
+      reservedResumeSlot = resumeRes?.reservationId || true;
     }
 
     const branch = await Branch.findById(membership.branchId).select('timezone').lean();
@@ -6499,8 +6512,19 @@ const resumeClientMembership = async (req, res, next) => {
 
     try {
       await membership.save();
+      if (typeof reservedResumeSlot === 'string') {
+        const { commitReservation } = require('../services/saasUsageEntitlementService');
+        await commitReservation(reservedResumeSlot, tenantId).catch(() => {});
+      }
     } catch (saveErr) {
-      if (reservedResumeSlot) await releaseReservedSlot(tenantId, 'activeMembers');
+      if (reservedResumeSlot) {
+        await releaseReservedSlot(
+          tenantId,
+          'activeMembers',
+          1,
+          typeof reservedResumeSlot === 'string' ? { reservationId: reservedResumeSlot } : {}
+        ).catch(() => {});
+      }
       throw saveErr;
     }
 

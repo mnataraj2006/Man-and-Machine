@@ -3,6 +3,7 @@ const SaasSubscription = require('../models/SaasSubscription');
 const SaasPlan = require('../models/SaasPlan');
 const SaasFeature = require('../models/SaasFeature');
 const Tenant = require('../models/Tenant');
+const { runWithOptionalTransaction } = require('../utils/membershipSync');
 const TenantUsageCounter = require('../models/TenantUsageCounter');
 const QuotaReservation = require('../models/QuotaReservation');
 const ClientProfile = require('../models/ClientProfile');
@@ -1209,40 +1210,62 @@ async function assertWithinPlanLimit(tenantId, resourceKey, options = {}) {
       ? { tenantId, usageMonth: currentMonth, [meta.counterField]: { $lte: Math.max(-1, limit - amount) } }
       : { tenantId, [meta.counterField]: { $lte: Math.max(-1, limit - amount) } };
 
-    const updated = await TenantUsageCounter.findOneAndUpdate(
-      filter,
-      { $inc: { [meta.counterField]: amount, reservationVersion: 1 }, $set: { lastReservedAt: new Date() } },
-      { returnDocument: 'after' }
-    ).lean();
+    const defaultTtlMs = 5 * 60 * 1000; // 5-minute default lease so no reservation is ever orphaned with expiresAt: null
+    const effectiveTtlMs = options.ttlMs === 0 ? 0 : Number(options.ttlMs || defaultTtlMs);
 
-    if (!updated) {
-      const latestUsage = await TenantUsageCounter.findOne({ tenantId }).select(meta.counterField).lean();
-      const latestCurrent = Number(latestUsage?.[meta.counterField] ?? ent.usage?.[meta.counterField] ?? 0);
-      const err = new Error(
-        `Plan limit reached: your current plan allows up to ${limit} ${meta.label} (current usage: ${latestCurrent}/${limit}). Upgrade your subscription in Settings → Subscription & Billing.`
-      );
-      err.statusCode = 403;
-      err.code = 'PLAN_LIMIT_REACHED';
-      throw err;
-    }
-
+    let updated = null;
     let reservationId = null;
-    if (options.durable !== false) {
-      const ttlMs = Number(options.ttlMs || 0);
-      const resDoc = await QuotaReservation.create({
-        tenantId,
-        resourceKey,
-        counterField: meta.counterField,
-        amount,
-        status: 'ACTIVE',
-        ownerId: String(options.ownerId || `pid:${process.pid}`),
-        usageMonth: meta.monthly ? currentMonth : '',
-        ...(options.idempotencyKey ? { idempotencyKey: String(options.idempotencyKey) } : {}),
-        expiresAt: ttlMs > 0 ? new Date(Date.now() + ttlMs) : null,
-        lastHeartbeatAt: new Date(),
-      });
-      reservationId = String(resDoc._id);
-    }
+    await runWithOptionalTransaction(async (session) => {
+      const opt = session ? { session, returnDocument: 'after' } : { returnDocument: 'after' };
+      updated = await TenantUsageCounter.findOneAndUpdate(
+        filter,
+        { $inc: { [meta.counterField]: amount, reservationVersion: 1 }, $set: { lastReservedAt: new Date() } },
+        opt
+      ).lean();
+
+      if (!updated) {
+        const latestUsage = await TenantUsageCounter.findOne({ tenantId }, null, session ? { session } : {})
+          .select(meta.counterField)
+          .lean();
+        const latestCurrent = Number(latestUsage?.[meta.counterField] ?? ent.usage?.[meta.counterField] ?? 0);
+        const err = new Error(
+          `Plan limit reached: your current plan allows up to ${limit} ${meta.label} (current usage: ${latestCurrent}/${limit}). Upgrade your subscription in Settings → Subscription & Billing.`
+        );
+        err.statusCode = 403;
+        err.code = 'PLAN_LIMIT_REACHED';
+        throw err;
+      }
+
+      if (options.durable !== false) {
+        const payload = {
+          tenantId,
+          resourceKey,
+          counterField: meta.counterField,
+          amount,
+          status: 'ACTIVE',
+          ownerId: String(options.ownerId || `pid:${process.pid}`),
+          usageMonth: meta.monthly ? currentMonth : '',
+          ...(options.idempotencyKey ? { idempotencyKey: String(options.idempotencyKey) } : {}),
+          expiresAt: effectiveTtlMs > 0 ? new Date(Date.now() + effectiveTtlMs) : null,
+          lastHeartbeatAt: new Date(),
+        };
+        try {
+          const [resDoc] = session
+            ? await QuotaReservation.create([payload], { session })
+            : [await QuotaReservation.create(payload)];
+          reservationId = String(resDoc._id);
+        } catch (resErr) {
+          // On standalone MongoDB (no tx), compensate counter increment immediately so no leak occurs
+          if (!session) {
+            await TenantUsageCounter.updateOne(
+              { tenantId, [meta.counterField]: { $gte: amount } },
+              { $inc: { [meta.counterField]: -amount, reservationVersion: 1 } }
+            ).catch(() => {});
+          }
+          throw resErr;
+        }
+      }
+    });
 
     trackSlotReservation(tenantId, meta.counterField, amount);
     invalidateEntitlementCache(tenantId);
@@ -1298,6 +1321,7 @@ async function releaseReservedSlot(tenantId, resourceKey, amount = 1, options = 
   if (!meta || !tenantId) return { released: false };
 
   let releaseAmount = amount;
+  let releaseUsageMonth = '';
   if (options && options.reservationId && mongoose.Types.ObjectId.isValid(options.reservationId)) {
     const transitioned = await QuotaReservation.findOneAndUpdate(
       { _id: new mongoose.Types.ObjectId(options.reservationId), tenantId, status: 'ACTIVE' },
@@ -1309,11 +1333,16 @@ async function releaseReservedSlot(tenantId, resourceKey, amount = 1, options = 
       return { released: false, duplicate: true };
     }
     releaseAmount = Number(transitioned.amount || amount);
+    releaseUsageMonth = String(transitioned.usageMonth || '');
   }
 
   untrackSlotReservation(tenantId, meta.counterField, releaseAmount);
+  const isMonthly = Boolean(meta.monthly);
+  const decFilter = isMonthly && releaseUsageMonth
+    ? { tenantId, usageMonth: releaseUsageMonth, [meta.counterField]: { $gte: releaseAmount } }
+    : { tenantId, [meta.counterField]: { $gte: releaseAmount } };
   await TenantUsageCounter.updateOne(
-    { tenantId, [meta.counterField]: { $gte: releaseAmount } },
+    decFilter,
     { $inc: { [meta.counterField]: -releaseAmount, reservationVersion: 1 } }
   ).catch(() => {});
   invalidateEntitlementCache(tenantId);
@@ -1351,14 +1380,19 @@ async function recoverAbandonedReservations({ tenantId = null, now = new Date() 
         ));
     if (!expired) continue;
     untrackSlotReservation(expired.tenantId, expired.counterField, expired.amount);
+    // Monthly quota recovery guard: never decrement a subsequent billing month's usage
+    const isMonthlyField = String(expired.counterField || '').endsWith('ThisMonth');
+    const counterDecFilter = isMonthlyField && expired.usageMonth
+      ? { tenantId: expired.tenantId, usageMonth: expired.usageMonth, [expired.counterField]: { $gte: expired.amount } }
+      : { tenantId: expired.tenantId, [expired.counterField]: { $gte: expired.amount } };
     await (tenantId
       ? TenantUsageCounter.updateOne(
-          { tenantId: expired.tenantId, [expired.counterField]: { $gte: expired.amount } },
+          counterDecFilter,
           { $inc: { [expired.counterField]: -expired.amount, reservationVersion: 1 } }
         ).catch(() => {})
       : runWithPlatformContext({ role: 'PLATFORM_OWNER', _id: null }, () =>
           TenantUsageCounter.updateOne(
-            { tenantId: expired.tenantId, [expired.counterField]: { $gte: expired.amount } },
+            counterDecFilter,
             { $inc: { [expired.counterField]: -expired.amount, reservationVersion: 1 } }
           ).catch(() => {})
         ));
@@ -1389,6 +1423,24 @@ function requireFeature(featureCode) {
   };
 }
 
+async function withQuotaReservation(tenantId, resourceKey, options = {}, workFn) {
+  const reservation = await assertWithinPlanLimit(tenantId, resourceKey, { ...options, increment: true });
+  try {
+    const result = await workFn(reservation);
+    if (reservation?.reservationId) {
+      await commitReservation(reservation.reservationId, tenantId);
+    }
+    return result;
+  } catch (err) {
+    if (reservation?.reservationId) {
+      await releaseReservedSlot(tenantId, resourceKey, Number(options.amount || 1), {
+        reservationId: reservation.reservationId,
+      }).catch(() => {});
+    }
+    throw err;
+  }
+}
+
 module.exports = {
   ALL_SAAS_FEATURES,
   FEATURE_CATALOG,
@@ -1409,5 +1461,6 @@ module.exports = {
   commitReservation,
   releaseReservedSlot,
   recoverAbandonedReservations,
+  withQuotaReservation,
   requireFeature,
 };

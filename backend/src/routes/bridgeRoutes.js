@@ -289,7 +289,8 @@ router.post('/devices', async (req, res, next) => {
     const latestDevice = await BiometricDevice.findOne({ branchId: req.bridgeBranchId, isDeleted: { $ne: true } }).sort({ deviceId: -1 }).select('deviceId').lean();
     const nextDeviceId = (latestDevice?.deviceId || 0) + 1;
 
-    await entitlementService.assertWithinPlanLimit(req.bridgeTenantId, 'biometricDevices', { increment: true });
+    const bioRes = await entitlementService.assertWithinPlanLimit(req.bridgeTenantId, 'biometricDevices', { increment: true });
+    const bioReservationId = bioRes?.reservationId || null;
     let device;
     try {
       device = await BiometricDevice.create({
@@ -308,8 +309,9 @@ router.post('/devices', async (req, res, next) => {
         isActive: true,
         status: 'OFFLINE',
       });
+      if (bioReservationId) await entitlementService.commitReservation(bioReservationId, req.bridgeTenantId).catch(() => {});
     } catch (createErr) {
-      await entitlementService.releaseReservedSlot(req.bridgeTenantId, 'biometricDevices');
+      if (bioReservationId) await entitlementService.releaseReservedSlot(req.bridgeTenantId, 'biometricDevices', 1, { reservationId: bioReservationId }).catch(() => {});
       throw createErr;
     }
 

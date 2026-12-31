@@ -528,11 +528,11 @@ const updateStaffAccessStatus = async (req, res, next) => {
       !['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'].includes(prevStatus) &&
       ADMIN_SEAT_ROLES.includes(target.role);
 
-    let reservedAdminSlot = false;
+    let adminReservationId = null;
     if (isReactivatingAdminSeat && tenantId) {
       const entitlementService = require('../services/saasUsageEntitlementService');
-      await entitlementService.assertWithinPlanLimit(tenantId, 'admins', { increment: true });
-      reservedAdminSlot = true;
+      const admRes = await entitlementService.assertWithinPlanLimit(tenantId, 'admins', { increment: true });
+      adminReservationId = admRes?.reservationId || null;
     }
 
     target.status = status;
@@ -541,10 +541,14 @@ const updateStaffAccessStatus = async (req, res, next) => {
     }
     try {
       await target.save();
-    } catch (saveErr) {
-      if (reservedAdminSlot && tenantId) {
+      if (adminReservationId && tenantId) {
         const entitlementService = require('../services/saasUsageEntitlementService');
-        await entitlementService.releaseReservedSlot(tenantId, 'admins').catch(() => {});
+        await entitlementService.commitReservation(adminReservationId, tenantId).catch(() => {});
+      }
+    } catch (saveErr) {
+      if (adminReservationId && tenantId) {
+        const entitlementService = require('../services/saasUsageEntitlementService');
+        await entitlementService.releaseReservedSlot(tenantId, 'admins', 1, { reservationId: adminReservationId }).catch(() => {});
       }
       throw saveErr;
     }
@@ -662,21 +666,25 @@ const updateStaffAccessRole = async (req, res, next) => {
     const nextIsAdminSeat = ADMIN_SEAT_ROLES.includes(target.role);
     const targetIsCountedStatus = ['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'].includes(target.status);
 
-    let reservedPromoteSlot = false;
+    let promoteReservationId = null;
     if (!prevIsAdminSeat && nextIsAdminSeat && targetIsCountedStatus && tenantId) {
       const entitlementService = require('../services/saasUsageEntitlementService');
-      await entitlementService.assertWithinPlanLimit(tenantId, 'admins', { increment: true });
-      reservedPromoteSlot = true;
+      const promoRes = await entitlementService.assertWithinPlanLimit(tenantId, 'admins', { increment: true });
+      promoteReservationId = promoRes?.reservationId || null;
     }
 
     // Immediately invalidate existing JWTs across all instances (L1 + Redis minTokenVersion + Pub/Sub)
     target.tokenVersion = (target.tokenVersion || 0) + 1;
     try {
       await target.save();
-    } catch (saveErr) {
-      if (reservedPromoteSlot && tenantId) {
+      if (promoteReservationId && tenantId) {
         const entitlementService = require('../services/saasUsageEntitlementService');
-        await entitlementService.releaseReservedSlot(tenantId, 'admins').catch(() => {});
+        await entitlementService.commitReservation(promoteReservationId, tenantId).catch(() => {});
+      }
+    } catch (saveErr) {
+      if (promoteReservationId && tenantId) {
+        const entitlementService = require('../services/saasUsageEntitlementService');
+        await entitlementService.releaseReservedSlot(tenantId, 'admins', 1, { reservationId: promoteReservationId }).catch(() => {});
       }
       throw saveErr;
     }

@@ -676,8 +676,8 @@ async function activateDueScheduledUpgrades({ tenantId = null, now = new Date() 
       if (!existingActive) {
         const entitlementService = require('./saasUsageEntitlementService');
         try {
-          await entitlementService.assertWithinPlanLimit(mem.tenantId, 'activeMembers', { increment: true });
-          reservedSlot = true;
+          const upRes = await entitlementService.assertWithinPlanLimit(mem.tenantId, 'activeMembers', { increment: true });
+          reservedSlot = upRes?.reservationId || true;
         } catch (quotaErr) {
           continue; // Defer activation when tenant is at/above SaaS active-member quota or suspended
         }
@@ -692,9 +692,18 @@ async function activateDueScheduledUpgrades({ tenantId = null, now = new Date() 
     if (!updated) {
       if (reservedSlot) {
         const entitlementService = require('./saasUsageEntitlementService');
-        await entitlementService.releaseReservedSlot(mem.tenantId, 'activeMembers');
+        await entitlementService.releaseReservedSlot(
+          mem.tenantId,
+          'activeMembers',
+          1,
+          typeof reservedSlot === 'string' ? { reservationId: reservedSlot } : {}
+        ).catch(() => {});
       }
       continue;
+    }
+    if (typeof reservedSlot === 'string') {
+      const entitlementService = require('./saasUsageEntitlementService');
+      await entitlementService.commitReservation(reservedSlot, mem.tenantId).catch(() => {});
     }
 
     if (mem.previousMembershipId) {

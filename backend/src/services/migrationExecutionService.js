@@ -1532,8 +1532,8 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                       });
                       if (!alreadyActive) {
                         const entitlementService = require('./saasUsageEntitlementService');
-                        await entitlementService.assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
-                        reservedMigMemberSlot = true;
+                        const mmRes = await entitlementService.assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
+                        reservedMigMemberSlot = mmRes?.reservationId || true;
                       }
                     }
                     let createdMem;
@@ -1555,10 +1555,19 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                         ...(memIdempotencyKey ? { idempotencyKey: memIdempotencyKey } : {}),
                         ...fin,
                       });
+                      if (typeof reservedMigMemberSlot === 'string') {
+                        const entitlementService = require('./saasUsageEntitlementService');
+                        await entitlementService.commitReservation(reservedMigMemberSlot, tenantId).catch(() => {});
+                      }
                     } catch (memErr) {
                       if (reservedMigMemberSlot) {
                         const entitlementService = require('./saasUsageEntitlementService');
-                        await entitlementService.releaseReservedSlot(tenantId, 'activeMembers').catch(() => {});
+                        await entitlementService.releaseReservedSlot(
+                          tenantId,
+                          'activeMembers',
+                          1,
+                          typeof reservedMigMemberSlot === 'string' ? { reservationId: reservedMigMemberSlot } : {}
+                        ).catch(() => {});
                       }
                       throw memErr;
                     }
@@ -1835,8 +1844,8 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               });
               if (!alreadyActive) {
                 const entitlementService = require('./saasUsageEntitlementService');
-                await entitlementService.assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
-                reservedMigMsSlot = true;
+                const msRes = await entitlementService.assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
+                reservedMigMsSlot = msRes?.reservationId || true;
               }
             }
             let m;
@@ -1861,10 +1870,19 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 ...(memIdempotencyKey ? { idempotencyKey: memIdempotencyKey } : {}),
                 ...fin,
               });
+              if (typeof reservedMigMsSlot === 'string') {
+                const entitlementService = require('./saasUsageEntitlementService');
+                await entitlementService.commitReservation(reservedMigMsSlot, tenantId).catch(() => {});
+              }
             } catch (mErr) {
               if (reservedMigMsSlot) {
                 const entitlementService = require('./saasUsageEntitlementService');
-                await entitlementService.releaseReservedSlot(tenantId, 'activeMembers').catch(() => {});
+                await entitlementService.releaseReservedSlot(
+                  tenantId,
+                  'activeMembers',
+                  1,
+                  typeof reservedMigMsSlot === 'string' ? { reservationId: reservedMigMsSlot } : {}
+                ).catch(() => {});
               }
               throw mErr;
             }
@@ -2119,8 +2137,8 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               let reservedEmpSlot = false;
               if (empStatus === 'ACTIVE') {
                 const entitlementService = require('./saasUsageEntitlementService');
-                await entitlementService.assertWithinPlanLimit(tenantId, 'employees', { increment: true });
-                reservedEmpSlot = true;
+                const meRes = await entitlementService.assertWithinPlanLimit(tenantId, 'employees', { increment: true });
+                reservedEmpSlot = meRes?.reservationId || true;
               }
               try {
                 emp = await Employee.create({
@@ -2156,10 +2174,19 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                     },
                   ],
                 });
+                if (typeof reservedEmpSlot === 'string') {
+                  const entitlementService = require('./saasUsageEntitlementService');
+                  await entitlementService.commitReservation(reservedEmpSlot, tenantId).catch(() => {});
+                }
               } catch (empCreateErr) {
                 if (reservedEmpSlot) {
                   const entitlementService = require('./saasUsageEntitlementService');
-                  await entitlementService.releaseReservedSlot(tenantId, 'employees').catch(() => {});
+                  await entitlementService.releaseReservedSlot(
+                    tenantId,
+                    'employees',
+                    1,
+                    typeof reservedEmpSlot === 'string' ? { reservationId: reservedEmpSlot } : {}
+                  ).catch(() => {});
                 }
                 throw empCreateErr;
               }
@@ -2469,7 +2496,8 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             const existingUser = await User.findOne({ email: d.email }).lean();
             if (existingUser) throw new Error(`Trainer email "${d.email}" already exists.`);
             const entitlementService = require('./saasUsageEntitlementService');
-            await entitlementService.assertWithinPlanLimit(tenantId, 'trainers', { increment: true });
+            const mtRes = await entitlementService.assertWithinPlanLimit(tenantId, 'trainers', { increment: true });
+            const mtReservationId = mtRes?.reservationId || null;
             let tp;
             try {
               const u = await User.create({
@@ -2489,8 +2517,14 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 biometricUserId: d.biometricPin || '',
                 employmentStatus: d.employmentStatus || 'FULL_TIME',
               });
+              if (mtReservationId) await entitlementService.commitReservation(mtReservationId, tenantId).catch(() => {});
             } catch (trErr) {
-              await entitlementService.releaseReservedSlot(tenantId, 'trainers').catch(() => {});
+              await entitlementService.releaseReservedSlot(
+                tenantId,
+                'trainers',
+                1,
+                mtReservationId ? { reservationId: mtReservationId } : {}
+              ).catch(() => {});
               throw trErr;
             }
             rec.createdTargetModel = 'TrainerProfile';
@@ -2824,14 +2858,16 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           ).length;
           const entitlementService = require('./saasUsageEntitlementService');
           let reservedFastPathSlots = 0;
+          let fastPathReservationId = null;
           let quotaBlocked = false;
           if (activeSlotCountNeeded > 0) {
             try {
-              await entitlementService.assertWithinPlanLimit(tenantId, 'activeMembers', {
+              const fpRes = await entitlementService.assertWithinPlanLimit(tenantId, 'activeMembers', {
                 increment: true,
                 amount: activeSlotCountNeeded,
               });
               reservedFastPathSlots = activeSlotCountNeeded;
+              fastPathReservationId = fpRes?.reservationId || null;
             } catch (quotaErr) {
               // Fall back to safe row-by-row path so expired/historical records still import and only excess active members fail
               quotaBlocked = true;
@@ -2865,9 +2901,17 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 }
               });
               txSucceeded = true;
+              if (fastPathReservationId) {
+                await entitlementService.commitReservation(fastPathReservationId, tenantId).catch(() => {});
+              }
             } catch (txErr) {
               if (reservedFastPathSlots > 0) {
-                await entitlementService.releaseReservedSlot(tenantId, 'activeMembers', reservedFastPathSlots).catch(() => {});
+                await entitlementService.releaseReservedSlot(
+                  tenantId,
+                  'activeMembers',
+                  reservedFastPathSlots,
+                  fastPathReservationId ? { reservationId: fastPathReservationId } : {}
+                ).catch(() => {});
               }
               if (batchErrors.length < 10) {
                 batchErrors.push(`Fast-path txn aborted (falling back to safe path): ${txErr?.message || 'unknown'}`);
