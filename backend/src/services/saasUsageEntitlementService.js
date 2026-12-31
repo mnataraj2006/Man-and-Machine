@@ -1285,18 +1285,34 @@ async function assertWithinPlanLimit(tenantId, resourceKey, options = {}) {
   return { allowed: true, limit, current };
 }
 
-async function commitReservation(reservationId, tenantId = null) {
+async function commitReservation(reservationId, tenantId = null, contextLabel = '') {
   if (!reservationId || !mongoose.Types.ObjectId.isValid(reservationId)) {
     return { committed: false, reason: 'INVALID_ID' };
   }
   const filter = { _id: new mongoose.Types.ObjectId(reservationId), status: 'ACTIVE' };
   if (tenantId) filter.tenantId = new mongoose.Types.ObjectId(tenantId);
 
-  const committed = await QuotaReservation.findOneAndUpdate(
-    filter,
-    { $set: { status: 'COMMITTED', committedAt: new Date() } },
-    { returnDocument: 'after' }
-  ).lean();
+  const attemptCommit = () =>
+    QuotaReservation.findOneAndUpdate(
+      filter,
+      { $set: { status: 'COMMITTED', committedAt: new Date() } },
+      { returnDocument: 'after' }
+    ).lean();
+
+  let committed;
+  try {
+    committed = await attemptCommit();
+  } catch (firstErr) {
+    // One immediate retry on transient MongoDB error before surfacing structured warning
+    try {
+      committed = await attemptCommit();
+    } catch (retryErr) {
+      console.warn(
+        `[QuotaReservation] COMMIT_FAILED reservationId=${reservationId} tenantId=${tenantId || ''} ctx=${contextLabel}: ${retryErr?.message || firstErr?.message}`
+      );
+      throw retryErr;
+    }
+  }
 
   if (committed) {
     untrackSlotReservation(committed.tenantId, committed.counterField, committed.amount);

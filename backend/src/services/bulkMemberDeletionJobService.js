@@ -12,7 +12,7 @@ const { getActiveTenantContext, runWithSystemTenantContext, runWithPlatformConte
 const WORKER_INSTANCE_ID = `bulk-del:${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString('hex')}`;
 const BATCH_SIZE = 25;
 const LEASE_DURATION_MS = 120000;
-const FALLBACK_POLL_MS = 3000;
+const FALLBACK_POLL_MS = Math.max(5000, Number(process.env.BULK_DELETE_FALLBACK_POLL_MS) || 30000);
 
 let fallbackTimer = null;
 let activeInProcessRuns = 0;

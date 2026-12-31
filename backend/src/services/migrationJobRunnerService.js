@@ -10,7 +10,7 @@ const { getActiveTenantContext, runWithSystemTenantContext } = require('../utils
 
 const WORKER_INSTANCE_ID = `mig-worker:${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString('hex')}`;
 const JOB_LEASE_MS = 120000;
-const FALLBACK_POLL_MS = 5000;
+const FALLBACK_POLL_MS = Math.max(5000, Number(process.env.MIGRATION_FALLBACK_POLL_MS) || 30000);
 
 let fallbackTimer = null;
 let activeInProcessRuns = 0;

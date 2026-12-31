@@ -43,6 +43,23 @@ async function run() {
   try {
     const tenantA = await Tenant.create({ name: 'Gym Alpha', slug: 'gym-alpha', status: 'ACTIVE' });
     const tenantB = await Tenant.create({ name: 'Gym Beta', slug: 'gym-beta', status: 'ACTIVE' });
+    const SaasPlan = require('../models/SaasPlan');
+    const SaasSubscription = require('../models/SaasSubscription');
+    const saasPlan = await SaasPlan.create({
+      code: 'P2_PAG_PRO',
+      name: 'P2 Pagination Pro',
+      slug: 'p2-pagination-pro',
+      pricing: { monthly: 1499, quarterly: 3999, annual: 14999 },
+      enabledFeatures: ['GYM_ADMINISTRATION', 'CLIENT_MANAGEMENT', 'MEMBERSHIP_MANAGEMENT', 'MULTI_BRANCH'],
+      limits: { maxBranches: -1, maxActiveMembers: -1, maxActiveClients: -1 },
+      status: 'PUBLISHED',
+    });
+    const nowSub = new Date();
+    const endSub = new Date(nowSub.getTime() + 86400000 * 30);
+    await SaasSubscription.create([
+      { tenantId: tenantA._id, planId: saasPlan._id, subscriptionNumber: 'SUB-P2-A', status: 'ACTIVE', billingCycle: 'MONTHLY', currentPeriodStart: nowSub, currentPeriodEnd: endSub },
+      { tenantId: tenantB._id, planId: saasPlan._id, subscriptionNumber: 'SUB-P2-B', status: 'ACTIVE', billingCycle: 'MONTHLY', currentPeriodStart: nowSub, currentPeriodEnd: endSub },
+    ]);
     const branchA1 = await Branch.create({ tenantId: tenantA._id, name: 'Alpha Main', city: 'Chennai', code: 'ALP', isActive: true });
     const branchA2 = await Branch.create({ tenantId: tenantA._id, name: 'Alpha North', city: 'Madurai', code: 'ALN', isActive: true });
     const branchB1 = await Branch.create({ tenantId: tenantB._id, name: 'Beta Main', city: 'Salem', code: 'BET', isActive: true });
