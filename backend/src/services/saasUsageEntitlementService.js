@@ -4,6 +4,7 @@ const SaasPlan = require('../models/SaasPlan');
 const SaasFeature = require('../models/SaasFeature');
 const Tenant = require('../models/Tenant');
 const TenantUsageCounter = require('../models/TenantUsageCounter');
+const QuotaReservation = require('../models/QuotaReservation');
 const ClientProfile = require('../models/ClientProfile');
 const Membership = require('../models/Membership');
 const Branch = require('../models/Branch');
@@ -665,6 +666,28 @@ function getInFlightReservationCount(tenantId, counterField) {
   return entry.count;
 }
 
+async function getActiveReservationTotals(tId, currentMonth) {
+  const rows = await QuotaReservation.aggregate([
+    { $match: { tenantId: tId, status: 'ACTIVE' } },
+    {
+      $group: {
+        _id: { counterField: '$counterField', usageMonth: '$usageMonth' },
+        total: { $sum: '$amount' },
+      },
+    },
+  ]);
+  const totals = new Map();
+  for (const row of rows) {
+    const field = row._id?.counterField;
+    const uMonth = row._id?.usageMonth || '';
+    if (!field) continue;
+    // Monthly counters only include reservations for the current billing month
+    if (field.endsWith('ThisMonth') && uMonth && uMonth !== currentMonth) continue;
+    totals.set(field, (totals.get(field) || 0) + Number(row.total || 0));
+  }
+  return totals;
+}
+
 async function reconcileTenantUsage(tenantId) {
   if (!tenantId || !mongoose.Types.ObjectId.isValid(tenantId)) return null;
   const tidKey = String(tenantId);
@@ -679,7 +702,7 @@ async function reconcileTenantUsage(tenantId) {
     const existing = await TenantUsageCounter.findOne({ tenantId: tId }).lean();
     const startDbVersion = Number(existing?.reservationVersion || 0);
 
-    const [activeMembers, branches, trainers, employees, admins, biometricDevices, accessControllers] =
+    const [activeMembers, branches, trainers, employees, admins, biometricDevices, accessControllers, activeResTotals] =
       await Promise.all([
         countActiveMembersForTenant(tId),
         Branch.countDocuments({ tenantId: tId, isActive: true }),
@@ -692,50 +715,64 @@ async function reconcileTenantUsage(tenantId) {
         }),
         BiometricDevice.countDocuments({ tenantId: tId, isActive: true, isDeleted: { $ne: true }, status: { $nin: ['REPLACED', 'DELETED'] } }),
         AccessController.countDocuments({ tenantId: tId, isEnabled: true }).catch(() => Number(existing?.integrations || 0)),
+        getActiveReservationTotals(tId, currentMonth),
       ]);
+
+    const resFor = (field) => Number(activeResTotals.get(field) || 0);
+    const withReserved = (field, committed) => committed + resFor(field);
 
     const sameMonth = existing && existing.usageMonth === currentMonth;
     const epochChanged = (RESERVATION_EPOCH.get(tidKey) || 0) !== startEpoch;
-    // Cross-process guard: if ANY OS process reserved a slot within the last 120s
-    // (covers slow migrations, payment captures, and 15s/30s/60s in-flight ops),
-    // never overwrite the counter down — only apply $max updates.
-    const RESERVATION_GUARD_MS = 120 * 1000;
-    const hasRecentCrossProcessReservation = Boolean(
-      existing?.lastReservedAt && Date.now() - new Date(existing.lastReservedAt).getTime() < RESERVATION_GUARD_MS
-    );
 
-    const applyMaxOnly = () =>
-      TenantUsageCounter.findOneAndUpdate(
+    const effActiveMembers = withReserved('activeMembers', activeMembers);
+    const effBranches = withReserved('branches', branches);
+    const effTrainers = withReserved('trainers', trainers);
+    const effEmployees = withReserved('employees', employees);
+    const effAdmins = withReserved('admins', admins);
+    const effDevices = withReserved('biometricDevices', biometricDevices);
+    const effIntegrations = withReserved('integrations', biometricDevices + accessControllers);
+
+    const applyMaxOnly = () => {
+      const setFields = {
+        usageMonth: currentMonth,
+        lastReconciledAt: new Date(),
+      };
+      // Always honor monthly communication rollover even on non-destructive $max path
+      if (!sameMonth) {
+        setFields.smsSentThisMonth = resFor('smsSentThisMonth');
+        setFields.whatsappSentThisMonth = resFor('whatsappSentThisMonth');
+        setFields.emailsSentThisMonth = resFor('emailsSentThisMonth');
+      }
+      return TenantUsageCounter.findOneAndUpdate(
         { tenantId: tId },
         {
           $max: {
-            activeMembers,
-            branches,
-            trainers,
-            employees,
-            admins,
-            biometricDevices,
-            integrations: biometricDevices + accessControllers,
+            activeMembers: effActiveMembers,
+            branches: effBranches,
+            trainers: effTrainers,
+            employees: effEmployees,
+            admins: effAdmins,
+            biometricDevices: effDevices,
+            integrations: effIntegrations,
           },
-          $set: {
-            usageMonth: currentMonth,
-            lastReconciledAt: new Date(),
-          },
+          $set: setFields,
         },
         { upsert: true, returnDocument: 'after' }
       ).lean();
+    };
 
-    // If a concurrent atomic reservation ran in this process OR recently in ANY process, NEVER overwrite downward!
-    if ((epochChanged || hasRecentCrossProcessReservation) && existing) {
+    // If a concurrent atomic reservation ran in this process during reconciliation, apply non-destructive $max only.
+    // Note: cross-process durable ACTIVE reservations are ALWAYS accounted for via activeResTotals regardless of age!
+    if (epochChanged && existing) {
       return applyMaxOnly();
     }
 
-    const safeCount = (field, computed) => {
+    const safeCount = (field, computedWithReserved) => {
       const inflight = getInFlightReservationCount(tId, field);
       if (inflight > 0 && existing) {
-        return Math.max(computed, Number(existing[field] || 0));
+        return Math.max(computedWithReserved, Number(existing[field] || 0));
       }
-      return computed;
+      return computedWithReserved;
     };
 
     // Distributed optimistic concurrency guard: only $set if no OTHER process bumped reservationVersion in MongoDB
@@ -750,17 +787,17 @@ async function reconcileTenantUsage(tenantId) {
         versionFilter,
         {
           $set: {
-            activeMembers: safeCount('activeMembers', activeMembers),
-            branches: safeCount('branches', branches),
-            trainers: safeCount('trainers', trainers),
-            employees: safeCount('employees', employees),
-            admins: safeCount('admins', admins),
-            biometricDevices: safeCount('biometricDevices', biometricDevices),
-            integrations: safeCount('integrations', biometricDevices + accessControllers),
+            activeMembers: safeCount('activeMembers', effActiveMembers),
+            branches: safeCount('branches', effBranches),
+            trainers: safeCount('trainers', effTrainers),
+            employees: safeCount('employees', effEmployees),
+            admins: safeCount('admins', effAdmins),
+            biometricDevices: safeCount('biometricDevices', effDevices),
+            integrations: safeCount('integrations', effIntegrations),
             usageMonth: currentMonth,
-            smsSentThisMonth: sameMonth ? Number(existing.smsSentThisMonth || 0) : 0,
-            whatsappSentThisMonth: sameMonth ? Number(existing.whatsappSentThisMonth || 0) : 0,
-            emailsSentThisMonth: sameMonth ? Number(existing.emailsSentThisMonth || 0) : 0,
+            smsSentThisMonth: sameMonth ? Number(existing.smsSentThisMonth || 0) : resFor('smsSentThisMonth'),
+            whatsappSentThisMonth: sameMonth ? Number(existing.whatsappSentThisMonth || 0) : resFor('whatsappSentThisMonth'),
+            emailsSentThisMonth: sameMonth ? Number(existing.emailsSentThisMonth || 0) : resFor('emailsSentThisMonth'),
             lastReconciledAt: new Date(),
           },
         },
@@ -1116,7 +1153,8 @@ async function assertFeatureEntitled(tenantId, featureCode) {
   return ent;
 }
 
-async function assertWithinPlanLimit(tenantId, resourceKey, { increment = false, amount = 1 } = {}) {
+async function assertWithinPlanLimit(tenantId, resourceKey, options = {}) {
+  const { increment = false, amount = 1 } = options;
   const meta = RESOURCE_LIMIT_MAP[resourceKey];
   if (!meta) {
     const err = new Error(`Unknown resource limit key: ${resourceKey}`);
@@ -1187,9 +1225,28 @@ async function assertWithinPlanLimit(tenantId, resourceKey, { increment = false,
       err.code = 'PLAN_LIMIT_REACHED';
       throw err;
     }
+
+    let reservationId = null;
+    if (options.durable !== false) {
+      const ttlMs = Number(options.ttlMs || 0);
+      const resDoc = await QuotaReservation.create({
+        tenantId,
+        resourceKey,
+        counterField: meta.counterField,
+        amount,
+        status: 'ACTIVE',
+        ownerId: String(options.ownerId || `pid:${process.pid}`),
+        usageMonth: meta.monthly ? currentMonth : '',
+        ...(options.idempotencyKey ? { idempotencyKey: String(options.idempotencyKey) } : {}),
+        expiresAt: ttlMs > 0 ? new Date(Date.now() + ttlMs) : null,
+        lastHeartbeatAt: new Date(),
+      });
+      reservationId = String(resDoc._id);
+    }
+
     trackSlotReservation(tenantId, meta.counterField, amount);
     invalidateEntitlementCache(tenantId);
-    return { allowed: true, limit, current: updated[meta.counterField] };
+    return { allowed: true, limit, current: updated[meta.counterField], reservationId };
   }
 
   const current = Number(ent.usage?.[meta.counterField] || 0);
@@ -1205,15 +1262,110 @@ async function assertWithinPlanLimit(tenantId, resourceKey, { increment = false,
   return { allowed: true, limit, current };
 }
 
-async function releaseReservedSlot(tenantId, resourceKey, amount = 1) {
+async function commitReservation(reservationId, tenantId = null) {
+  if (!reservationId || !mongoose.Types.ObjectId.isValid(reservationId)) {
+    return { committed: false, reason: 'INVALID_ID' };
+  }
+  const filter = { _id: new mongoose.Types.ObjectId(reservationId), status: 'ACTIVE' };
+  if (tenantId) filter.tenantId = new mongoose.Types.ObjectId(tenantId);
+
+  const committed = await QuotaReservation.findOneAndUpdate(
+    filter,
+    { $set: { status: 'COMMITTED', committedAt: new Date() } },
+    { returnDocument: 'after' }
+  ).lean();
+
+  if (committed) {
+    untrackSlotReservation(committed.tenantId, committed.counterField, committed.amount);
+    return { committed: true, reservation: committed };
+  }
+
+  const existing = await QuotaReservation.findById(reservationId).lean();
+  if (!existing) {
+    return { committed: false, reason: 'NOT_FOUND' };
+  }
+  if (existing.status === 'COMMITTED') {
+    return { committed: true, duplicate: true, reservation: existing };
+  }
+  const err = new Error(`Cannot commit quota reservation in status ${existing.status}.`);
+  err.statusCode = 409;
+  err.code = existing.status === 'EXPIRED' ? 'RESERVATION_EXPIRED' : 'RESERVATION_NOT_ACTIVE';
+  throw err;
+}
+
+async function releaseReservedSlot(tenantId, resourceKey, amount = 1, options = {}) {
   const meta = RESOURCE_LIMIT_MAP[resourceKey];
-  if (!meta || !tenantId) return;
-  untrackSlotReservation(tenantId, meta.counterField, amount);
+  if (!meta || !tenantId) return { released: false };
+
+  let releaseAmount = amount;
+  if (options && options.reservationId && mongoose.Types.ObjectId.isValid(options.reservationId)) {
+    const transitioned = await QuotaReservation.findOneAndUpdate(
+      { _id: new mongoose.Types.ObjectId(options.reservationId), tenantId, status: 'ACTIVE' },
+      { $set: { status: 'RELEASED', releasedAt: new Date() } },
+      { returnDocument: 'after' }
+    ).lean();
+    if (!transitioned) {
+      // Duplicate release or already expired/committed: safe no-op, NEVER decrement legitimate usage
+      return { released: false, duplicate: true };
+    }
+    releaseAmount = Number(transitioned.amount || amount);
+  }
+
+  untrackSlotReservation(tenantId, meta.counterField, releaseAmount);
   await TenantUsageCounter.updateOne(
-    { tenantId, [meta.counterField]: { $gte: amount } },
-    { $inc: { [meta.counterField]: -amount, reservationVersion: 1 } }
+    { tenantId, [meta.counterField]: { $gte: releaseAmount } },
+    { $inc: { [meta.counterField]: -releaseAmount, reservationVersion: 1 } }
   ).catch(() => {});
   invalidateEntitlementCache(tenantId);
+  return { released: true, amount: releaseAmount };
+}
+
+async function recoverAbandonedReservations({ tenantId = null, now = new Date() } = {}) {
+  const { runWithPlatformContext } = require('../utils/tenantContext');
+  const query = {
+    status: 'ACTIVE',
+    expiresAt: { $ne: null, $lte: now },
+  };
+  if (tenantId) query.tenantId = new mongoose.Types.ObjectId(tenantId);
+
+  const candidates = await (tenantId
+    ? QuotaReservation.find(query).select('_id tenantId counterField amount').lean()
+    : runWithPlatformContext({ role: 'PLATFORM_OWNER', _id: null }, () =>
+        QuotaReservation.find(query).select('_id tenantId counterField amount').lean()
+      ));
+
+  let recovered = 0;
+  for (const cand of candidates) {
+    const expired = await (tenantId
+      ? QuotaReservation.findOneAndUpdate(
+          { _id: cand._id, status: 'ACTIVE' },
+          { $set: { status: 'EXPIRED', expiredAt: now } },
+          { returnDocument: 'after' }
+        ).lean()
+      : runWithPlatformContext({ role: 'PLATFORM_OWNER', _id: null }, () =>
+          QuotaReservation.findOneAndUpdate(
+            { _id: cand._id, status: 'ACTIVE' },
+            { $set: { status: 'EXPIRED', expiredAt: now } },
+            { returnDocument: 'after' }
+          ).lean()
+        ));
+    if (!expired) continue;
+    untrackSlotReservation(expired.tenantId, expired.counterField, expired.amount);
+    await (tenantId
+      ? TenantUsageCounter.updateOne(
+          { tenantId: expired.tenantId, [expired.counterField]: { $gte: expired.amount } },
+          { $inc: { [expired.counterField]: -expired.amount, reservationVersion: 1 } }
+        ).catch(() => {})
+      : runWithPlatformContext({ role: 'PLATFORM_OWNER', _id: null }, () =>
+          TenantUsageCounter.updateOne(
+            { tenantId: expired.tenantId, [expired.counterField]: { $gte: expired.amount } },
+            { $inc: { [expired.counterField]: -expired.amount, reservationVersion: 1 } }
+          ).catch(() => {})
+        ));
+    invalidateEntitlementCache(expired.tenantId);
+    recovered += 1;
+  }
+  return { recovered };
 }
 
 function requireFeature(featureCode) {
@@ -1254,6 +1406,8 @@ module.exports = {
   getTenantEntitlements,
   assertFeatureEntitled,
   assertWithinPlanLimit,
+  commitReservation,
   releaseReservedSlot,
+  recoverAbandonedReservations,
   requireFeature,
 };

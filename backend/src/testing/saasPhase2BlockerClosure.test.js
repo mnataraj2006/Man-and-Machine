@@ -149,6 +149,17 @@ async function run() {
         await TenantUsageCounter.create({
           tenantId: t._id, activeMembers: 4, usageMonth: curMonth, reservationVersion: 1, lastReservedAt: new Date(), lastReconciledAt: new Date(),
         });
+        const QuotaReservation = require('../models/QuotaReservation');
+        await QuotaReservation.insertMany(
+          [1, 2, 3, 4].map((i) => ({
+            tenantId: t._id,
+            resourceKey: 'activeMembers',
+            counterField: 'activeMembers',
+            amount: 1,
+            status: 'ACTIVE',
+            ownerId: `seed-worker-${total}-${i}`,
+          }))
+        );
 
         const [w1, w2, rec] = await Promise.all([
           runWorkerProcess({ WORKER_MONGO_URI: mongoUri, WORKER_TENANT_ID: String(t._id), WORKER_REQUEST_COUNT: String(half), WORKER_MODE: 'reserve' }),
