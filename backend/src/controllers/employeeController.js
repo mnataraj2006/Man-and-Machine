@@ -83,7 +83,7 @@ const createEmployee = async (req, res, next) => {
       empReservationId = empRes?.reservationId || null;
     }
     const result = await employeeService.createEmployee(req.body, req.file || null, req.user);
-    if (empReservationId) await commitReservation(empReservationId, tenantId).catch(() => {});
+    if (empReservationId) await commitReservation(empReservationId, tenantId, 'createEmployee');
     const employee = result?.employee || result;
     const biometricWarning = result?.biometricWarning || '';
     res.status(201).json({

@@ -580,7 +580,7 @@ const sendNotification = async ({
 
   if (providerRes.ok) {
     if (typeof reservedSmsSlot === 'string' && resolvedTenantId) {
-      await entitlementService.commitReservation(reservedSmsSlot, resolvedTenantId).catch(() => {});
+      await entitlementService.commitReservation(reservedSmsSlot, resolvedTenantId, 'sendSms');
     }
     logDoc.status = 'SENT';
     logDoc.sentAt = new Date();

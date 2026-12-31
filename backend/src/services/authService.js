@@ -176,7 +176,7 @@ const registerClient = async ({
       experienceLevel: experienceLevel || 'Beginner',
       joiningDate: new Date(),
     });
-    if (slotReservationId) await entitlementService.commitReservation(slotReservationId, resolvedTenantId).catch(() => {});
+    if (slotReservationId) await entitlementService.commitReservation(slotReservationId, resolvedTenantId, 'memberSelfRegister');
   } catch (profileErr) {
     // If profile creation fails, clean up the user and release slot
     await User.findByIdAndDelete(user._id);

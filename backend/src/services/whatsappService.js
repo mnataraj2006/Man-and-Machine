@@ -83,7 +83,7 @@ const queueTemplateMessage = async ({ clientId = null, branchId = null, tenantId
   let message;
   try {
     message = await WhatsAppMessage.create({ tenantId: resolvedTenantId, clientId, branchId, phoneNumber: normalized, templateId: template._id, templateName: template.name, messageType, variables, triggeredBy, eventKey });
-    if (waReservationId) await entitlementService.commitReservation(waReservationId, resolvedTenantId).catch(() => {});
+    if (waReservationId) await entitlementService.commitReservation(waReservationId, resolvedTenantId, 'sendWhatsApp');
   } catch (err) {
     await entitlementService.releaseReservedSlot(
       resolvedTenantId,

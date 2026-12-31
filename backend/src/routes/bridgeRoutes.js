@@ -309,7 +309,7 @@ router.post('/devices', async (req, res, next) => {
         isActive: true,
         status: 'OFFLINE',
       });
-      if (bioReservationId) await entitlementService.commitReservation(bioReservationId, req.bridgeTenantId).catch(() => {});
+      if (bioReservationId) await entitlementService.commitReservation(bioReservationId, req.bridgeTenantId, 'bridgeRegisterDevice');
     } catch (createErr) {
       if (bioReservationId) await entitlementService.releaseReservedSlot(req.bridgeTenantId, 'biometricDevices', 1, { reservationId: bioReservationId }).catch(() => {});
       throw createErr;

@@ -422,7 +422,7 @@ const sendEmailNotification = async ({
 
   if (providerRes.ok) {
     if (typeof reservedEmailSlot === 'string' && resolvedTenantId) {
-      await entitlementService.commitReservation(reservedEmailSlot, resolvedTenantId).catch(() => {});
+      await entitlementService.commitReservation(reservedEmailSlot, resolvedTenantId, 'sendEmail');
     }
     logDoc.status = providerRes.status === 'DELIVERED' ? 'DELIVERED' : 'SENT';
     logDoc.sentAt = new Date();

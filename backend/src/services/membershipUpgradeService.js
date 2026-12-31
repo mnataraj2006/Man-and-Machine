@@ -703,7 +703,7 @@ async function activateDueScheduledUpgrades({ tenantId = null, now = new Date() 
     }
     if (typeof reservedSlot === 'string') {
       const entitlementService = require('./saasUsageEntitlementService');
-      await entitlementService.commitReservation(reservedSlot, mem.tenantId).catch(() => {});
+      await entitlementService.commitReservation(reservedSlot, mem.tenantId, 'activateScheduledMembership');
     }
 
     if (mem.previousMembershipId) {

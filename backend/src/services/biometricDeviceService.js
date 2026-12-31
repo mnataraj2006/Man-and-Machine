@@ -568,7 +568,7 @@ const registerDevice = async (data, adminUser) => {
     admsSecretKey: crypto.randomBytes(24).toString('hex'),
     });
     if (deviceReservationId && resolvedTenantId) {
-      await entitlementService.commitReservation(deviceReservationId, resolvedTenantId).catch(() => {});
+      await entitlementService.commitReservation(deviceReservationId, resolvedTenantId, 'createDevice');
     }
   } catch (createErr) {
     if (deviceReservationId && resolvedTenantId) {
@@ -1015,7 +1015,7 @@ const replaceDevice = async (id, data = {}, adminUser = null, req = null) => {
       );
 
       if (typeof reservedReplacementSlot === 'string' && device.tenantId) {
-        await entitlementService.commitReservation(reservedReplacementSlot, device.tenantId).catch(() => {});
+        await entitlementService.commitReservation(reservedReplacementSlot, device.tenantId, 'replaceDevice', session ? { session } : {});
       }
       return {
         newDevice: activatedNewDevice || newDevice,
@@ -1157,7 +1157,7 @@ const toggleDeviceStatus = async (id, enable, adminUser) => {
   try {
     await device.save();
     if (toggleReservationId && device.tenantId) {
-      await entitlementService.commitReservation(toggleReservationId, device.tenantId).catch(() => {});
+      await entitlementService.commitReservation(toggleReservationId, device.tenantId, 'toggleDeviceStatus');
     }
   } catch (saveErr) {
     if (toggleReservationId && device.tenantId) {
@@ -5211,7 +5211,7 @@ const activateDevice = async (deviceId, adminUser = null) => {
   try {
     await device.save();
     if (finalizeReservationId && device.tenantId) {
-      await entitlementService.commitReservation(finalizeReservationId, device.tenantId).catch(() => {});
+      await entitlementService.commitReservation(finalizeReservationId, device.tenantId, 'finalizeDeviceOnboarding');
     }
   } catch (saveErr) {
     if (finalizeReservationId && device.tenantId) {

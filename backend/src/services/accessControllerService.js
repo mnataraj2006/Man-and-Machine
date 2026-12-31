@@ -154,7 +154,7 @@ const registerController = async (payload, adminUser) => {
       isEnabled: Boolean(isEnabled),
       status: isEnabled ? 'UNCONFIGURED' : 'DISABLED',
     });
-    if (integrationReservationId) await entitlementService.commitReservation(integrationReservationId, tenantId).catch(() => {});
+    if (integrationReservationId) await entitlementService.commitReservation(integrationReservationId, tenantId, 'createAccessController');
   } catch (createErr) {
     if (integrationReservationId) await entitlementService.releaseReservedSlot(tenantId, 'integrations', 1, { reservationId: integrationReservationId }).catch(() => {});
     throw createErr;

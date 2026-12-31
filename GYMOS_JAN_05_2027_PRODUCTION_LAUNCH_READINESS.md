@@ -72,7 +72,8 @@ Complete `GYMOS_PHYSICAL_BIOMETRIC_ACCEPTANCE_CHECKLIST.md` on live eSSL/ZKTeco 
 | Durable `QuotaReservation` lifecycle (`ACTIVE → COMMITTED / RELEASED / EXPIRED`) | `saasDurableQuotaReservations.test.js` (**4/4 PASS**) + wired across all 24 production call sites |
 | Multi-process distributed quota concurrency (2/10/50/100 reqs) | `saasPhase2BlockerClosure.test.js` (**8/8 PASS**) |
 | `QuotaReservation` `partialFilterExpression` unique index fix | `biometricDeviceDeletion.test.js` & `biometricDeviceManagement.test.js` (**PASS**) |
-| `commitReservation` retry-once + structured warning logging | Updated in `saasUsageEntitlementService.js` |
+| `commitReservation` retry-once + structured warning logging + **0 silent catches** | All 24 production call sites across 13 files audited; **0** remaining `.catch(() => {})` on `commitReservation`. `replaceDevice` commits inside MongoDB `{ session }` transaction. |
+| Latest CI checks (`53018212857` / `53018212773`) | `53018212857`: `frontend-build` **PASS (17s)**, `backend-and-bridge-tests` **IN PROGRESS**. `53018212773`: `playwright-qa` **IN PROGRESS**. |
 | Subscription suspend/reactivate P0 fix & cache invalidation | `test-phase-6-saas-billing-e2e.js` (**28/28 PASS**) |
 | `SUSPENDED` membership biometric door denial P0 fix | `test-phase-5-biometric-e2e.js` (**21/21 PASS**) |
 | Tightened offline renewal sync assertion | `membershipRenewal.test.js` (**PASS**) |

@@ -925,7 +925,7 @@ async function executeMembershipRenewal({
 
     if (typeof reservedMemberSlot === 'string' && tenantId) {
       const entitlementService = require('./saasUsageEntitlementService');
-      await entitlementService.commitReservation(reservedMemberSlot, tenantId).catch(() => {});
+      await entitlementService.commitReservation(reservedMemberSlot, tenantId, 'renewMembership');
     }
 
     // Audit log (best-effort)

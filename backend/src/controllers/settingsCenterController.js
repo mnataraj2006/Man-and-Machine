@@ -543,7 +543,7 @@ const updateStaffAccessStatus = async (req, res, next) => {
       await target.save();
       if (adminReservationId && tenantId) {
         const entitlementService = require('../services/saasUsageEntitlementService');
-        await entitlementService.commitReservation(adminReservationId, tenantId).catch(() => {});
+        await entitlementService.commitReservation(adminReservationId, tenantId, 'reactivateAdmin');
       }
     } catch (saveErr) {
       if (adminReservationId && tenantId) {
@@ -679,7 +679,7 @@ const updateStaffAccessRole = async (req, res, next) => {
       await target.save();
       if (promoteReservationId && tenantId) {
         const entitlementService = require('../services/saasUsageEntitlementService');
-        await entitlementService.commitReservation(promoteReservationId, tenantId).catch(() => {});
+        await entitlementService.commitReservation(promoteReservationId, tenantId, 'promoteAdmin');
       }
     } catch (saveErr) {
       if (promoteReservationId && tenantId) {

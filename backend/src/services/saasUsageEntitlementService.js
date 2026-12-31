@@ -1285,18 +1285,21 @@ async function assertWithinPlanLimit(tenantId, resourceKey, options = {}) {
   return { allowed: true, limit, current };
 }
 
-async function commitReservation(reservationId, tenantId = null, contextLabel = '') {
+async function commitReservation(reservationId, tenantId = null, contextLabel = '', options = {}) {
   if (!reservationId || !mongoose.Types.ObjectId.isValid(reservationId)) {
     return { committed: false, reason: 'INVALID_ID' };
   }
   const filter = { _id: new mongoose.Types.ObjectId(reservationId), status: 'ACTIVE' };
   if (tenantId) filter.tenantId = new mongoose.Types.ObjectId(tenantId);
+  const queryOpts = options && options.session
+    ? { session: options.session, returnDocument: 'after' }
+    : { returnDocument: 'after' };
 
   const attemptCommit = () =>
     QuotaReservation.findOneAndUpdate(
       filter,
       { $set: { status: 'COMMITTED', committedAt: new Date() } },
-      { returnDocument: 'after' }
+      queryOpts
     ).lean();
 
   let committed;

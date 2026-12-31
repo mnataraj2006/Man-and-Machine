@@ -1557,7 +1557,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                       });
                       if (typeof reservedMigMemberSlot === 'string') {
                         const entitlementService = require('./saasUsageEntitlementService');
-                        await entitlementService.commitReservation(reservedMigMemberSlot, tenantId).catch(() => {});
+                        await entitlementService.commitReservation(reservedMigMemberSlot, tenantId, 'migrationMemberMembership');
                       }
                     } catch (memErr) {
                       if (reservedMigMemberSlot) {
@@ -1872,7 +1872,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               });
               if (typeof reservedMigMsSlot === 'string') {
                 const entitlementService = require('./saasUsageEntitlementService');
-                await entitlementService.commitReservation(reservedMigMsSlot, tenantId).catch(() => {});
+                await entitlementService.commitReservation(reservedMigMsSlot, tenantId, 'migrationMembership');
               }
             } catch (mErr) {
               if (reservedMigMsSlot) {
@@ -2176,7 +2176,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 });
                 if (typeof reservedEmpSlot === 'string') {
                   const entitlementService = require('./saasUsageEntitlementService');
-                  await entitlementService.commitReservation(reservedEmpSlot, tenantId).catch(() => {});
+                  await entitlementService.commitReservation(reservedEmpSlot, tenantId, 'migrationEmployee');
                 }
               } catch (empCreateErr) {
                 if (reservedEmpSlot) {
@@ -2517,7 +2517,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 biometricUserId: d.biometricPin || '',
                 employmentStatus: d.employmentStatus || 'FULL_TIME',
               });
-              if (mtReservationId) await entitlementService.commitReservation(mtReservationId, tenantId).catch(() => {});
+              if (mtReservationId) await entitlementService.commitReservation(mtReservationId, tenantId, 'migrationTrainer');
             } catch (trErr) {
               await entitlementService.releaseReservedSlot(
                 tenantId,
@@ -2902,7 +2902,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               });
               txSucceeded = true;
               if (fastPathReservationId) {
-                await entitlementService.commitReservation(fastPathReservationId, tenantId).catch(() => {});
+                await entitlementService.commitReservation(fastPathReservationId, tenantId, 'migrationFastPathBatch');
               }
             } catch (txErr) {
               if (reservedFastPathSlots > 0) {

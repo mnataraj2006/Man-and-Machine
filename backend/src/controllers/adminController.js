@@ -1254,7 +1254,7 @@ const createBranch = async (req, res, next) => {
         facilities: Array.isArray(facilities) ? facilities : ['Fully Air-Conditioned Gym', 'Steam Bath', 'Clean Atmosphere', 'Bike Parking'],
         isActive: true,
       });
-      if (branchReservationId) await commitReservation(branchReservationId, tenantId).catch(() => {});
+      if (branchReservationId) await commitReservation(branchReservationId, tenantId, 'createBranch');
     } catch (createErr) {
       if (branchReservationId) await releaseReservedSlot(tenantId, 'branches', 1, { reservationId: branchReservationId }).catch(() => {});
       throw createErr;
@@ -3634,7 +3634,7 @@ const createTrainer = async (req, res, next) => {
         activationTokenExpiresAt: expiresAt,
         activationSentAt: new Date(),
       });
-      if (trainerReservationId) await commitReservation(trainerReservationId, trainerTenantId).catch(() => {});
+      if (trainerReservationId) await commitReservation(trainerReservationId, trainerTenantId, 'createTrainer');
     } catch (userErr) {
       if (trainerReservationId) await releaseReservedSlot(trainerTenantId, 'trainers', 1, { reservationId: trainerReservationId }).catch(() => {});
       throw userErr;
@@ -5989,7 +5989,7 @@ const createClientMembership = async (req, res, next) => {
       });
       if (typeof reservedMemSlot === 'string') {
         const { commitReservation } = require('../services/saasUsageEntitlementService');
-        await commitReservation(reservedMemSlot, tenantId).catch(() => {});
+        await commitReservation(reservedMemSlot, tenantId, 'assignMembership');
       }
     } catch (memCreateErr) {
       if (reservedMemSlot) {
@@ -6514,7 +6514,7 @@ const resumeClientMembership = async (req, res, next) => {
       await membership.save();
       if (typeof reservedResumeSlot === 'string') {
         const { commitReservation } = require('../services/saasUsageEntitlementService');
-        await commitReservation(reservedResumeSlot, tenantId).catch(() => {});
+        await commitReservation(reservedResumeSlot, tenantId, 'resumeMembership');
       }
     } catch (saveErr) {
       if (reservedResumeSlot) {
