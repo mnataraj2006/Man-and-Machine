@@ -64,9 +64,10 @@ class PlatformService {
     const method = (options.method || 'GET').toUpperCase();
     const cachePolicy = method === 'GET' && !options.skipCache ? resolvePlatformCachePolicy(endpoint) : null;
 
-    const execute = async () => {
+    const execute = async ({ stripSignal = false } = {}) => {
+      const fetchOptions = stripSignal ? { ...options, signal: undefined } : options;
       const response = await fetchWithStepUp(`${API_BASE_URL}/platform${endpoint}`, {
-        ...options,
+        ...fetchOptions,
         headers: { ...this.getAuthHeaders(), ...options.headers },
       });
       const data = await response.json().catch(() => ({}));
@@ -87,7 +88,9 @@ class PlatformService {
     };
 
     if (cachePolicy && FRONTEND_CACHE_POLICIES[cachePolicy]) {
-      return cachedFetch(`platform:${endpoint}`, execute, {
+      // Never bind a single caller's AbortSignal to a shared cached/deduplicated request,
+      // otherwise one caller's unmount (e.g. React StrictMode) aborts all subscribers.
+      return cachedFetch(`platform:${endpoint}`, () => execute({ stripSignal: true }), {
         policy: cachePolicy,
         forceRefresh: Boolean(options.forceRefresh),
         onUpdate: options.onUpdate,

@@ -1,4 +1,5 @@
 import { test, expect, attachTelemetry, assertRouteHealthy, TEST_USERS, API_URL } from '../../fixtures/auth.fixture';
+import { issuePlatformStepUpToken } from '../../helpers/step-up';
 
 test.describe('Authentication & Public Pages', () => {
   test('Public landing page loads with key sections, pricing, CTAs and zero JS/API errors', async ({ page }) => {
@@ -91,8 +92,11 @@ test.describe('Authentication & Public Pages', () => {
       await page.waitForURL((url) => url.pathname === '/login');
       await expect(page.getByRole('heading', { name: /Welcome back|Sign In to Your Account/i })).toBeVisible();
       await page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => {});
+      await page.waitForLoadState('domcontentloaded').catch(() => {});
       await expect(page).toHaveURL(/\/login(\/[a-z0-9-]+)?(\?.*)?$/);
-      await page.goto('/login', { waitUntil: 'domcontentloaded' });
+      if (!new URL(page.url()).pathname.startsWith('/login')) {
+        await page.goto('/login', { waitUntil: 'domcontentloaded' });
+      }
       await expect(page.getByRole('heading', { name: /Welcome back|Sign In to Your Account/i })).toBeVisible();
     };
 
@@ -163,16 +167,28 @@ test.describe('Authentication & Public Pages', () => {
     const { token: platTok } = await platLogin.json();
 
     const uniqueMfaEmail = `qa.mfa.${Date.now()}@manandmachine.test`;
+    const stepUpToken = await issuePlatformStepUpToken(request, {
+      token: platTok,
+      action: 'PLATFORM_USER_PRIVILEGE_CHANGE',
+      password: TEST_USERS.PLATFORM_OWNER.password,
+    });
     const createPlatRes = await request.post(`${API_URL}/platform/users`, {
-      headers: { Authorization: `Bearer ${platTok}` },
+      headers: {
+        Authorization: `Bearer ${platTok}`,
+        'x-step-up-token': stepUpToken,
+      },
       data: {
         name: 'QA MFA Admin',
         email: uniqueMfaEmail,
         password: 'QaPassword@123',
         role: 'PLATFORM_ADMIN',
+        reason: 'QA automated MFA verification',
       },
     });
-    expect(createPlatRes.ok()).toBeTruthy();
+    expect(
+      createPlatRes.ok(),
+      `Platform user creation failed (${createPlatRes.status()}): ${await createPlatRes.text()}`
+    ).toBeTruthy();
 
     const mfaUserLogin = await request.post(`${API_URL}/auth/login`, {
       data: { email: uniqueMfaEmail, password: 'QaPassword@123' },

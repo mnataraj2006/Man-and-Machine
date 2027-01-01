@@ -242,11 +242,23 @@ class ReportService {
             <thead><tr>${ths}</tr></thead>
             <tbody>${trs || '<tr><td colspan="' + columns.length + '" style="padding:16px;text-align:center;color:#777;">No data available for the selected period.</td></tr>'}</tbody>
           </table>
-          <script>window.onload = function() { window.print(); };</script>
         </body>
       </html>
     `);
     win.document.close();
+    const triggerPrint = () => {
+      try {
+        win.focus();
+        win.print();
+      } catch {
+        // Ignore if popup was closed before print
+      }
+    };
+    if (win.document.readyState === 'complete') {
+      setTimeout(triggerPrint, 100);
+    } else {
+      win.addEventListener('load', triggerPrint, { once: true });
+    }
   }
 }
 

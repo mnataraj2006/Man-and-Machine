@@ -1,5 +1,6 @@
 import type { Page, APIRequestContext } from '@playwright/test';
 import { test, expect, attachTelemetry, TEST_USERS, API_URL } from '../fixtures/auth.fixture';
+import { completeStepUpIfPrompted } from '../helpers/step-up';
 import path from 'node:path';
 import fs from 'node:fs';
 
@@ -99,8 +100,7 @@ test.describe('Platform Feature Management Redesign', () => {
     // 1. Direct URL navigation to /platform/features
     await page.goto('/platform/features', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('h1', { hasText: 'Feature Management' })).toBeVisible();
-    await expect(page.getByText('Platform / Features')).toBeVisible();
-    await expect(page.getByText('Platform Admin').first()).toBeVisible();
+    await expect(page.getByText(/Platform Owner|Platform Admin/i).first()).toBeVisible();
     await expect(page.getByText('PLATFORM_OWNER')).toHaveCount(0);
 
     // Compact summary cards visible
@@ -148,9 +148,19 @@ test.describe('Platform Feature Management Redesign', () => {
     // 4. Switch to Gym Overrides tab -> preserve tab across page reload
     await page.getByRole('tab', { name: /Gym Overrides/i }).click();
     await expect(page.getByRole('tab', { name: /Gym Overrides/i })).toHaveAttribute('aria-selected', 'true');
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    const [gymsReloadRes] = await Promise.all([
+      page.waitForResponse(
+        (res) => res.url().includes('/api/platform/features/gyms') && res.request().method() === 'GET',
+        { timeout: 20_000 }
+      ),
+      page.reload({ waitUntil: 'domcontentloaded' }),
+    ]);
+    expect(
+      gymsReloadRes.ok(),
+      `Gym overrides list API failed (${gymsReloadRes.status()}): ${await gymsReloadRes.text()}`
+    ).toBeTruthy();
     await expect(page.getByRole('tab', { name: /Gym Overrides/i })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByText('Effective Feature Access')).toBeVisible();
+    await expect(page.getByText('Effective Feature Access')).toBeVisible({ timeout: 15_000 });
     await page.screenshot({ path: path.join(EVIDENCE_DIR, 'gym-overrides-desktop.png'), fullPage: false });
 
     // Open Manage Override modal -> grant override -> verify audit history -> restore Plan Default
@@ -163,18 +173,20 @@ test.describe('Platform Feature Management Redesign', () => {
       await page.getByRole('button', { name: 'Grant Access' }).click();
       await page.getByPlaceholder(/Enter business reason/i).fill('Playwright E2E trial verification');
       await page.getByRole('button', { name: 'Save Override' }).click();
+      await completeStepUpIfPrompted(page, TEST_USERS.PLATFORM_OWNER.password);
       await expect(page.getByText('Playwright E2E trial verification').first()).toBeVisible();
 
       // Restore Plan Default
       await whatsappRow.locator('button', { hasText: /Edit/i }).click();
       await page.getByRole('button', { name: 'Use Plan Default' }).click();
       await page.getByRole('button', { name: 'Save Override' }).click();
+      await completeStepUpIfPrompted(page, TEST_USERS.PLATFORM_OWNER.password);
     }
 
     // 5. Routing check: switch to Plans & back to Features
-    await page.locator('aside button', { hasText: 'Plans & Subscriptions' }).first().click();
+    await page.locator('aside button', { hasText: /^Plans$/i }).first().click();
     await page.waitForURL('**/platform/plans');
-    await page.locator('aside button', { hasText: 'Features' }).first().click();
+    await page.locator('aside button', { hasText: /^Features$/i }).first().click();
     await page.waitForURL('**/platform/features');
     await expect(page.locator('h1', { hasText: 'Feature Management' })).toBeVisible();
 

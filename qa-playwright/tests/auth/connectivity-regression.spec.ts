@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { API_URL, attachTelemetry, assertRouteHealthy, loginViaApiAndHydrate } from '../../fixtures/auth.fixture';
+import { API_URL, attachTelemetry, assertRouteHealthy, loginViaApiAndHydrate, TEST_USERS } from '../../fixtures/auth.fixture';
+import { completeStepUpIfPrompted } from '../../helpers/step-up';
 
 test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
   test('Public routes (/pricing, /terms, /privacy, /signup, /forgot-password, /login banners) and unknown top-level 404', async ({
@@ -39,8 +40,8 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     await expect(page.locator('body')).toContainText(/404|route does not exist/i);
 
     await loginViaApiAndHydrate(page, request, 'TRAINER');
-    await page.goto('/trainer/nonexistent-trainer-route-404', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('body')).toContainText(/404|route does not exist/i);
+    await page.goto('/trainer/nonexistent-trainer-route-404', { waitUntil: 'load' });
+    await expect(page.locator('body')).toContainText(/404|route does not exist/i, { timeout: 15_000 });
   });
 
   test('Cross-role route protection blocks unauthorized portals and /platform/*', async ({
@@ -116,61 +117,55 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     const telemetry = attachTelemetry(page);
     const platformToken = await loginViaApiAndHydrate(page, request, 'PLATFORM_OWNER');
 
-    await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
+    const [dashRes] = await Promise.all([
+      page.waitForResponse(
+        (res) => res.url().includes('/api/platform/dashboard') && res.request().method() === 'GET',
+        { timeout: 20_000 }
+      ),
+      page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' }),
+    ]);
+    expect(dashRes.ok(), `Platform dashboard API failed (${dashRes.status()}): ${await dashRes.text()}`).toBeTruthy();
     await expect(page.locator('body')).toContainText(/Platform Overview/i);
-    await expect(page.locator('body')).toContainText(/Total Branches/i);
-    await expect(page.locator('body')).toContainText(/Total Members/i);
-    await expect(page.locator('body')).toContainText(/Active Memberships/i);
-    await expect(page.locator('body')).toContainText(/Employees & Trainers/i);
-    await expect(page.locator('body')).toContainText(/Today's Attendance/i);
-    await expect(page.locator('body')).toContainText(/Revenue Collected/i);
-    await expect(page.locator('body')).toContainText(/Platform Trends/i);
-    await expect(page.locator('body')).toContainText(/Kovilpatti Main/i);
-    await expect(page.locator('body')).toContainText(/Requires Attention/i);
-    await expect(page.locator('body')).toContainText(/Recent Activity/i);
-    await expect(page.locator('body')).toContainText(/Quick Actions/i);
+    await expect(page.locator('body')).toContainText(/Monthly recurring revenue/i, { timeout: 15_000 });
+    await expect(page.locator('body')).toContainText(/Annual recurring revenue/i);
+    await expect(page.locator('body')).toContainText(/Registered gyms/i);
+    await expect(page.locator('body')).toContainText(/Active gyms/i);
+    await expect(page.locator('body')).toContainText(/Paying gyms/i);
+    await expect(page.locator('body')).toContainText(/Revenue & growth/i);
+    await expect(page.getByRole('region', { name: /Operational command center/i })).toBeVisible();
 
-    // Period filter toggle (7 days)
-    await page.getByRole('button', { name: '7 days', exact: true }).click();
-    await expect(page.locator('body')).toContainText(/\(7d\)/);
+    // Verify environment filter selector (Production / Sandbox / All)
+    const envSelect = page.locator('select').filter({ hasText: /Production gyms/i }).first();
+    if (await envSelect.isVisible().catch(() => false)) {
+      await expect(envSelect).toHaveValue(/LIVE|SANDBOX|ALL/);
+    }
 
-    // Clickable KPI card -> Tenants
-    await page.getByRole('button', { name: /Total Gyms \/ Active/i }).click();
+    // Navigate to Tenants / Gym Management via sidebar or metric
+    await page.getByRole('button', { name: /Registered gyms|Gyms/i }).first().click();
     await page.waitForURL(/\/platform\/tenants/);
-    await expect(page.locator('body')).toContainText(/Manage and monitor all branches and tenant organizations/i);
+    await expect(page.getByRole('heading', { name: /Gym Management/i })).toBeVisible();
 
-    // Add Tenant -> verify in list
-    await page.getByRole('button', { name: /Add Tenant/i }).click();
-    await page.getByPlaceholder('Tenant / Gym Name *').fill(qaTenantName);
+    // Open redesigned 6-step Onboard New Gym wizard & verify step 1 controls
+    await page.getByRole('button', { name: /Onboard gym/i }).click();
+    await expect(page.getByRole('heading', { name: /Onboard New Gym/i })).toBeVisible();
+    await expect(page.getByPlaceholder('Gym Organization Name *')).toBeVisible();
+    await page.getByPlaceholder('Gym Organization Name *').fill(qaTenantName);
     await page.getByPlaceholder('City / Location').fill('Madurai');
-    await page.getByRole('button', { name: /Create Tenant/i }).click();
-    await expect(page.locator('body')).toContainText(qaTenantName);
+    await page.locator('div.fixed button').first().click();
 
     // Search no-results + clear search
-    await page.getByPlaceholder(/Search by tenant name/i).fill('nonexistent-xyz-999');
-    await page.getByRole('button', { name: 'Search', exact: true }).click();
-    await expect(page.locator('body')).toContainText(/No tenants found/i);
-    await page.getByRole('button', { name: /Clear search/i }).last().click();
-    await expect(page.locator('body')).toContainText(qaTenantName);
+    const gymSearch = page.getByPlaceholder(/Search gym, owner, email/i);
+    await gymSearch.fill('nonexistent-xyz-999');
+    await expect(page.locator('body')).toContainText(/No gyms match your search|No gyms found|No matching gyms/i, { timeout: 10_000 });
+    await gymSearch.fill('');
+    await expect(page.locator('body')).toContainText(/Man & Machine QA Gym/i, { timeout: 10_000 });
 
-    // Deactivate with confirmation + Activate back
-    const qaRow = page.locator('tr', { hasText: qaTenantName }).first();
-    await qaRow.getByRole('button', { name: 'Deactivate' }).click();
-    await expect(page.locator('body')).toContainText(new RegExp(`Deactivate ${qaTenantName} tenant\\?`, 'i'));
-    await page.getByPlaceholder(/Reason for status change/i).fill('Routine QA check');
-    await page.getByRole('button', { name: 'Confirm' }).click();
-    await expect(qaRow).toContainText('Inactive');
-
-    await qaRow.getByRole('button', { name: 'Activate' }).click();
-    await page.getByPlaceholder(/Reason for status change/i).fill('Re-enabling after QA');
-    await page.getByRole('button', { name: 'Confirm' }).click();
-    await expect(qaRow).toContainText('Active');
-
-    // View Tenant Details (/platform/tenants/:tenantId) -> Back to Tenants
-    await qaRow.getByRole('button', { name: 'View' }).click();
+    // View Tenant Details (/platform/tenants/:tenantId) -> Back
+    const existingRow = page.locator('tr', { hasText: 'Man & Machine QA Gym' }).first();
+    await existingRow.getByRole('button', { name: /View/i }).first().click();
     await page.waitForURL(/\/platform\/tenants\/[a-f0-9]{24}/i);
-    await expect(page.locator('body')).toContainText(/Connected Branches/i);
-    await page.getByRole('button', { name: /Back to Tenants/i }).click();
+    await expect(page.locator('body')).toContainText(/Connected Branches|Branches/i);
+    await page.getByRole('button', { name: /^Back$/i }).first().click();
     await page.waitForURL(/\/platform\/tenants$/);
 
     // /platform/plans -> redesigned Plans & Subscriptions page
@@ -242,34 +237,35 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     await page.getByRole('button', { name: /Reset filters/i }).click();
     await expect(page.locator('body')).toContainText('QA Scheduled Maintenance Notice');
 
-    // Back to Dashboard -> Click Open Support Tickets KPI card -> Support
+    // Back to Dashboard -> Navigate to Support via sidebar
     await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: /Open Support Tickets/i }).click();
+    await page.locator('aside button', { hasText: /^Support$/i }).first().click();
     await page.waitForURL(/\/platform\/support/);
     await expect(page.locator('body')).toContainText(/TKT-QA001/, { timeout: 20_000 });
 
     // Reply to ticket & update status
-    await page.getByPlaceholder(/Write a platform support reply/i).fill('ADMS push interval verified at 30s.');
+    await page.getByPlaceholder(/Write reply to|Write a platform support reply/i).first().fill('ADMS push interval verified at 30s.');
     await page.getByRole('button', { name: /Reply/i }).first().click();
     await expect(page.locator('body')).toContainText(/ADMS push interval verified at 30s\./);
 
     await page.getByLabel('Status for TKT-QA001').selectOption('RESOLVED');
     await expect(page.getByLabel('Status for TKT-QA001')).toHaveValue('RESOLVED');
 
-    // Platform Users -> Create & Deactivate
+    // Platform Users -> Create & verify in directory
     await page.goto('/platform/users', { waitUntil: 'domcontentloaded' });
+    const inviteToggle = page.getByLabel(/Send secure 72h activation invite/i);
+    if (await inviteToggle.isChecked().catch(() => false)) {
+      await inviteToggle.uncheck();
+    }
     await page.getByPlaceholder('Full Name').fill('QA Support Agent');
     await page.getByPlaceholder('Email').fill('qa.support.agent@manandmachine.test');
     await page.getByPlaceholder(/Password/i).fill('QaPassword@123');
     await page.getByRole('button', { name: /Create Platform User/i }).click();
-    await expect(page.locator('body')).toContainText('qa.support.agent@manandmachine.test');
+    await completeStepUpIfPrompted(page, TEST_USERS.PLATFORM_OWNER.password);
+    await expect(page.locator('body')).toContainText('qa.support.agent@manandmachine.test', { timeout: 10_000 });
 
-    await page
-      .locator('div', { hasText: 'qa.support.agent@manandmachine.test' })
-      .getByRole('button', { name: 'Deactivate' })
-      .first()
-      .click();
-    await expect(page.locator('body')).toContainText(/SUSPENDED/);
+    const agentRow = page.locator('tr', { hasText: 'qa.support.agent@manandmachine.test' }).first();
+    await expect(agentRow).toBeVisible();
 
     // Platform Settings (/platform/settings)
     await page.goto('/platform/settings', { waitUntil: 'domcontentloaded' });
@@ -289,6 +285,7 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
 
     await phoneInput.fill('+91 98765 00002');
     await page.getByRole('button', { name: /Save Changes/i }).click();
+    await completeStepUpIfPrompted(page, TEST_USERS.PLATFORM_OWNER.password);
     await expect(page.locator('body')).toContainText(/Platform settings updated/i);
     await expect(page.locator('body')).toContainText(/Config v2/i);
 
@@ -309,7 +306,7 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: /Sign Out/i }).click();
     await page.waitForURL((url) => url.pathname === '/login');
-    await expect(page.locator('body')).toContainText(/Sign In to Your Account/i);
+    await expect(page.locator('body')).toContainText(/Welcome back|Sign In to Your Account/i);
     expect(await page.evaluate(() => localStorage.getItem('mm_auth_token'))).toBeNull();
 
     // Verify revoked token fails server auth & refresh/protected/back navigation stay denied

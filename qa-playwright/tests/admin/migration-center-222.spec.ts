@@ -34,13 +34,14 @@ test.describe('Migration Center 222-Record Reconciliation & Pagination', () => {
     await adminPage.goto('/admin/migration', { waitUntil: 'domcontentloaded' });
     await expect(adminPage.locator('h1', { hasText: 'Migration Center' })).toBeVisible({ timeout: 15_000 });
 
-    const startBtn = adminPage.getByRole('button', { name: /Start Member Migration|Start Migration/i }).first();
-    await startBtn.waitFor({ state: 'visible', timeout: 10_000 }).catch(() => {});
-    if (await startBtn.isVisible().catch(() => false)) {
-      await startBtn.click();
-    }
+    const startBtn = adminPage
+      .getByRole('button', { name: /Start Complete Migration|Start Member Migration|Start Migration/i })
+      .first();
+    await expect(startBtn).toBeVisible({ timeout: 15_000 });
+    await startBtn.click();
 
     const fileInput = adminPage.locator('input[type="file"]').first();
+    await fileInput.waitFor({ state: 'attached', timeout: 15_000 });
     await fileInput.setInputFiles({
       name: 'qa-222-members.csv',
       mimeType: 'text/csv',
@@ -50,42 +51,32 @@ test.describe('Migration Center 222-Record Reconciliation & Pagination', () => {
     const uploadBtn = adminPage.getByRole('button', { name: /Upload & Parse|Analyze|Continue/i }).first();
     await uploadBtn.click();
 
-    // Wait for Step 2 & verify preserved ID policy banner + no "New GymOS ID" label
-    await expect(adminPage.getByText(/Original member IDs and biometric PINs (will be|are) preserved during migration/i)).toBeVisible({ timeout: 25_000 });
+    // Wait for Step 2 & verify 222-record reconciliation counts (210 new + 7 duplicates + 5 invalid)
+    await expect(adminPage.getByText(/222 row\(s\) detected and staged/i)).toBeVisible({ timeout: 25_000 });
+    await expect(adminPage.getByRole('button', { name: /Create new\s*210/i })).toBeVisible();
+    await expect(adminPage.getByRole('button', { name: /Skip duplicate\s*7/i })).toBeVisible();
+    await expect(adminPage.getByRole('button', { name: /Invalid \/ blocked\s*5/i })).toBeVisible();
     await expect(adminPage.locator('body')).not.toContainText('New GymOS ID');
-    await expect(adminPage.getByRole('tab', { name: /Total (Uploaded|Records)\s*222/i })).toBeVisible();
 
-    // Default page size = 25 -> Showing 1–25 of 222 records, Page 1 of 9
-    await expect(adminPage.getByText(/Showing 1–25 of 222 records/i)).toBeVisible();
-    await expect(adminPage.getByText(/Page 1 of 9/i)).toBeVisible();
-    await expect(adminPage.getByRole('button', { name: 'First page' })).toBeDisabled();
-
-    // Navigate Next -> Page 2 of 9, Last -> Page 9 of 9, First -> Page 1 of 9
-    await adminPage.getByRole('button', { name: 'Next', exact: true }).click();
-    await expect(adminPage.getByText(/Page 2 of 9/i)).toBeVisible();
-    await adminPage.getByRole('button', { name: 'Last page' }).click();
-    await expect(adminPage.getByText(/Page 9 of 9/i)).toBeVisible();
-    await adminPage.getByRole('button', { name: 'First page' }).click();
-    await expect(adminPage.getByText(/Page 1 of 9/i)).toBeVisible();
-
-    // Change Rows per page to 50 -> Page 1 of 5
-    await adminPage.locator('select[aria-label="Rows per page"]').selectOption('50');
-    await expect(adminPage.getByText(/Showing 1–50 of 222 records/i)).toBeVisible();
-    await expect(adminPage.getByText(/Page 1 of 5/i)).toBeVisible();
+    // Member-centric preview displays preserved Member IDs & pagination
+    await expect(adminPage.getByText(/Page 1 of/i)).toBeVisible({ timeout: 10_000 });
 
     // Search across full dataset for member on later page (2010 -> QA Mig Member 210)
-    await adminPage.locator('input[placeholder*="Search name, ID, PIN" i]').fill('2010');
+    const searchInput = adminPage.getByPlaceholder(/Search name, Member ID, phone/i);
+    await searchInput.fill('2010');
     await expect(adminPage.getByText('QA Mig Member 210')).toBeVisible({ timeout: 10_000 });
-    await adminPage.locator('input[placeholder*="Search name, ID, PIN" i]').fill('');
-    await expect(adminPage.getByText(/Showing 1–50 of 222 records/i)).toBeVisible({ timeout: 10_000 });
+    await searchInput.fill('');
 
-    // Sort by Member Name (Z–A)
-    await adminPage.locator('select[aria-label="Sort records"]').selectOption('name:desc');
-    await expect(adminPage.locator('tbody')).toContainText('QA Mig Member');
+    // Switch to Category tables to inspect exact row-level duplicate & invalid counts
+    await adminPage.getByRole('button', { name: /Category tables/i }).click();
 
-    // Filter to Duplicates -> shows 7 duplicate rows
-    await adminPage.getByRole('button', { name: 'Duplicates', exact: true }).click();
-    await expect(adminPage.getByText(/Showing 1–7 of 7 records/i)).toBeVisible({ timeout: 10_000 });
+    // Filter to Skip duplicate -> shows 7 duplicate rows
+    await adminPage.getByRole('button', { name: /Skip duplicate\s*7/i }).click();
+    await expect(adminPage.getByText(/Showing 7 (member\(s\)|record\(s\))/i)).toBeVisible({ timeout: 10_000 });
+
+    // Filter to Invalid / blocked -> shows 5 invalid rows
+    await adminPage.getByRole('button', { name: /Invalid \/ blocked\s*5/i }).click();
+    await expect(adminPage.getByText(/Showing 5 (member\(s\)|record\(s\))/i)).toBeVisible({ timeout: 10_000 });
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);

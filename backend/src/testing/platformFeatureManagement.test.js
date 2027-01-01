@@ -3,7 +3,7 @@ const http = require('http');
 const { createTestEnvironment } = require('./testEnvironment');
 const { markTestServer } = require('../scripts/testSafetyGuard');
 
-async function reqJson(port, method, path, token = null, body = null) {
+async function reqJson(port, method, path, token = null, body = null, extraHeaders = {}) {
   return new Promise((resolve, reject) => {
     const data = body ? JSON.stringify(body) : null;
     const req = http.request(
@@ -16,6 +16,7 @@ async function reqJson(port, method, path, token = null, body = null) {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...(data ? { 'Content-Length': Buffer.byteLength(data) } : {}),
+          ...extraHeaders,
         },
       },
       (res) => {
@@ -161,16 +162,36 @@ async function run() {
     assert.strictEqual(catRes.body.summary.totalPlans, plans.length);
     assert.strictEqual(catRes.body.summary.gymsWithOverrides, 0);
 
+    const getStepUpHeader = async (action, targetId = '') => {
+      const su = await reqJson(port, 'POST', '/api/platform/auth/step-up', pToken, {
+        action,
+        targetId,
+        password: 'Password123!',
+      });
+      assert.strictEqual(su.status, 200, `Step-up failed for ${action}: ${JSON.stringify(su.body)}`);
+      return { 'x-step-up-token': su.body.stepUpToken };
+    };
+
     // 3. Protected core capability cannot be disabled
-    const coreDisable = await reqJson(port, 'PATCH', '/api/platform/features/GYM_ADMINISTRATION/status', pToken, {
-      isActive: false,
-    });
+    const coreDisable = await reqJson(
+      port,
+      'PATCH',
+      '/api/platform/features/GYM_ADMINISTRATION/status',
+      pToken,
+      { isActive: false },
+      await getStepUpHeader('FEATURE_STATUS_CHANGE', 'GYM_ADMINISTRATION')
+    );
     assert.strictEqual(coreDisable.status, 400);
 
     // 4. Unimplemented feature cannot be enabled
-    const unimplEnable = await reqJson(port, 'PATCH', '/api/platform/features/DIET_MANAGEMENT/status', pToken, {
-      isActive: true,
-    });
+    const unimplEnable = await reqJson(
+      port,
+      'PATCH',
+      '/api/platform/features/DIET_MANAGEMENT/status',
+      pToken,
+      { isActive: true },
+      await getStepUpHeader('FEATURE_STATUS_CHANGE', 'DIET_MANAGEMENT')
+    );
     assert.strictEqual(unimplEnable.status, 400);
 
     // 5. Plan matrix rejects missing dependencies
@@ -237,29 +258,50 @@ async function run() {
 
     // 9. Gym overrides: require reason, enforce dependencies, grant temporary override, verify expiry & audit history
     const gym1Id = String(createdTenants[0]._id);
-    const missingReason = await reqJson(port, 'PUT', `/api/platform/features/gyms/${gym1Id}/overrides`, pToken, {
-      featureKey: 'WHATSAPP_NOTIFICATIONS',
-      mode: 'GRANT',
-      reason: '',
-    });
+    const missingReason = await reqJson(
+      port,
+      'PUT',
+      `/api/platform/features/gyms/${gym1Id}/overrides`,
+      pToken,
+      {
+        featureKey: 'WHATSAPP_NOTIFICATIONS',
+        mode: 'GRANT',
+        reason: '',
+      },
+      await getStepUpHeader('TENANT_FEATURE_OVERRIDE', gym1Id)
+    );
     assert.strictEqual(missingReason.status, 400);
 
     // Restricting protected core feature must be blocked
-    const restrictCore = await reqJson(port, 'PUT', `/api/platform/features/gyms/${gym1Id}/overrides`, pToken, {
-      featureKey: 'GYM_ADMINISTRATION',
-      mode: 'RESTRICT',
-      reason: 'Testing core protection',
-    });
+    const restrictCore = await reqJson(
+      port,
+      'PUT',
+      `/api/platform/features/gyms/${gym1Id}/overrides`,
+      pToken,
+      {
+        featureKey: 'GYM_ADMINISTRATION',
+        mode: 'RESTRICT',
+        reason: 'Testing core protection',
+      },
+      await getStepUpHeader('TENANT_FEATURE_OVERRIDE', gym1Id)
+    );
     assert.strictEqual(restrictCore.status, 400);
 
     // Grant WHATSAPP_NOTIFICATIONS temporarily (future expiry)
     const futureExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const grantRes = await reqJson(port, 'PUT', `/api/platform/features/gyms/${gym1Id}/overrides`, pToken, {
-      featureKey: 'WHATSAPP_NOTIFICATIONS',
-      mode: 'GRANT',
-      reason: 'Promotional trial',
-      expiresAt: futureExpiry,
-    });
+    const grantRes = await reqJson(
+      port,
+      'PUT',
+      `/api/platform/features/gyms/${gym1Id}/overrides`,
+      pToken,
+      {
+        featureKey: 'WHATSAPP_NOTIFICATIONS',
+        mode: 'GRANT',
+        reason: 'Promotional trial',
+        expiresAt: futureExpiry,
+      },
+      await getStepUpHeader('TENANT_FEATURE_OVERRIDE', gym1Id)
+    );
     assert.strictEqual(grantRes.status, 200);
     const whatsappRow = grantRes.body.features.find((f) => f.key === 'WHATSAPP_NOTIFICATIONS');
     assert.strictEqual(whatsappRow.effectiveEnabled, true);
@@ -279,20 +321,34 @@ async function run() {
     assert.ok(!entExpired.features.includes('WHATSAPP_NOTIFICATIONS'), 'Expired override must stop applying immediately');
 
     // Restore plan default & verify audit history is preserved
-    const restoreRes = await reqJson(port, 'PUT', `/api/platform/features/gyms/${gym1Id}/overrides`, pToken, {
-      featureKey: 'WHATSAPP_NOTIFICATIONS',
-      mode: 'PLAN_DEFAULT',
-      reason: 'Restoring plan default',
-    });
+    const restoreRes = await reqJson(
+      port,
+      'PUT',
+      `/api/platform/features/gyms/${gym1Id}/overrides`,
+      pToken,
+      {
+        featureKey: 'WHATSAPP_NOTIFICATIONS',
+        mode: 'PLAN_DEFAULT',
+        reason: 'Restoring plan default',
+      },
+      await getStepUpHeader('TENANT_FEATURE_OVERRIDE', gym1Id)
+    );
     assert.strictEqual(restoreRes.status, 200);
     assert.strictEqual(restoreRes.body.history.length, 2);
 
     // Suspended tenant cannot bypass suspension via active GRANT override
-    await reqJson(port, 'PUT', `/api/platform/features/gyms/${gym1Id}/overrides`, pToken, {
-      featureKey: 'WHATSAPP_NOTIFICATIONS',
-      mode: 'GRANT',
-      reason: 'Complimentary access before suspension check',
-    });
+    await reqJson(
+      port,
+      'PUT',
+      `/api/platform/features/gyms/${gym1Id}/overrides`,
+      pToken,
+      {
+        featureKey: 'WHATSAPP_NOTIFICATIONS',
+        mode: 'GRANT',
+        reason: 'Complimentary access before suspension check',
+      },
+      await getStepUpHeader('TENANT_FEATURE_OVERRIDE', gym1Id)
+    );
     await Tenant.updateOne({ _id: gym1Id }, { $set: { status: 'SUSPENDED' } });
     entitlementService.invalidateEntitlementCache(gym1Id);
     const entSuspended = await entitlementService.getTenantEntitlements(gym1Id, { bypassCache: true });

@@ -1,4 +1,9 @@
 import { test, expect, API_URL } from '../../fixtures/auth.fixture';
+import {
+  openRegisterMemberModal,
+  getRegisterSubmitButton,
+  setAssignMembershipNow,
+} from '../../helpers/registration';
 
 test.describe('Admin Business Workflows (CRUD & Persistence)', () => {
   test('Gym Configuration loads and renders branding & identity controls cleanly', async ({ adminPage }) => {
@@ -14,29 +19,32 @@ test.describe('Admin Business Workflows (CRUD & Persistence)', () => {
 
     await adminPage.goto('/admin/clients', { waitUntil: 'load' });
     await expect(adminPage.locator('h1', { hasText: 'Members' }).first()).toBeVisible({ timeout: 15_000 });
-    const addClientBtn = adminPage.getByRole('button', { name: /add.*(client|member)/i }).first();
-    await expect(addClientBtn).toBeVisible();
-    await addClientBtn.click();
+    const dialog = await openRegisterMemberModal(adminPage);
 
-    const nameField = adminPage.locator('input[placeholder*="Karthik" i]').first();
+    const nameField = dialog.locator('input[placeholder*="Karthik" i]').first();
     await expect(nameField).toBeVisible();
     await nameField.fill(clientName);
-    await adminPage.locator('input[type="tel"]').first().fill(clientPhone);
+    await dialog.locator('input[type="tel"]').first().fill(clientPhone);
 
-    const assignCheckbox = adminPage.locator('label', { hasText: /assign membership & record payment now/i }).locator('input[type="checkbox"]');
-    if (await assignCheckbox.isVisible().catch(() => false)) {
-      if (await assignCheckbox.isChecked()) {
-        await assignCheckbox.uncheck();
-      }
-    }
+    await setAssignMembershipNow(dialog, false);
 
-    const submitBtn = adminPage.getByRole('button', { name: /^register client$/i }).last();
+    const submitBtn = getRegisterSubmitButton(dialog).last();
     await expect(submitBtn).toBeEnabled();
-    await submitBtn.click();
+    const [createRes] = await Promise.all([
+      adminPage.waitForResponse(
+        (res) => res.url().includes('/api/admin/clients') && res.request().method() === 'POST',
+        { timeout: 15_000 }
+      ),
+      submitBtn.click(),
+    ]);
+    expect(
+      createRes.status(),
+      `Walk-in client registration failed: ${await createRes.text()}`
+    ).toBe(201);
 
-    await expect(adminPage.locator('body')).toContainText(/registration complete|client registered|created/i, { timeout: 15_000 });
+    await expect(dialog.getByRole('heading', { name: /Member Registered/i })).toBeVisible({ timeout: 15_000 });
 
-    const doneBtn = adminPage.getByRole('button', { name: /^done/i }).first();
+    const doneBtn = dialog.getByRole('button', { name: /^done/i }).first();
     if (await doneBtn.isVisible().catch(() => false)) {
       await doneBtn.click();
     }
@@ -44,8 +52,7 @@ test.describe('Admin Business Workflows (CRUD & Persistence)', () => {
     await adminPage.reload({ waitUntil: 'domcontentloaded' });
     const searchInput = adminPage.locator('input[placeholder*="Search" i]').first();
     await searchInput.fill(clientName);
-    await adminPage.waitForTimeout(500);
-    await expect(adminPage.locator('body')).toContainText(clientName);
+    await expect(adminPage.locator('body')).toContainText(clientName, { timeout: 15_000 });
   });
 
   test('Membership lifecycle: create, pause, resume, and cancel via Admin API + UI verification', async ({
