@@ -23,12 +23,21 @@ const assertVariables = (variables = {}, expected = []) => {
 const sendQueuedMessage = async (messageId) => {
   const message = await WhatsAppMessage.findById(messageId);
   if (!message || !['QUEUED', 'FAILED'].includes(message.status)) return;
+  const entitlementService = require('./saasUsageEntitlementService');
+  const releaseOnFail = async () => {
+    if (message.tenantId) {
+      await entitlementService.releaseReservedSlot(message.tenantId, 'whatsapp', 1).catch(() => {});
+    }
+  };
   if (!configured()) {
-    message.status = 'FAILED'; message.failedAt = new Date(); message.failureReason = 'WhatsApp is not configured.'; await message.save(); return;
+    message.status = 'FAILED'; message.failedAt = new Date(); message.failureReason = 'WhatsApp is not configured.'; await message.save();
+    await releaseOnFail();
+    return;
   }
   message.status = 'SENDING'; message.failureReason = ''; await message.save();
   try {
-    const template = message.templateId ? await WhatsAppTemplate.findById(message.templateId) : null;
+    const templateQuery = { _id: message.templateId, ...(message.tenantId ? { tenantId: message.tenantId } : {}) };
+    const template = message.templateId ? await WhatsAppTemplate.findOne(templateQuery) : null;
     if (!template || template.status !== 'APPROVED') throw new Error('An approved WhatsApp template is required.');
     assertVariables(message.variables, template.variables);
     const parameters = template.variables.map((key) => ({ type: 'text', text: String(message.variables[key]).slice(0, 1024) }));
@@ -37,6 +46,7 @@ const sendQueuedMessage = async (messageId) => {
     message.status = 'SENT'; message.sentAt = new Date(); message.providerMessageId = result?.messages?.[0]?.id || ''; await message.save();
   } catch (error) {
     message.status = 'FAILED'; message.failedAt = new Date(); message.failureReason = String(error.message || 'Unable to send message').slice(0, 500); await message.save();
+    await releaseOnFail();
   }
 };
 
@@ -47,19 +57,43 @@ const queueTemplateMessage = async ({ clientId = null, branchId = null, tenantId
     const br = await Branch.findById(branchId).select('tenantId').lean();
     resolvedTenantId = br?.tenantId || null;
   }
-  if (resolvedTenantId) {
-    const entitlementService = require('./saasUsageEntitlementService');
-    await entitlementService.assertFeatureEntitled(resolvedTenantId, 'WHATSAPP_NOTIFICATIONS');
-    await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'whatsapp', { increment: true });
+  if (!resolvedTenantId) {
+    const err = new Error('Forbidden: tenant context is required for WhatsApp messages.');
+    err.statusCode = 403;
+    throw err;
   }
+
+  // Validate inputs & template BEFORE reserving monthly WhatsApp quota
   const normalized = normalizeIndianPhone(phoneNumber);
   if (!normalized) throw new Error('A valid Indian WhatsApp number is required.');
-  const template = await WhatsAppTemplate.findOne({ name: String(templateName).toLowerCase() });
+  const template = await WhatsAppTemplate.findOne({ tenantId: resolvedTenantId, name: String(templateName).toLowerCase() });
   if (!template) throw new Error(`WhatsApp template '${templateName}' does not exist.`);
   assertVariables(variables, template.variables);
+
+  if (eventKey) {
+    const existing = await WhatsAppMessage.findOne({ tenantId: resolvedTenantId, eventKey });
+    if (existing) return existing;
+  }
+
+  const entitlementService = require('./saasUsageEntitlementService');
+  await entitlementService.assertFeatureEntitled(resolvedTenantId, 'WHATSAPP_NOTIFICATIONS');
+  const waRes = await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'whatsapp', { increment: true });
+  const waReservationId = waRes?.reservationId || null;
+
   let message;
-  try { message = await WhatsAppMessage.create({ clientId, branchId, phoneNumber: normalized, templateId: template._id, templateName: template.name, messageType, variables, triggeredBy, eventKey }); }
-  catch (err) { if (err.code === 11000 && eventKey) return WhatsAppMessage.findOne({ eventKey }); throw err; }
+  try {
+    message = await WhatsAppMessage.create({ tenantId: resolvedTenantId, clientId, branchId, phoneNumber: normalized, templateId: template._id, templateName: template.name, messageType, variables, triggeredBy, eventKey });
+    if (waReservationId) await entitlementService.commitReservation(waReservationId, resolvedTenantId, 'sendWhatsApp');
+  } catch (err) {
+    await entitlementService.releaseReservedSlot(
+      resolvedTenantId,
+      'whatsapp',
+      1,
+      waReservationId ? { reservationId: waReservationId } : {}
+    ).catch(() => {});
+    if (err.code === 11000 && eventKey) return WhatsAppMessage.findOne({ tenantId: resolvedTenantId, eventKey });
+    throw err;
+  }
   setImmediate(() => sendQueuedMessage(message._id));
   return message;
 };

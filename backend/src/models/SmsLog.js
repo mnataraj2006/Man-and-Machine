@@ -113,7 +113,7 @@ const smsLogSchema = new mongoose.Schema(
 
 smsLogSchema.index({ createdAt: -1 });
 smsLogSchema.index(
-  { eventKey: 1 },
+  { tenantId: 1, eventKey: 1 },
   { unique: true, partialFilterExpression: { eventKey: { $type: 'string' } } }
 );
 

@@ -572,14 +572,29 @@ const saveTenantBrandAsset = async (tenantId, assetType, fileBuffer, adminUser =
   fs.mkdirSync(tenantDir, { recursive: true });
   const filename = `${assetType}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.webp`;
   const targetPath = path.join(tenantDir, filename);
-  fs.writeFileSync(targetPath, processed);
+
+  const tenantStorageService = require('./tenantStorageService');
+  const reservedBytes = processed.length;
+  await tenantStorageService.reserveTenantStorageBytes(tenant._id, reservedBytes);
+  try {
+    fs.writeFileSync(targetPath, processed);
+  } catch (writeErr) {
+    await tenantStorageService.releaseTenantStorageBytes(tenant._id, reservedBytes).catch(() => {});
+    throw writeErr;
+  }
 
   const publicUrl = `/api/auth/tenant-asset/${tenant.slug}/${filename}`;
   if (assetType === 'logo') tenant.logoUrl = publicUrl;
   else tenant.faviconUrl = publicUrl;
 
   pushAuditLog(tenant, 'branding', `Uploaded tenant ${assetType}`, adminUser?._id);
-  await tenant.save();
+  try {
+    await tenant.save();
+  } catch (saveErr) {
+    try { fs.unlinkSync(targetPath); } catch { /* ignore */ }
+    await tenantStorageService.releaseTenantStorageBytes(tenant._id, reservedBytes).catch(() => {});
+    throw saveErr;
+  }
 
   return { assetUrl: publicUrl, tenant: sanitizeTenantForAdmin(tenant) };
 };

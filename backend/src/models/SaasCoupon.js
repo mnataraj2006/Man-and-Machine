@@ -65,7 +65,7 @@ const saasCouponRedemptionSchema = new mongoose.Schema(
 );
 
 saasCouponRedemptionSchema.index(
-  { couponId: 1, idempotencyKey: 1 },
+  { couponId: 1, tenantId: 1, idempotencyKey: 1 },
   { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string', $gt: '' } } }
 );
 

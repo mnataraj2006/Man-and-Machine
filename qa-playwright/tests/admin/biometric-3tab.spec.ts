@@ -1,11 +1,12 @@
 import { test, expect } from '../../fixtures/auth.fixture';
+import { BIOMETRIC_PRIMARY_TABS } from '../../helpers/navigation';
 import path from 'node:path';
 import fs from 'node:fs';
 
 const shotDir = path.resolve(__dirname, '../../artifacts/biometric-3tab');
 
-test.describe('Biometric Devices 3-Tab Simplification Verification', () => {
-  test('renders exactly 3 primary tabs, working sub-views, View Attendance, and legacy deep links', async ({ adminPage }) => {
+test.describe('Biometric Devices Primary Navigation Verification', () => {
+  test('renders 4 approved primary tabs (including Command Center), working sub-views, View Attendance, and legacy deep links', async ({ adminPage }) => {
     test.setTimeout(120_000);
     fs.mkdirSync(shotDir, { recursive: true });
     await adminPage.setViewportSize({ width: 1440, height: 900 });
@@ -16,17 +17,21 @@ test.describe('Biometric Devices 3-Tab Simplification Verification', () => {
     await adminPage.goto('/admin/biometric', { waitUntil: 'domcontentloaded' });
     await adminPage.waitForLoadState('networkidle');
 
-    // Verify exactly 3 primary tabs inside nav[aria-label="Biometric sections"]
+    // Verify approved primary tabs inside nav[aria-label="Biometric sections"]
     const navButtons = adminPage.locator('nav[aria-label="Biometric sections"] button');
-    await expect(navButtons).toHaveCount(3);
-    await expect(navButtons.nth(0)).toContainText('Devices');
-    await expect(navButtons.nth(1)).toContainText('Users & Enrollment');
-    await expect(navButtons.nth(2)).toContainText('Diagnostics');
+    await expect(navButtons).toHaveCount(BIOMETRIC_PRIMARY_TABS.length);
+    for (let i = 0; i < BIOMETRIC_PRIMARY_TABS.length; i++) {
+      await expect(navButtons.nth(i)).toContainText(BIOMETRIC_PRIMARY_TABS[i].labelPattern);
+    }
     await expect(adminPage.getByRole('button', { name: /View Attendance/i })).toBeVisible();
     await adminPage.screenshot({ path: path.join(shotDir, '01-devices-tab-dark.png') });
 
-    // Tab 2: Users & Enrollment
+    // Tab 2: Command Center
     await navButtons.nth(1).click();
+    await expect(navButtons.nth(1)).toHaveAttribute('aria-current', 'page');
+
+    // Tab 3: Users & Enrollment
+    await navButtons.nth(2).click();
     await expect(adminPage.getByRole('button', { name: /Enrollments & Mappings/i })).toBeVisible();
     await expect(adminPage.getByRole('button', { name: /Physical Device Users/i })).toBeVisible();
     await adminPage.screenshot({ path: path.join(shotDir, '02-users-enrollment-tab-dark.png') });
@@ -36,8 +41,8 @@ test.describe('Biometric Devices 3-Tab Simplification Verification', () => {
     await adminPage.waitForTimeout(300);
     await expect(adminPage.getByText(/Physical Device User Inventory/i)).toBeVisible();
 
-    // Tab 3: Diagnostics
-    await navButtons.nth(2).click();
+    // Tab 4: Diagnostics
+    await navButtons.nth(3).click();
     await expect(adminPage.getByRole('button', { name: /Health & Bridge/i })).toBeVisible();
     await expect(adminPage.getByRole('button', { name: /Failed Deletions/i })).toBeVisible();
     await adminPage.screenshot({ path: path.join(shotDir, '03-diagnostics-tab-dark.png') });
@@ -45,17 +50,17 @@ test.describe('Biometric Devices 3-Tab Simplification Verification', () => {
     // Switch to Failed Deletions sub-view
     await adminPage.getByRole('button', { name: /Failed Deletions/i }).click();
     await adminPage.waitForTimeout(300);
-    await expect(adminPage.getByText(/Failed & Incomplete Employee Biometric Deletions/i)).toBeVisible();
+    await expect(adminPage.getByRole('heading', { name: /Failed & Incomplete( Employee)? Biometric Deletions/i })).toBeVisible();
 
     // Legacy deep links backward compatibility
     await adminPage.goto('/admin/biometric?tab=device-users', { waitUntil: 'networkidle' });
     await expect(adminPage.getByText(/Physical Device User Inventory/i)).toBeVisible();
 
     await adminPage.goto('/admin/biometric?tab=failed-deletions', { waitUntil: 'networkidle' });
-    await expect(adminPage.getByText(/Failed & Incomplete Employee Biometric Deletions/i)).toBeVisible();
+    await expect(adminPage.getByRole('heading', { name: /Failed & Incomplete( Employee)? Biometric Deletions/i })).toBeVisible();
 
     await adminPage.goto('/admin/biometric?tab=access-control', { waitUntil: 'networkidle' });
-    await expect(adminPage.locator('nav[aria-label="Biometric sections"] button').nth(2)).toHaveAttribute('aria-current', 'page');
+    await expect(adminPage.locator('nav[aria-label="Biometric sections"] button').nth(3)).toHaveAttribute('aria-current', 'page');
 
     // View Attendance button navigates to /admin/attendance
     await adminPage.goto('/admin/biometric', { waitUntil: 'networkidle' });

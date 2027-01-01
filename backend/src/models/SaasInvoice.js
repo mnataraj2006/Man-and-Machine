@@ -39,7 +39,7 @@ const saasInvoiceSchema = new mongoose.Schema(
     },
     billingInterval: {
       type: String,
-      enum: ['MONTHLY', 'QUARTERLY', 'ANNUAL'],
+      enum: ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL'],
       default: 'MONTHLY',
     },
     periodStart: { type: Date, required: true },

@@ -125,7 +125,7 @@ const attendanceNotificationSchema = new mongoose.Schema(
 
 attendanceNotificationSchema.index({ branchId: 1, eventTime: -1 });
 attendanceNotificationSchema.index(
-  { rawEventReference: 1 },
+  { tenantId: 1, rawEventReference: 1 },
   { unique: true, partialFilterExpression: { rawEventReference: { $type: 'string' } } }
 );
 

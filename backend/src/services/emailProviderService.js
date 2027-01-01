@@ -377,12 +377,18 @@ const testSmtpConnection = async (dbSmtp = {}) => {
 };
 
 const processEmailDeliveryReceipt = async ({
+  tenantId,
   providerMessageId,
   status,
   providerResponse = '',
   failureReason = '',
 }) => {
   if (!providerMessageId) return null;
+  if (!tenantId) {
+    const err = new Error('Forbidden: tenant context is required for email delivery receipt processing.');
+    err.statusCode = 403;
+    throw err;
+  }
   const normalized = String(status || '').toUpperCase();
   if (!['DELIVERED', 'FAILED'].includes(normalized)) return null;
 
@@ -397,7 +403,7 @@ const processEmailDeliveryReceipt = async ({
   }
 
   return EmailLog.findOneAndUpdate(
-    { providerMessageId: String(providerMessageId) },
+    { tenantId, providerMessageId: String(providerMessageId) },
     { $set: update },
     { returnDocument: 'after' }
   );

@@ -1521,23 +1521,56 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                       d.membershipDuration ||
                       Math.max(1, Math.round((resolvedExpiryDate.getTime() - resolvedStartDate.getTime()) / 86400000) || resolvedPlan.durationDays || 30);
                     const fin = buildMigratedMembershipFinancials(d, resolvedPlan, { defaultPaidToAmount: false });
-                    const createdMem = await Membership.create({
-                      tenantId,
-                      branchId: targetProfile.branchId || destBranchId,
-                      clientProfileId: targetProfile._id,
-                      userId: targetProfile.userId || null,
-                      planId: resolvedPlan._id,
-                      planName: resolvedPlanName,
-                      startDate: resolvedStartDate,
-                      expiryDate: resolvedExpiryDate,
-                      durationDays: memDuration,
-                      status: memStatus,
-                      trainerId: recordTrainerUserId || null,
-                      trainingPreference: recordTrainerUserId ? 'PERSONAL_TRAINER' : 'SELF_TRAINED',
-                      paymentMethod: d.paymentMethod || 'CASH',
-                      ...(memIdempotencyKey ? { idempotencyKey: memIdempotencyKey } : {}),
-                      ...fin,
-                    });
+                    let reservedMigMemberSlot = false;
+                    if (memStatus === 'ACTIVE' && resolvedExpiryDate > new Date()) {
+                      const alreadyActive = await Membership.exists({
+                        tenantId,
+                        clientProfileId: targetProfile._id,
+                        status: 'ACTIVE',
+                        expiryDate: { $gt: new Date() },
+                        'reversal.isReversed': { $ne: true },
+                      });
+                      if (!alreadyActive) {
+                        const entitlementService = require('./saasUsageEntitlementService');
+                        const mmRes = await entitlementService.assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
+                        reservedMigMemberSlot = mmRes?.reservationId || true;
+                      }
+                    }
+                    let createdMem;
+                    try {
+                      createdMem = await Membership.create({
+                        tenantId,
+                        branchId: targetProfile.branchId || destBranchId,
+                        clientProfileId: targetProfile._id,
+                        userId: targetProfile.userId || null,
+                        planId: resolvedPlan._id,
+                        planName: resolvedPlanName,
+                        startDate: resolvedStartDate,
+                        expiryDate: resolvedExpiryDate,
+                        durationDays: memDuration,
+                        status: memStatus,
+                        trainerId: recordTrainerUserId || null,
+                        trainingPreference: recordTrainerUserId ? 'PERSONAL_TRAINER' : 'SELF_TRAINED',
+                        paymentMethod: d.paymentMethod || 'CASH',
+                        ...(memIdempotencyKey ? { idempotencyKey: memIdempotencyKey } : {}),
+                        ...fin,
+                      });
+                      if (typeof reservedMigMemberSlot === 'string') {
+                        const entitlementService = require('./saasUsageEntitlementService');
+                        await entitlementService.commitReservation(reservedMigMemberSlot, tenantId, 'migrationMemberMembership');
+                      }
+                    } catch (memErr) {
+                      if (reservedMigMemberSlot) {
+                        const entitlementService = require('./saasUsageEntitlementService');
+                        await entitlementService.releaseReservedSlot(
+                          tenantId,
+                          'activeMembers',
+                          1,
+                          typeof reservedMigMemberSlot === 'string' ? { reservationId: reservedMigMemberSlot } : {}
+                        ).catch(() => {});
+                      }
+                      throw memErr;
+                    }
                     rec.previousSnapshot = {
                       ...(rec.previousSnapshot || {}),
                       createdMembershipId: createdMem._id,
@@ -1800,26 +1833,59 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 : [];
 
             const fin = buildMigratedMembershipFinancials(d, plan, { defaultPaidToAmount: true });
-            const m = await Membership.create({
-              tenantId,
-              branchId: profile.branchId || destBranchId,
-              clientProfileId: profile._id,
-              userId: profile.userId || null,
-              planId: plan?._id || null,
-              planName: resolvedPlanName,
-              startDate: d.startDate,
-              expiryDate: d.expiryDate,
-              durationDays: computedDurationDays,
-              status,
-              eligibilityStatus: evalStatus.eligibilityStatus,
-              sourceMembershipId,
-              sourceMemberId: String(d.memberRef || d.legacyMemberId || profile.legacyMemberId || profile.clientId || '').trim(),
-              sourcePlatform: String(session.sourcePlatform || session.config?.sourcePlatform || '').trim(),
-              migrationSessionId: session._id,
-              ...(freezeHistory.length > 0 ? { freezeHistory } : {}),
-              ...(memIdempotencyKey ? { idempotencyKey: memIdempotencyKey } : {}),
-              ...fin,
-            });
+            let reservedMigMsSlot = false;
+            if (status === 'ACTIVE' && d.expiryDate && new Date(d.expiryDate) > new Date()) {
+              const alreadyActive = await Membership.exists({
+                tenantId,
+                clientProfileId: profile._id,
+                status: 'ACTIVE',
+                expiryDate: { $gt: new Date() },
+                'reversal.isReversed': { $ne: true },
+              });
+              if (!alreadyActive) {
+                const entitlementService = require('./saasUsageEntitlementService');
+                const msRes = await entitlementService.assertWithinPlanLimit(tenantId, 'activeMembers', { increment: true });
+                reservedMigMsSlot = msRes?.reservationId || true;
+              }
+            }
+            let m;
+            try {
+              m = await Membership.create({
+                tenantId,
+                branchId: profile.branchId || destBranchId,
+                clientProfileId: profile._id,
+                userId: profile.userId || null,
+                planId: plan?._id || null,
+                planName: resolvedPlanName,
+                startDate: d.startDate,
+                expiryDate: d.expiryDate,
+                durationDays: computedDurationDays,
+                status,
+                eligibilityStatus: evalStatus.eligibilityStatus,
+                sourceMembershipId,
+                sourceMemberId: String(d.memberRef || d.legacyMemberId || profile.legacyMemberId || profile.clientId || '').trim(),
+                sourcePlatform: String(session.sourcePlatform || session.config?.sourcePlatform || '').trim(),
+                migrationSessionId: session._id,
+                ...(freezeHistory.length > 0 ? { freezeHistory } : {}),
+                ...(memIdempotencyKey ? { idempotencyKey: memIdempotencyKey } : {}),
+                ...fin,
+              });
+              if (typeof reservedMigMsSlot === 'string') {
+                const entitlementService = require('./saasUsageEntitlementService');
+                await entitlementService.commitReservation(reservedMigMsSlot, tenantId, 'migrationMembership');
+              }
+            } catch (mErr) {
+              if (reservedMigMsSlot) {
+                const entitlementService = require('./saasUsageEntitlementService');
+                await entitlementService.releaseReservedSlot(
+                  tenantId,
+                  'activeMembers',
+                  1,
+                  typeof reservedMigMsSlot === 'string' ? { reservationId: reservedMigMsSlot } : {}
+                ).catch(() => {});
+              }
+              throw mErr;
+            }
             rec.createdTargetModel = 'Membership';
             rec.createdTargetId = m._id;
             affectedMembershipClientIds.add(String(profile._id));
@@ -2068,39 +2134,62 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               if (!assignedEmpId) {
                 assignedEmpId = await employeeService.getNextEmployeeId({ tenantId });
               }
-              emp = await Employee.create({
-                tenantId,
-                branchId: targetBranchId,
-                employeeId: assignedEmpId,
-                legacyEmployeeId: rawLegacyEmpId,
-                fullName: d.fullName,
-                phone: String(d.phone || '').trim(),
-                email: d.email || '',
-                gender: d.gender || '',
-                dateOfBirth: d.dateOfBirth ? new Date(d.dateOfBirth) : null,
-                address: d.address || '',
-                department: mappedDepartment,
-                designation: mappedDesignation,
-                joiningDate: d.joiningDate ? new Date(d.joiningDate) : new Date(),
-                employmentType: empType,
-                employmentStatus: empStatus,
-                exitDate: d.exitDate && INACTIVE_STATUSES.includes(empStatus) ? new Date(d.exitDate) : null,
-                biometricConfigMode: staffBioMode === 'IMPORT_ONLY' ? 'CONFIGURE_LATER' : staffBioMode,
-                ...(staffBioMode === 'IMPORT_ONLY' && d.biometricPin
-                  ? { migrationMetadata: { sourceBiometricPin: String(d.biometricPin).trim() } }
-                  : {}),
-                createdBy: actorUserId || null,
-                updatedBy: actorUserId || null,
-                statusHistory: [
-                  {
-                    action: 'CREATED',
-                    fromStatus: '',
-                    toStatus: empStatus,
-                    actorUserId: actorUserId || null,
-                    reason: `Imported via Staff Migration (${session.name})`,
-                  },
-                ],
-              });
+              let reservedEmpSlot = false;
+              if (empStatus === 'ACTIVE') {
+                const entitlementService = require('./saasUsageEntitlementService');
+                const meRes = await entitlementService.assertWithinPlanLimit(tenantId, 'employees', { increment: true });
+                reservedEmpSlot = meRes?.reservationId || true;
+              }
+              try {
+                emp = await Employee.create({
+                  tenantId,
+                  branchId: targetBranchId,
+                  employeeId: assignedEmpId,
+                  legacyEmployeeId: rawLegacyEmpId,
+                  fullName: d.fullName,
+                  phone: String(d.phone || '').trim(),
+                  email: d.email || '',
+                  gender: d.gender || '',
+                  dateOfBirth: d.dateOfBirth ? new Date(d.dateOfBirth) : null,
+                  address: d.address || '',
+                  department: mappedDepartment,
+                  designation: mappedDesignation,
+                  joiningDate: d.joiningDate ? new Date(d.joiningDate) : new Date(),
+                  employmentType: empType,
+                  employmentStatus: empStatus,
+                  exitDate: d.exitDate && INACTIVE_STATUSES.includes(empStatus) ? new Date(d.exitDate) : null,
+                  biometricConfigMode: staffBioMode === 'IMPORT_ONLY' ? 'CONFIGURE_LATER' : staffBioMode,
+                  ...(staffBioMode === 'IMPORT_ONLY' && d.biometricPin
+                    ? { migrationMetadata: { sourceBiometricPin: String(d.biometricPin).trim() } }
+                    : {}),
+                  createdBy: actorUserId || null,
+                  updatedBy: actorUserId || null,
+                  statusHistory: [
+                    {
+                      action: 'CREATED',
+                      fromStatus: '',
+                      toStatus: empStatus,
+                      actorUserId: actorUserId || null,
+                      reason: `Imported via Staff Migration (${session.name})`,
+                    },
+                  ],
+                });
+                if (typeof reservedEmpSlot === 'string') {
+                  const entitlementService = require('./saasUsageEntitlementService');
+                  await entitlementService.commitReservation(reservedEmpSlot, tenantId, 'migrationEmployee');
+                }
+              } catch (empCreateErr) {
+                if (reservedEmpSlot) {
+                  const entitlementService = require('./saasUsageEntitlementService');
+                  await entitlementService.releaseReservedSlot(
+                    tenantId,
+                    'employees',
+                    1,
+                    typeof reservedEmpSlot === 'string' ? { reservationId: reservedEmpSlot } : {}
+                  ).catch(() => {});
+                }
+                throw empCreateErr;
+              }
             }
 
             if (emp) {
@@ -2406,23 +2495,38 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             // Do not import passwords; create PENDING_ACTIVATION user + TrainerProfile
             const existingUser = await User.findOne({ email: d.email }).lean();
             if (existingUser) throw new Error(`Trainer email "${d.email}" already exists.`);
-            const u = await User.create({
-              tenantId,
-              branchId: destBranchId,
-              name: d.fullName,
-              email: d.email,
-              phone: d.phone,
-              password: crypto.randomBytes(24).toString('hex'),
-              role: 'TRAINER',
-              status: 'PENDING_ACTIVATION',
-            });
-            const tp = await TrainerProfile.create({
-              tenantId,
-              branchId: destBranchId,
-              userId: u._id,
-              biometricUserId: d.biometricPin || '',
-              employmentStatus: d.employmentStatus || 'FULL_TIME',
-            });
+            const entitlementService = require('./saasUsageEntitlementService');
+            const mtRes = await entitlementService.assertWithinPlanLimit(tenantId, 'trainers', { increment: true });
+            const mtReservationId = mtRes?.reservationId || null;
+            let tp;
+            try {
+              const u = await User.create({
+                tenantId,
+                branchId: destBranchId,
+                name: d.fullName,
+                email: d.email,
+                phone: d.phone,
+                password: crypto.randomBytes(24).toString('hex'),
+                role: 'TRAINER',
+                status: 'PENDING_ACTIVATION',
+              });
+              tp = await TrainerProfile.create({
+                tenantId,
+                branchId: destBranchId,
+                userId: u._id,
+                biometricUserId: d.biometricPin || '',
+                employmentStatus: d.employmentStatus || 'FULL_TIME',
+              });
+              if (mtReservationId) await entitlementService.commitReservation(mtReservationId, tenantId, 'migrationTrainer');
+            } catch (trErr) {
+              await entitlementService.releaseReservedSlot(
+                tenantId,
+                'trainers',
+                1,
+                mtReservationId ? { reservationId: mtReservationId } : {}
+              ).catch(() => {});
+              throw trErr;
+            }
             rec.createdTargetModel = 'TrainerProfile';
             rec.createdTargetId = tp._id;
           }
@@ -2749,38 +2853,78 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             }
           }
 
-          let mongoSession = null;
-          try {
-            mongoSession = await mongoose.startSession();
-            await mongoSession.withTransaction(async () => {
-              await ClientProfile.collection.insertMany(
-                fastPathEntries.map((e) => e.clientDoc),
-                { ordered: true, session: mongoSession }
-              );
-              if (reservationOps.length > 0) {
-                await IdentityReservation.collection.bulkWrite(reservationOps, { ordered: true, session: mongoSession });
-              }
-              if (membershipDocs.length > 0) {
-                await Membership.collection.insertMany(membershipDocs, { ordered: true, session: mongoSession });
-              }
-              if (mappingOps.length > 0) {
-                await BiometricUserMapping.collection.bulkWrite(mappingOps, { ordered: true, session: mongoSession });
-              }
-              if (enrollmentOps.length > 0) {
-                await BiometricEnrollment.collection.bulkWrite(enrollmentOps, { ordered: true, session: mongoSession });
-              }
-              if (outboxOps.length > 0) {
-                await OutboxEvent.collection.bulkWrite(outboxOps, { ordered: true, session: mongoSession });
-              }
-            });
-            txSucceeded = true;
-          } catch (txErr) {
-            if (batchErrors.length < 10) {
-              batchErrors.push(`Fast-path txn aborted (falling back to safe path): ${txErr?.message || 'unknown'}`);
+          const activeSlotCountNeeded = membershipDocs.filter(
+            (m) => m.status === 'ACTIVE' && m.expiryDate && new Date(m.expiryDate) > nowTs
+          ).length;
+          const entitlementService = require('./saasUsageEntitlementService');
+          let reservedFastPathSlots = 0;
+          let fastPathReservationId = null;
+          let quotaBlocked = false;
+          if (activeSlotCountNeeded > 0) {
+            try {
+              const fpRes = await entitlementService.assertWithinPlanLimit(tenantId, 'activeMembers', {
+                increment: true,
+                amount: activeSlotCountNeeded,
+              });
+              reservedFastPathSlots = activeSlotCountNeeded;
+              fastPathReservationId = fpRes?.reservationId || null;
+            } catch (quotaErr) {
+              // Fall back to safe row-by-row path so expired/historical records still import and only excess active members fail
+              quotaBlocked = true;
+              for (const entry of fastPathEntries) safePathRecs.push(entry.rec);
             }
-            for (const entry of fastPathEntries) safePathRecs.push(entry.rec);
-          } finally {
-            if (mongoSession) await mongoSession.endSession().catch(() => {});
+          }
+
+          let mongoSession = null;
+          if (!quotaBlocked) {
+            try {
+              mongoSession = await mongoose.startSession();
+              await mongoSession.withTransaction(async () => {
+                await ClientProfile.collection.insertMany(
+                  fastPathEntries.map((e) => e.clientDoc),
+                  { ordered: true, session: mongoSession }
+                );
+                if (reservationOps.length > 0) {
+                  await IdentityReservation.collection.bulkWrite(reservationOps, { ordered: true, session: mongoSession });
+                }
+                if (membershipDocs.length > 0) {
+                  await Membership.collection.insertMany(membershipDocs, { ordered: true, session: mongoSession });
+                }
+                if (mappingOps.length > 0) {
+                  await BiometricUserMapping.collection.bulkWrite(mappingOps, { ordered: true, session: mongoSession });
+                }
+                if (enrollmentOps.length > 0) {
+                  await BiometricEnrollment.collection.bulkWrite(enrollmentOps, { ordered: true, session: mongoSession });
+                }
+                if (outboxOps.length > 0) {
+                  await OutboxEvent.collection.bulkWrite(outboxOps, { ordered: true, session: mongoSession });
+                }
+                if (fastPathReservationId) {
+                  await entitlementService.commitReservation(
+                    fastPathReservationId,
+                    tenantId,
+                    'migrationFastPathBatch',
+                    { session: mongoSession }
+                  );
+                }
+              });
+              txSucceeded = true;
+            } catch (txErr) {
+              if (reservedFastPathSlots > 0) {
+                await entitlementService.releaseReservedSlot(
+                  tenantId,
+                  'activeMembers',
+                  reservedFastPathSlots,
+                  fastPathReservationId ? { reservationId: fastPathReservationId } : {}
+                ).catch(() => {});
+              }
+              if (batchErrors.length < 10) {
+                batchErrors.push(`Fast-path txn aborted (falling back to safe path): ${txErr?.message || 'unknown'}`);
+              }
+              for (const entry of fastPathEntries) safePathRecs.push(entry.rec);
+            } finally {
+              if (mongoSession) await mongoSession.endSession().catch(() => {});
+            }
           }
 
           if (txSucceeded) {

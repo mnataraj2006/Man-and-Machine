@@ -23,6 +23,7 @@ const {
 } = require('./financeService');
 const { runWithOptionalTransaction } = require('../utils/membershipSync');
 const { assertSameTenant, assertBranchBelongsToTenant, getTenantId } = require('../utils/tenantContext');
+const entitlementService = require('./saasUsageEntitlementService');
 const dashboardCache = require('../utils/dashboardCache');
 const {
   findSupportedModel,
@@ -514,8 +515,10 @@ const registerDevice = async (data, adminUser) => {
     }
   }
 
+  let deviceReservationId = null;
   if (resolvedTenantId) {
-    await assertWithinPlanLimit(resolvedTenantId, 'biometricDevices', { increment: true });
+    const devRes = await assertWithinPlanLimit(resolvedTenantId, 'biometricDevices', { increment: true });
+    deviceReservationId = devRes?.reservationId || null;
   }
 
   let device;
@@ -564,9 +567,12 @@ const registerDevice = async (data, adminUser) => {
     status: activeFlag ? 'OFFLINE' : 'DISABLED',
     admsSecretKey: crypto.randomBytes(24).toString('hex'),
     });
+    if (deviceReservationId && resolvedTenantId) {
+      await entitlementService.commitReservation(deviceReservationId, resolvedTenantId, 'createDevice');
+    }
   } catch (createErr) {
-    if (resolvedTenantId) {
-      await releaseReservedSlot(resolvedTenantId, 'biometricDevices');
+    if (deviceReservationId && resolvedTenantId) {
+      await releaseReservedSlot(resolvedTenantId, 'biometricDevices', 1, { reservationId: deviceReservationId }).catch(() => {});
     }
     throw createErr;
   }
@@ -850,17 +856,27 @@ const replaceDevice = async (id, data = {}, adminUser = null, req = null) => {
   assertAdminBranchAccess(adminUser, targetBranchId);
   await assertBranchBelongsToTenant(targetBranchId, adminUser);
 
-  const existingWithSn = await BiometricDevice.findOne({
-    serialNumber: incomingSn,
-    isDeleted: { $ne: true },
-    status: { $ne: 'DELETED' },
-  })
-    .select('_id tenantId')
-    .lean();
+  // Cross-tenant serial number conflict precheck (intentional raw collection check projecting only _id)
+  const existingWithSn = await BiometricDevice.collection.findOne(
+    {
+      serialNumber: incomingSn,
+      isDeleted: { $ne: true },
+      status: { $ne: 'DELETED' },
+    },
+    { projection: { _id: 1, tenantId: 1 } }
+  );
   if (existingWithSn) {
     const err = new Error(`A biometric device with serial number ${incomingSn} is already registered.`);
     err.statusCode = 409;
     throw err;
+  }
+
+  // Safe 1:1 replacement: replacing an active device does not consume an extra slot; replacing a disabled device enforces quota
+  const wasSourceActive = Boolean(device.isActive);
+  let reservedReplacementSlot = false;
+  if (!wasSourceActive && device.tenantId) {
+    const repRes = await entitlementService.assertWithinPlanLimit(device.tenantId, 'biometricDevices', { increment: true });
+    reservedReplacementSlot = repRes?.reservationId || true;
   }
 
   const now = new Date();
@@ -998,6 +1014,9 @@ const replaceDevice = async (id, data = {}, adminUser = null, req = null) => {
         { ...opts, returnDocument: 'after' }
       );
 
+      if (typeof reservedReplacementSlot === 'string' && device.tenantId) {
+        await entitlementService.commitReservation(reservedReplacementSlot, device.tenantId, 'replaceDevice', session ? { session } : {});
+      }
       return {
         newDevice: activatedNewDevice || newDevice,
         previousDevice: oldDeviceUpdated,
@@ -1014,6 +1033,14 @@ const replaceDevice = async (id, data = {}, adminUser = null, req = null) => {
         },
       };
     } catch (innerErr) {
+      if (reservedReplacementSlot && device.tenantId) {
+        await entitlementService.releaseReservedSlot(
+          device.tenantId,
+          'biometricDevices',
+          1,
+          typeof reservedReplacementSlot === 'string' ? { reservationId: reservedReplacementSlot } : {}
+        ).catch(() => {});
+      }
       if (!session) {
         await BiometricUserMapping.deleteMany({ deviceId: newDevice._id }).catch(() => {});
         await BiometricDevice.deleteOne({ _id: newDevice._id }).catch(() => {});
@@ -1118,10 +1145,26 @@ const toggleDeviceStatus = async (id, enable, adminUser) => {
     });
   }
 
+  let toggleReservationId = null;
+  if (enable && !device.isActive && device.tenantId) {
+    const togRes = await entitlementService.assertWithinPlanLimit(device.tenantId, 'biometricDevices', { increment: true });
+    toggleReservationId = togRes?.reservationId || null;
+  }
+
   device.isActive = Boolean(enable);
   device.status = enable ? computeEffectiveStatus({ ...device.toObject(), isActive: true, status: 'OFFLINE' }) : 'DISABLED';
   if (enable) device.errorMessage = '';
-  await device.save();
+  try {
+    await device.save();
+    if (toggleReservationId && device.tenantId) {
+      await entitlementService.commitReservation(toggleReservationId, device.tenantId, 'toggleDeviceStatus');
+    }
+  } catch (saveErr) {
+    if (toggleReservationId && device.tenantId) {
+      await entitlementService.releaseReservedSlot(device.tenantId, 'biometricDevices', 1, { reservationId: toggleReservationId }).catch(() => {});
+    }
+    throw saveErr;
+  }
 
   await logDeviceEvent({
     deviceId: device._id,
@@ -2543,9 +2586,9 @@ const reconcileOfflineAttlogForDeletedDevice = async (
     const res = await processAttendanceEvent({
       device: deletedDevice,
       biometricUserId: pin,
-      punchTime: parsedTime,
-      verifyMode: parseAdmsVerifyCode(verifyCode),
-      rawPayload: line,
+      timestamp: parsedTime,
+      verificationMethod: parseAdmsVerifyCode(verifyCode),
+      rawEventReference: `ADMS-DEL-${deletedDevice.serialNumber}-${pin}-${tsRaw}`,
       source: 'BIOMETRIC_ADMS',
       isQueuedReplay: true,
       allowDeletedQueuedReplay: true,
@@ -2947,11 +2990,13 @@ const handleAdmsAttLog = async (
   }
 
   const now = new Date();
-  device.lastSeenAt = now;
+  if (!isQueuedReplay) {
+    device.lastSeenAt = now;
+    device.status = 'ONLINE';
+    device.errorMessage = '';
+  }
   device.lastSyncAt = now;
   if (processed > 0) device.lastEventAt = now;
-  device.status = 'ONLINE';
-  device.errorMessage = '';
   await device.save();
 
   if (processed > 0 || lines.length > 0) {
@@ -3227,7 +3272,9 @@ const handleAdmsOperLog = async (
     const allConfirmedPins = Array.from(new Set([...confirmedFacePins, ...confirmedFpPins]));
 
     const enrollments = await BiometricEnrollment.find({
+      tenantId: device.tenantId || null,
       branchId: device.branchId,
+      assignedDeviceId: device._id,
       biometricUserId: { $in: allConfirmedPins },
       status: { $nin: ['REVOKED', 'REJECTED'] },
     });
@@ -4938,10 +4985,10 @@ const handleAdmsDeviceCmdResponse = async (sn, rawBody) => {
         {
           $set: {
             status: 'REVOKED',
-            accessControlStatus: 'DENIED',
+            accessState: 'DENIED',
             accessSyncStatus: isSuccess ? 'ACKNOWLEDGED' : 'FAILED',
-            lastAccessSyncAt: now,
-            lastAccessSyncError: isSuccess ? '' : cmd.error,
+            lastAccessCommandAt: now,
+            accessSyncError: isSuccess ? '' : cmd.error,
           },
         }
       ).catch(() => {});
@@ -4950,6 +4997,7 @@ const handleAdmsDeviceCmdResponse = async (sn, rawBody) => {
       await Employee.updateMany(
         {
           tenantId: device.tenantId || null,
+          assignedDeviceId: device._id,
           biometricUserId: cmd.targetPin,
           isDeleted: true,
         },
@@ -5145,6 +5193,13 @@ const activateDevice = async (deviceId, adminUser = null) => {
   ) {
     device.accessControlSyncEnabled = true;
   }
+  const wasInactive = !device.isActive;
+  let finalizeReservationId = null;
+  if (wasInactive && device.tenantId) {
+    const finRes = await entitlementService.assertWithinPlanLimit(device.tenantId, 'biometricDevices', { increment: true });
+    finalizeReservationId = finRes?.reservationId || null;
+  }
+
   device.isActive = true;
   device.status = computeEffectiveStatus({ ...device.toObject(), isActive: true, status: 'OFFLINE' });
   device.onboarding = {
@@ -5153,7 +5208,17 @@ const activateDevice = async (deviceId, adminUser = null) => {
     isDraft: false,
     activatedAt: new Date(),
   };
-  await device.save();
+  try {
+    await device.save();
+    if (finalizeReservationId && device.tenantId) {
+      await entitlementService.commitReservation(finalizeReservationId, device.tenantId, 'finalizeDeviceOnboarding');
+    }
+  } catch (saveErr) {
+    if (finalizeReservationId && device.tenantId) {
+      await entitlementService.releaseReservedSlot(device.tenantId, 'biometricDevices', 1, { reservationId: finalizeReservationId }).catch(() => {});
+    }
+    throw saveErr;
+  }
 
   if (device.accessControlSyncEnabled && mongoose.connection.readyState === 1) {
     const { reconcileDeviceAccess } = require('./biometricAccessControlService');
@@ -5597,21 +5662,21 @@ const getDashboardBiometricHealth = async ({ tenantId = null, branchId = 'ALL' }
       .select('bridgeName lastHeartbeatAt lastSyncAt status')
       .lean(),
     BiometricDeviceCommand.aggregate([
-      { $match: { ...tenantFilter, ...(scope.branchId ? { branchId: scope.branchId } : {}), status: { $in: ['PENDING', 'DISPATCHED', 'FAILED'] } } },
+      { $match: { ...tenantFilter, ...(scope.branchId ? { branchId: scope.branchId } : {}), status: { $in: ['PENDING', 'SENT', 'FAILED'] } } },
       {
         $group: {
           _id: null,
-          pending: { $sum: { $cond: [{ $in: ['$status', ['PENDING', 'DISPATCHED']] }, 1, 0] } },
+          pending: { $sum: { $cond: [{ $in: ['$status', ['PENDING', 'SENT']] }, 1, 0] } },
           failed: { $sum: { $cond: [{ $eq: ['$status', 'FAILED'] }, 1, 0] } },
         },
       },
     ]),
     BiometricDeviceSyncJob.aggregate([
-      { $match: { ...tenantFilter, ...(scope.branchId ? { branchId: scope.branchId } : {}), status: { $in: ['PENDING', 'IN_PROGRESS', 'FAILED'] } } },
+      { $match: { ...tenantFilter, ...(scope.branchId ? { branchId: scope.branchId } : {}), status: { $in: ['PENDING', 'SENT', 'FAILED'] } } },
       {
         $group: {
           _id: null,
-          pending: { $sum: { $cond: [{ $in: ['$status', ['PENDING', 'IN_PROGRESS']] }, 1, 0] } },
+          pending: { $sum: { $cond: [{ $in: ['$status', ['PENDING', 'SENT']] }, 1, 0] } },
           failed: { $sum: { $cond: [{ $eq: ['$status', 'FAILED'] }, 1, 0] } },
         },
       },

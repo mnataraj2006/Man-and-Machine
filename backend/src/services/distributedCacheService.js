@@ -97,8 +97,15 @@ async function incrNamespaceVersion(namespace) {
   localGenerations.set(namespace, nextEpoch);
   nsMemCache.delete(namespace);
 
+  const nsParts = String(namespace || '').split(':');
+  const nsResource = nsParts.length >= 2 ? nsParts[0] : '';
+  const nsTenant = nsParts.length >= 2 ? nsParts.slice(1).join(':') : '';
+
   for (const k of localStore.keys()) {
-    if (k.includes(`:${namespace}:`) || k.includes(namespace)) {
+    const directMatch = k.includes(`:${namespace}:`) || k.includes(namespace);
+    const registryMatch =
+      nsResource && nsTenant && k.includes(`:${nsTenant}:`) && k.includes(`:${nsResource}:`);
+    if (directMatch || registryMatch) {
       localStore.delete(k);
     }
   }

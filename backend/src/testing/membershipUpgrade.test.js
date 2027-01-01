@@ -25,6 +25,26 @@ async function main() {
 
   try {
     const tenant = await Tenant.create({ name: 'Upgrade Gym', slug: `upg-${Date.now()}`, status: 'ACTIVE' });
+    const SaasPlan = require('../models/SaasPlan');
+    const SaasSubscription = require('../models/SaasSubscription');
+    const saasPlan = await SaasPlan.create({
+      code: `UPG_TEST_${Date.now()}`,
+      name: 'Upgrade Test Plan',
+      pricing: { monthly: 1000, quarterly: 2700, annual: 10000, currency: 'INR' },
+      limits: { maxBranches: -1, maxActiveMembers: -1, maxActiveClients: -1 },
+      enabledFeatures: ['GYM_ADMINISTRATION', 'CLIENT_MANAGEMENT', 'MEMBERSHIP_MANAGEMENT'],
+      status: 'PUBLISHED',
+      isPublic: true,
+    });
+    await SaasSubscription.create({
+      subscriptionNumber: `SUB-UPG-${Date.now()}`,
+      tenantId: tenant._id,
+      planId: saasPlan._id,
+      status: 'ACTIVE',
+      billingInterval: 'MONTHLY',
+      currentPeriodStart: new Date(Date.now() - 86400000),
+      currentPeriodEnd: new Date(Date.now() + 30 * 86400000),
+    });
     const branch = await Branch.create({ tenantId: tenant._id, name: 'Main Branch', city: 'Chennai', code: 'MB', isActive: true });
     const admin = await User.create({ tenantId: tenant._id, branchId: branch._id, name: 'Admin', email: 'admin@upg.local', phone: '9800012345', password: 'Password@123', role: 'GYM_OWNER', status: 'ACTIVE' });
     const planBasic = await MembershipPlan.create({ tenantId: tenant._id, name: 'Weight Training', durationDays: 30, price: 1000, isActive: true });

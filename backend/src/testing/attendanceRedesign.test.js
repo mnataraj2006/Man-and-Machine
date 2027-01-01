@@ -66,6 +66,24 @@ async function run() {
       status: 'ACTIVE',
     });
 
+    const SaasPlan = require('../models/SaasPlan');
+    const SaasSubscription = require('../models/SaasSubscription');
+    const saasPlan = await SaasPlan.create({
+      code: 'ATT_REDESIGN_PLAN',
+      name: 'Attendance Redesign Plan',
+      pricing: { monthly: 1000, quarterly: 2700, annual: 10000, currency: 'INR' },
+      limits: { maxBranches: -1, maxActiveMembers: -1, maxActiveClients: -1, maxBiometricDevices: -1 },
+      enabledFeatures: ['GYM_ADMINISTRATION', 'CLIENT_MANAGEMENT', 'MEMBERSHIP_MANAGEMENT', 'ATTENDANCE_TRACKING', 'BIOMETRIC_INTEGRATION', 'DATA_EXPORTS'],
+      status: 'PUBLISHED',
+      isPublic: true,
+    });
+    const nowSub = new Date();
+    const expSub = new Date(nowSub.getTime() + 30 * 86400000);
+    await SaasSubscription.create([
+      { subscriptionNumber: 'SUB-ATT-A', tenantId: tenantA._id, planId: saasPlan._id, status: 'ACTIVE', billingInterval: 'MONTHLY', currentPeriodStart: nowSub, currentPeriodEnd: expSub },
+      { subscriptionNumber: 'SUB-ATT-B', tenantId: tenantB._id, planId: saasPlan._id, status: 'ACTIVE', billingInterval: 'MONTHLY', currentPeriodStart: nowSub, currentPeriodEnd: expSub },
+    ]);
+
     const branchA1 = await Branch.create({
       tenantId: tenantA._id,
       name: 'Main Branch',

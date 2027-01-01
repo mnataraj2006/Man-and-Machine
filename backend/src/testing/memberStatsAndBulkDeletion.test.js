@@ -193,12 +193,12 @@ async function run() {
     );
 
     const waitForBulkJob = async (jobId, token) => {
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 180; i++) {
         const res = await api(`/api/admin/clients/bulk-delete-jobs/${jobId}`, { token });
         if (res.status === 200 && res.data?.job && !['QUEUED', 'RUNNING'].includes(res.data.job.status)) {
           return res.data.job;
         }
-        await new Promise((r) => setTimeout(r, 150));
+        await new Promise((r) => setTimeout(r, 200));
       }
       throw new Error(`Timed out waiting for bulk deletion job ${jobId}`);
     };

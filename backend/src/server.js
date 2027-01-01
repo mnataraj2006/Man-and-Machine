@@ -91,7 +91,7 @@ const corsOptions = {
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'x-step-up-token', 'x-session-id'],
 };
 
 // Security headers & request latency monitoring
@@ -135,7 +135,7 @@ app.use(
 );
 // Preserve the exact bytes used to validate signed WhatsApp, communication & SaaS billing webhook callbacks.
 // Skip global JSON/urlencoded parsing for /iclock so ADMS routes always receive raw text/plain payloads untouched.
-const jsonParser = express.json({ limit: '1mb', verify: (req, res, buffer) => { if (req.originalUrl === '/api/whatsapp/webhook' || req.originalUrl.startsWith('/api/webhooks/communications') || req.originalUrl.startsWith('/api/billing/webhook')) req.rawBody = Buffer.from(buffer); } });
+const jsonParser = express.json({ limit: '1mb', verify: (req, res, buffer) => { if (req.originalUrl.startsWith('/api/whatsapp/webhook') || req.originalUrl.startsWith('/api/webhooks/communications') || req.originalUrl.startsWith('/api/billing/webhook')) req.rawBody = Buffer.from(buffer); } });
 const urlencodedParser = express.urlencoded({ extended: true, limit: '1mb' });
 app.use((req, res, next) => (req.originalUrl && req.originalUrl.startsWith('/iclock') ? next() : jsonParser(req, res, next)));
 app.use((req, res, next) => (req.originalUrl && req.originalUrl.startsWith('/iclock') ? next() : urlencodedParser(req, res, next)));
@@ -174,7 +174,20 @@ app.use((req, _res, next) => {
   next();
 });
 
-// Serve uploaded media files with browser caching & nosniff security header
+// Serve ONLY intentionally public uploaded media assets (tenant branding & public trainer showcase photos).
+// Private employee photos, avatars, exports, backups, and migrations are blocked from unauthenticated static serving.
+const PUBLIC_UPLOAD_PREFIXES = ['/tenants/', '/trainers/'];
+app.use('/uploads', (req, res, next) => {
+  const reqPath = String(req.path || '');
+  if (reqPath.includes('..') || !PUBLIC_UPLOAD_PREFIXES.some((p) => reqPath.startsWith(p))) {
+    return res.status(403).json({
+      success: false,
+      code: 'PRIVATE_FILE_ACCESS_DENIED',
+      message: 'Forbidden: direct unauthenticated access to this upload path is not permitted.',
+    });
+  }
+  return next();
+});
 app.use(
   '/uploads',
   express.static(path.join(__dirname, '../uploads'), {

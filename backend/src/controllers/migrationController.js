@@ -1423,26 +1423,57 @@ exports.executeSession = async (req, res) => {
           message: 'Please confirm that importing historical financial records will not charge members.',
         });
       }
-      if (req.body?.confirmNoCharge) {
-        session.config = { ...(session.config || {}), financialConfirmedNoCharge: true };
+      const leaseOwnerId = `http-finance-${process.pid}-${Date.now()}`;
+      const leaseNow = new Date();
+      const leaseExpiresAt = new Date(leaseNow.getTime() + 10 * 60 * 1000);
+      const claimed = await MigrationSession.findOneAndUpdate(
+        {
+          _id: session._id,
+          tenantId: session.tenantId,
+          $or: [
+            { 'executionLease.expiresAt': null },
+            { 'executionLease.expiresAt': { $lt: leaseNow } },
+          ],
+        },
+        {
+          $set: {
+            status: 'RUNNING',
+            'executionLease.ownerId': leaseOwnerId,
+            'executionLease.acquiredAt': leaseNow,
+            'executionLease.expiresAt': leaseExpiresAt,
+            'progress.stage': 'IMPORTING_FINANCIAL_RECORDS',
+            'progress.startedAt': leaseNow,
+            ...(req.body?.confirmNoCharge ? { 'config.financialConfirmedNoCharge': true } : {}),
+          },
+        },
+        { returnDocument: 'after' }
+      );
+      if (!claimed) {
+        return res.status(200).json({
+          success: true,
+          alreadyRunning: true,
+          sessionId: String(session._id),
+          progress: session.progress,
+          message: 'Financial migration execution is already in progress.',
+        });
       }
-      session.status = 'RUNNING';
-      session.progress = {
-        ...(session.progress || {}),
-        stage: 'IMPORTING_FINANCIAL_RECORDS',
-        startedAt: new Date(),
-      };
-      await session.save();
 
-      const updatedSession = await executeFinancialSession({ session, actorUserId: req.user._id });
-      return res.status(200).json({
-        success: true,
-        session: updatedSession,
-        sessionId: String(updatedSession._id),
-        progress: updatedSession.progress,
-        reconciliationReport: updatedSession.reconciliationReport,
-        message: 'Financial migration execution completed.',
-      });
+      try {
+        const updatedSession = await executeFinancialSession({ session: claimed, actorUserId: req.user._id });
+        return res.status(200).json({
+          success: true,
+          session: updatedSession,
+          sessionId: String(updatedSession._id),
+          progress: updatedSession.progress,
+          reconciliationReport: updatedSession.reconciliationReport,
+          message: 'Financial migration execution completed.',
+        });
+      } finally {
+        await MigrationSession.updateOne(
+          { _id: claimed._id, 'executionLease.ownerId': leaseOwnerId },
+          { $set: { 'executionLease.ownerId': null, 'executionLease.expiresAt': null } }
+        ).catch(() => {});
+      }
     }
 
     const availability = getMigrationExecutionAvailability();

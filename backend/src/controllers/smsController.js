@@ -68,7 +68,11 @@ const runScheduledPassNow = async (req, res, next) => {
 
 const handleDeliveryReceipt = async (req, res, next) => {
   try {
-    const updated = await smsProviderService.processDeliveryReceipt(req.body || {});
+    const tenantId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId || null;
+    const updated = await smsProviderService.processDeliveryReceipt({
+      ...(req.body || {}),
+      tenantId,
+    });
     res.status(200).json({ success: true, log: updated });
   } catch (err) {
     next(err);
@@ -174,7 +178,11 @@ const sendTestEmail = async (req, res, next) => {
 
 const handleEmailDeliveryReceipt = async (req, res, next) => {
   try {
-    const updated = await emailProviderService.processEmailDeliveryReceipt(req.body || {});
+    const tenantId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId || null;
+    const updated = await emailProviderService.processEmailDeliveryReceipt({
+      ...(req.body || {}),
+      tenantId,
+    });
     res.status(200).json({ success: true, log: updated });
   } catch (err) {
     next(err);

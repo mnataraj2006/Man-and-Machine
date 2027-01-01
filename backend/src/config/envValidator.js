@@ -52,9 +52,10 @@ function validateEnvironment(env = process.env) {
     if (!String(env.CLIENT_URL || env.FRONTEND_URL || '').trim()) {
       warnings.push('CLIENT_URL / FRONTEND_URL is not set; CORS will rely on *.vercel.app fallback.');
     }
-    if (env.SAAS_BILLING_MODE === 'live') {
+    const billingMode = String(env.PAYMENT_MODE || env.SAAS_BILLING_MODE || '').trim().toLowerCase();
+    if (billingMode === 'live') {
       if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET || !env.RAZORPAY_WEBHOOK_SECRET) {
-        errors.push('Live SAAS_BILLING_MODE requires RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, and RAZORPAY_WEBHOOK_SECRET.');
+        errors.push('Live PAYMENT_MODE/SAAS_BILLING_MODE requires RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, and RAZORPAY_WEBHOOK_SECRET.');
       }
     }
   }

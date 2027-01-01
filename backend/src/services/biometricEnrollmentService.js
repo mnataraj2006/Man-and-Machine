@@ -838,7 +838,7 @@ const initiatePhysicalEnrollment = async (
 // ==========================================
 
 const confirmPhysicalFaceEnrollment = async (enrollmentId, adminUser, { note = '' } = {}) => {
-  if (!adminUser || String(adminUser.role || '').toUpperCase() !== 'ADMIN') {
+  if (!adminUser || !['ADMIN', 'GYM_OWNER', 'GYM_ADMIN'].includes(String(adminUser.role || '').toUpperCase())) {
     const err = new Error('Only an authorized administrator can confirm physical face enrollment.');
     err.statusCode = 403;
     throw err;
@@ -2477,7 +2477,7 @@ const ACTIVE_STAFF_ENROLLMENT_STATUSES = [
 ];
 
 const assertAdminActor = (adminUser) => {
-  if (!adminUser || String(adminUser.role || '').toUpperCase() !== 'ADMIN') {
+  if (!adminUser || !['ADMIN', 'GYM_OWNER', 'GYM_ADMIN'].includes(String(adminUser.role || '').toUpperCase())) {
     const err = new Error('Only an authorized administrator can manage staff biometric enrollment.');
     err.statusCode = 403;
     throw err;

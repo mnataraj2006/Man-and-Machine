@@ -30,7 +30,11 @@ const INTERVAL_MONTHS = {
 
 function addMonths(date, months) {
   const d = new Date(date);
-  d.setMonth(d.getMonth() + months);
+  const targetDay = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  const maxDayInMonth = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(targetDay, maxDayInMonth));
   return d;
 }
 
@@ -416,17 +420,28 @@ async function initiatePublicRegistration(payload = {}) {
     });
   }
 
-  const order = await paymentGateway.createOrder({
-    amountPaise,
-    currency: quote.pricing.currency,
-    receipt: registrationRef,
-    notes: {
-      registrationRef,
-      planCode: quote.plan.code,
-      billingInterval: quote.billingInterval,
-      ownerEmail: normalizedOwnerEmail,
-    },
-  });
+  let order;
+  try {
+    order = await paymentGateway.createOrder({
+      amountPaise,
+      currency: quote.pricing.currency,
+      receipt: registrationRef,
+      notes: {
+        registrationRef,
+        planCode: quote.plan.code,
+        billingInterval: quote.billingInterval,
+        ownerEmail: normalizedOwnerEmail,
+      },
+    });
+  } catch (orderErr) {
+    if (quote.pricing.couponRedemptionId) {
+      try {
+        const { releaseCouponReservation } = require('./platformPhase2Service');
+        await releaseCouponReservation({ redemptionId: quote.pricing.couponRedemptionId });
+      } catch (_) {}
+    }
+    throw orderErr;
+  }
 
   const isSandboxOrder = order.provider === 'SANDBOX';
   const sandboxAuth = isSandboxOrder
@@ -749,8 +764,13 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
                 currentPeriodStart: now,
                 currentPeriodEnd: periodEnd,
                 nextBillingDate: periodEnd,
-                autoRenew: true,
-                planHistory: [
+                autoRenew: false,
+                planVersion: plan.version || 1,
+                planSnapshot: saasSubscriptionService.buildPlanSnapshot(plan, {
+                  billingInterval: claimed.billingInterval,
+                  capturedAt: now,
+                }),
+                planChangeHistory: [
                   {
                     fromPlanId: null,
                     toPlanId: plan._id,
@@ -1027,8 +1047,13 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
             currentPeriodStart: now,
             currentPeriodEnd: periodEnd,
             nextBillingDate: periodEnd,
-            autoRenew: true,
-            planHistory: [
+            autoRenew: false,
+            planVersion: plan.version || 1,
+            planSnapshot: saasSubscriptionService.buildPlanSnapshot(plan, {
+              billingInterval: claimed.billingInterval,
+              capturedAt: now,
+            }),
+            planChangeHistory: [
               {
                 fromPlanId: null,
                 toPlanId: plan._id,
@@ -1130,7 +1155,7 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
               status: subscription.status,
               externalId: subscription.subscriptionNumber || '',
               subscriptionId: subscription._id,
-              trialEndsAt: subscription.trialEndsAt || null,
+              trialEndsAt: subscription.trialEndDate || null,
               currentPeriodEnd: subscription.currentPeriodEnd || null,
               gracePeriodEnd: subscription.gracePeriodEnd || null,
             },
@@ -1383,13 +1408,14 @@ async function completeSandboxRegistration({ orderId, sandboxAccessKey = '', act
   const paymentId = `pay_sbx_${crypto.randomBytes(8).toString('hex')}`;
   const signature = paymentGateway.computeOrderPaymentSignature(orderId, paymentId);
   const result = await verifyAndCompleteRegistration({ orderId, paymentId, signature });
-  if (result?.tenantId && pendingReg?.pricing?.couponRedemptionId) {
+  const redeemedTenantId = result?.tenant?._id || result?.tenantId || null;
+  if (redeemedTenantId && pendingReg?.pricing?.couponRedemptionId) {
     try {
       const { redeemReservedCoupon } = require('./platformPhase2Service');
       await redeemReservedCoupon({
         redemptionId: pendingReg.pricing.couponRedemptionId,
-        tenantId: result.tenantId,
-        invoiceId: result.invoiceId || null,
+        tenantId: redeemedTenantId,
+        invoiceId: result.invoice?._id || result.invoiceId || null,
         paymentId: result.paymentId || null,
       });
     } catch (cpnErr) {

@@ -35,6 +35,7 @@ const { markTestServer } = require('../scripts/testSafetyGuard');
       'CLIENT_PORTAL',
       'BIOMETRIC_INTEGRATION',
       'FINANCIAL_ANALYTICS',
+      'DATA_EXPORTS',
     ],
     limits: { maxBranches: -1, maxActiveClients: -1 },
   });

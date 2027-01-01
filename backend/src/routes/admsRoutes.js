@@ -51,8 +51,10 @@ const verifyAdmsAuth = async (req, res, next) => {
     .filter(Boolean);
 
   if (allowedIps.length > 0) {
-    const reqIp = req.ip || req.socket?.remoteAddress || '';
-    if (!allowedIps.includes(reqIp)) {
+    const rawReqIp = req.ip || req.socket?.remoteAddress || '';
+    const reqIp = rawReqIp.startsWith('::ffff:') ? rawReqIp.slice(7) : rawReqIp;
+    const normalizedAllowed = allowedIps.map((ip) => (ip.startsWith('::ffff:') ? ip.slice(7) : ip));
+    if (!normalizedAllowed.includes(reqIp)) {
       return res.status(403).type('text/plain').send('ERROR: Forbidden source IP');
     }
   }
@@ -75,12 +77,15 @@ const verifyAdmsAuth = async (req, res, next) => {
       req.admsBridge = bridge;
       return next();
     }
-    // Check tenant-scoped bridge key
-    const tenant = await Tenant.findOne({ 'config.admsBridgeKey': provided, status: 'ACTIVE' })
-      .select('_id')
+    // Check tenant-scoped bridge key using timing-safe comparison
+    const candidateTenants = await Tenant.find({ status: 'ACTIVE', 'config.admsBridgeKey': { $exists: true, $ne: '' } })
+      .select('_id config.admsBridgeKey')
       .lean();
-    if (tenant?._id) {
-      req.admsTenantId = tenant._id;
+    const matchedTenant = candidateTenants.find(
+      (t) => t.config?.admsBridgeKey && timingSafeMatches(provided, String(t.config.admsBridgeKey))
+    );
+    if (matchedTenant?._id) {
+      req.admsTenantId = matchedTenant._id;
       return next();
     }
     return res.status(401).type('text/plain').send('ERROR: Unauthorized');
@@ -116,13 +121,43 @@ const isBridgeAuthorizedForDevice = (req, device) => {
   if (req.admsTenantId && String(device.tenantId || '') !== String(req.admsTenantId)) {
     return false;
   }
-  if (req.admsBridge && Array.isArray(req.admsBridge.assignedDeviceIds) && req.admsBridge.assignedDeviceIds.length > 0) {
-    const allowedSet = new Set(req.admsBridge.assignedDeviceIds.map((id) => String(id)));
-    if (!allowedSet.has(String(device._id))) {
-      return false;
+  if (req.admsBridge) {
+    const assigned = Array.isArray(req.admsBridge.assignedDeviceIds) ? req.admsBridge.assignedDeviceIds : [];
+    if (assigned.length === 0) {
+      // Fail closed when bridge has no assigned devices (must match bridge branchId if present, else deny)
+      if (!req.admsBridge.branchId || String(device.branchId || '') !== String(req.admsBridge.branchId)) {
+        return false;
+      }
+    } else {
+      const allowedSet = new Set(assigned.map((id) => String(id)));
+      if (!allowedSet.has(String(device._id))) {
+        return false;
+      }
     }
   }
   return true;
+};
+
+const { runWithSystemTenantContext } = require('../utils/tenantContext');
+const entitlementService = require('../services/saasUsageEntitlementService');
+
+const assertDeviceTenantBiometricEntitled = async (device) => {
+  if (!device?.tenantId) return { ok: true };
+  const ent = await entitlementService.getTenantEntitlements(device.tenantId);
+  if (!ent.isEntitled) {
+    return { ok: false, message: `ERROR: Subscription ${ent.status}` };
+  }
+  if (!ent.isLegacyUnassigned && !ent.features.includes('BIOMETRIC_INTEGRATION')) {
+    return { ok: false, message: 'ERROR: BIOMETRIC_INTEGRATION not enabled' };
+  }
+  return { ok: true };
+};
+
+const runInDeviceTenantContext = (device, reason, fn) => {
+  if (device?.tenantId) {
+    return runWithSystemTenantContext(device.tenantId, reason, fn);
+  }
+  return fn();
 };
 
 router.use(verifyAdmsAuth);
@@ -317,19 +352,33 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
       if (targetDev && !isBridgeAuthorizedForDevice(req, targetDev)) {
         return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
       }
-      const result = await biometricDeviceService.handleAdmsAttLog(sn, bodyText, {
-        networkAddress,
-        requestPath,
-        isQueuedReplay,
-      });
+      if (targetDev) {
+        const bioEnt = await assertDeviceTenantBiometricEntitled(targetDev);
+        if (!bioEnt.ok) return res.status(403).type('text/plain').send(bioEnt.message);
+      }
+      const result = await runInDeviceTenantContext(targetDev, 'adms-attlog', () =>
+        biometricDeviceService.handleAdmsAttLog(sn, bodyText, {
+          networkAddress,
+          requestPath,
+          isQueuedReplay,
+        })
+      );
       if (!result.found) {
         if (isQueuedReplay) {
           const deletedDev = await biometricDeviceService.findMostRecentDeletedDeviceBySN(sn, req.admsTenantId || null);
-          if (deletedDev && (!req.admsTenantId || String(deletedDev.tenantId || '') === String(req.admsTenantId))) {
-            const reconciled = await biometricDeviceService.reconcileOfflineAttlogForDeletedDevice(
-              deletedDev,
-              bodyText,
-              { networkAddress, requestPath }
+          const deletedDevAuthorized =
+            deletedDev &&
+            (!req.admsTenantId || String(deletedDev.tenantId || '') === String(req.admsTenantId)) &&
+            (!req.admsBridge?.branchId || String(deletedDev.branchId || '') === String(req.admsBridge.branchId));
+          if (deletedDevAuthorized) {
+            const bioEnt = await assertDeviceTenantBiometricEntitled(deletedDev);
+            if (!bioEnt.ok) return res.status(403).type('text/plain').send(bioEnt.message);
+            const reconciled = await runInDeviceTenantContext(deletedDev, 'adms-attlog-replay', () =>
+              biometricDeviceService.reconcileOfflineAttlogForDeletedDevice(
+                deletedDev,
+                bodyText,
+                { networkAddress, requestPath }
+              )
             );
             return res.status(200).type('text/plain').send(`OK: ${reconciled.processed + reconciled.duplicates}`);
           }
@@ -352,11 +401,17 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
       if (targetDev && !isBridgeAuthorizedForDevice(req, targetDev)) {
         return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
       }
-      const device = await biometricDeviceService.handleAdmsOperLog(sn, bodyText, {
-        networkAddress,
-        requestPath,
-        isQueuedReplay,
-      });
+      if (targetDev) {
+        const bioEnt = await assertDeviceTenantBiometricEntitled(targetDev);
+        if (!bioEnt.ok) return res.status(403).type('text/plain').send(bioEnt.message);
+      }
+      const device = await runInDeviceTenantContext(targetDev, 'adms-operlog', () =>
+        biometricDeviceService.handleAdmsOperLog(sn, bodyText, {
+          networkAddress,
+          requestPath,
+          isQueuedReplay,
+        })
+      );
       if (!device) {
         await biometricDeviceService.recordUnregisteredAdmsAttempt({ tenantId: req.admsTenantId || null, serialNumber: sn, networkAddress, requestPath }).catch(() => {});
         return res.status(404).type('text/plain').send('ERROR: Device not registered');
@@ -407,9 +462,18 @@ router.get(['/getrequest', '/getrequest.aspx'], async (req, res) => {
     if (!isBridgeAuthorizedForDevice(req, preCheck)) {
       return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
     }
-    const device = await biometricDeviceService.handleAdmsHeartbeat(sn, {
-      networkAddress,
-      requestPath,
+    const bioEntPoll = await assertDeviceTenantBiometricEntitled(preCheck);
+    if (!bioEntPoll.ok) return res.status(403).type('text/plain').send(bioEntPoll.message);
+    const { device, commandLines } = await runInDeviceTenantContext(preCheck, 'adms-getrequest', async () => {
+      const d = await biometricDeviceService.handleAdmsHeartbeat(sn, {
+        networkAddress,
+        requestPath,
+      });
+      if (!d || !d.isActive || d.status === 'DISABLED' || d.status === 'REPLACED') {
+        return { device: d, commandLines: [] };
+      }
+      const resCmd = await biometricDeviceService.dispatchPendingCommandsForDevice(d);
+      return { device: d, commandLines: resCmd.commandLines || [] };
     });
     if (!device) {
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
@@ -417,7 +481,6 @@ router.get(['/getrequest', '/getrequest.aspx'], async (req, res) => {
     if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
       return res.status(403).type('text/plain').send('ERROR: Device disabled');
     }
-    const { commandLines } = await biometricDeviceService.dispatchPendingCommandsForDevice(device);
     if (commandLines && commandLines.length > 0) {
       return res.status(200).type('text/plain').send(`${commandLines.join('\n')}\n`);
     }

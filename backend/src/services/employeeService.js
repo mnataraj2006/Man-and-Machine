@@ -26,7 +26,7 @@ const ensureEmployeeUploadDir = () => {
   }
 };
 
-const saveEmployeePhoto = async (employeeKey, buffer) => {
+const saveEmployeePhoto = async (employeeKey, buffer, tenantId = null) => {
   const processed = await processTrainerPhotoBuffer(buffer);
   ensureEmployeeUploadDir();
   const safeId = String(employeeKey || 'emp').replace(/[^a-zA-Z0-9_-]/g, '');
@@ -36,17 +36,44 @@ const saveEmployeePhoto = async (employeeKey, buffer) => {
   if (!targetPath.startsWith(EMPLOYEE_UPLOAD_DIR + path.sep)) {
     throw new Error('Invalid storage path resolved.');
   }
-  await fs.promises.writeFile(targetPath, processed.buffer);
+  const { getActiveTenantContext } = require('../utils/tenantContext');
+  const effectiveTenantId = tenantId || getActiveTenantContext()?.tenantId || null;
+  const tenantStorageService = require('./tenantStorageService');
+  const reservedBytes = processed.buffer.length;
+  if (effectiveTenantId) {
+    await tenantStorageService.reserveTenantStorageBytes(effectiveTenantId, reservedBytes);
+  }
+  try {
+    await fs.promises.writeFile(targetPath, processed.buffer);
+  } catch (writeErr) {
+    if (effectiveTenantId) {
+      await tenantStorageService.releaseTenantStorageBytes(effectiveTenantId, reservedBytes).catch(() => {});
+    }
+    throw writeErr;
+  }
   return `/uploads/employees/${fileName}`;
 };
 
-const deleteEmployeePhotoIfLocal = async (photoUrl) => {
+const deleteEmployeePhotoIfLocal = async (photoUrl, tenantId = null) => {
   if (!photoUrl || typeof photoUrl !== 'string' || !photoUrl.startsWith('/uploads/employees/')) return;
   const safeName = path.basename(photoUrl.trim());
   const targetPath = path.resolve(EMPLOYEE_UPLOAD_DIR, safeName);
   if (!targetPath.startsWith(EMPLOYEE_UPLOAD_DIR + path.sep)) return;
   try {
+    let freedBytes = 0;
+    try {
+      const stat = await fs.promises.stat(targetPath);
+      freedBytes = stat.size || 0;
+    } catch { /* ignore */ }
     await fs.promises.unlink(targetPath);
+    if (freedBytes > 0) {
+      const { getActiveTenantContext } = require('../utils/tenantContext');
+      const effectiveTenantId = tenantId || getActiveTenantContext()?.tenantId || null;
+      if (effectiveTenantId) {
+        const tenantStorageService = require('./tenantStorageService');
+        await tenantStorageService.releaseTenantStorageBytes(effectiveTenantId, freedBytes).catch(() => {});
+      }
+    }
   } catch (err) {
     if (err.code !== 'ENOENT') {
       console.warn(`Failed to delete employee photo (${safeName}):`, err.message);

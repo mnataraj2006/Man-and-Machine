@@ -91,10 +91,10 @@ router.post('/clients/bulk-permanent-delete', requireTenantPermission('members.a
 router.get('/clients/bulk-delete-jobs/active', adminController.getActiveBulkDeletionJobHandler);
 router.get('/clients/bulk-delete-jobs/:jobId', adminController.getBulkDeletionJobStatusHandler);
 router.post('/clients/bulk-delete-jobs/:jobId/retry', adminController.retryFailedBulkDeletionHandler);
-router.post('/clients/bulk-assign-trainer', adminController.bulkAssignTrainer);
-router.post('/clients/bulk-archive', adminController.bulkArchiveMembers);
-router.post('/clients/bulk-biometric-sync', adminController.bulkSyncBiometricMembers);
-router.post('/clients/bulk-reminders', adminController.bulkSendReminders);
+router.post('/clients/bulk-assign-trainer', requireTenantPermission('members.assign_trainer'), adminController.bulkAssignTrainer);
+router.post('/clients/bulk-archive', requireTenantPermission('members.archive'), adminController.bulkArchiveMembers);
+router.post('/clients/bulk-biometric-sync', requireFeature('BIOMETRIC_INTEGRATION'), requireTenantPermission('biometric.enrollment.manage'), adminController.bulkSyncBiometricMembers);
+router.post('/clients/bulk-reminders', requireTenantPermission('members.update'), adminController.bulkSendReminders);
 router.get('/clients/:id', adminController.getClientDetails);
 router.get('/clients/:id/profile-360', memberProfile360Controller.getMemberProfile360);
 router.get('/clients/:id/attendance-360', memberProfile360Controller.getMemberAttendance360);
@@ -128,20 +128,23 @@ router.post('/trainers/:id/resend-invitation', requireTenantPermission('trainers
 router.post('/trainers/:id/reset-password', requireTenantPermission('trainers.manage'), adminController.resetTrainerPassword);
 router.delete('/trainers/:id', requireTenantPermission('trainers.manage'), adminController.deleteTrainer);
 router.get('/trainer-bookings', adminController.getTrainerBookings);
-router.post('/trainer-bookings/:id/confirm-payment', adminController.confirmTrainerBookingPayment);
+router.post('/trainer-bookings/:id/confirm-payment', requireTenantPermission('payments.create'), adminController.confirmTrainerBookingPayment);
 
 // 5. Membership Management
-router.get('/membership-plans', adminController.getMembershipPlans);
-router.post('/membership-plans', adminController.createMembershipPlan);
-router.get('/membership-plans/:id', adminController.getMembershipPlanById);
-router.put('/membership-plans/:id', adminController.updateMembershipPlan);
-router.patch('/membership-plans/:id/status', adminController.toggleMembershipPlanStatus);
-router.post('/membership-plans/:id/duplicate', adminController.duplicateMembershipPlan);
-router.post('/membership-plans/:id/archive', adminController.archiveMembershipPlan);
-router.get('/membership-plans/:id/delete-preview', adminController.getMembershipPlanDeletePreview);
-router.delete('/membership-plans/:id', adminController.deleteMembershipPlan);
-router.get('/memberships', adminController.getClientMemberships);
-router.post('/memberships', adminController.createClientMembership);
+router.use('/membership-plans', requireFeature('MEMBERSHIP_MANAGEMENT'));
+router.use('/memberships', requireFeature('MEMBERSHIP_MANAGEMENT'));
+router.use('/membership-upgrades', requireFeature('MEMBERSHIP_MANAGEMENT'));
+router.get('/membership-plans', requireTenantPermission('memberships.read'), adminController.getMembershipPlans);
+router.post('/membership-plans', requireTenantPermission('memberships.create'), adminController.createMembershipPlan);
+router.get('/membership-plans/:id', requireTenantPermission('memberships.read'), adminController.getMembershipPlanById);
+router.put('/membership-plans/:id', requireTenantPermission('settings.manage'), adminController.updateMembershipPlan);
+router.patch('/membership-plans/:id/status', requireTenantPermission('settings.manage'), adminController.toggleMembershipPlanStatus);
+router.post('/membership-plans/:id/duplicate', requireTenantPermission('settings.manage'), adminController.duplicateMembershipPlan);
+router.post('/membership-plans/:id/archive', requireTenantPermission('settings.manage'), adminController.archiveMembershipPlan);
+router.get('/membership-plans/:id/delete-preview', requireTenantPermission('settings.manage'), adminController.getMembershipPlanDeletePreview);
+router.delete('/membership-plans/:id', requireTenantPermission('settings.manage'), adminController.deleteMembershipPlan);
+router.get('/memberships', requireTenantPermission('memberships.read'), adminController.getClientMemberships);
+router.post('/memberships', requireTenantPermission('memberships.create'), adminController.createClientMembership);
 router.get(
   '/memberships/renewal-context',
   requireFeature('MEMBERSHIP_MANAGEMENT'),
@@ -174,21 +177,24 @@ router.post('/memberships/:id/reminder', adminController.sendMembershipReminder)
 router.put('/memberships/:id/status', adminController.updateClientMembershipStatus);
 
 // 6. Attendance Management
-router.get('/attendance', adminController.getAttendanceOverview);
-router.get('/attendance/events', adminController.getAttendanceEvents);
-router.get('/attendance/sessions', adminController.getAttendanceSessions);
-router.get('/attendance/export', adminController.exportAttendanceCsv);
-router.get('/attendance/summary', adminController.getAttendanceOverview);
-router.post('/attendance', adminController.recordAttendance);
-router.post('/attendance/:id/reconcile', adminController.reconcileUnmappedAttendance);
-router.put('/attendance/:id', adminController.correctAttendanceRecord);
+router.use('/attendance', requireFeature('ATTENDANCE_TRACKING'));
+router.get('/attendance', requireTenantPermission('attendance.read'), adminController.getAttendanceOverview);
+router.get('/attendance/events', requireTenantPermission('attendance.read'), adminController.getAttendanceEvents);
+router.get('/attendance/sessions', requireTenantPermission('attendance.read'), adminController.getAttendanceSessions);
+router.get('/attendance/export', requireFeature('DATA_EXPORTS'), requireTenantPermission('reports.export'), adminController.exportAttendanceCsv);
+router.get('/attendance/summary', requireTenantPermission('attendance.read'), adminController.getAttendanceOverview);
+router.post('/attendance', requireTenantPermission('attendance.correct'), adminController.recordAttendance);
+router.post('/attendance/:id/reconcile', requireTenantPermission('attendance.correct'), adminController.reconcileUnmappedAttendance);
+router.put('/attendance/:id', requireTenantPermission('attendance.correct'), adminController.correctAttendanceRecord);
 
 // 7. Workout Management
+router.use('/exercises', requireFeature('WORKOUT_MANAGEMENT'));
+router.use('/workouts', requireFeature('WORKOUT_MANAGEMENT'));
 router.get('/exercises', adminController.getExercises);
-router.post('/exercises', adminController.createExercise);
+router.post('/exercises', requireTenantPermission('trainers.manage'), adminController.createExercise);
 router.get('/workouts/templates', adminController.getWorkoutTemplates);
-router.post('/workouts/templates', adminController.createWorkoutTemplate);
-router.post('/workouts/assign', adminController.assignWorkoutToClient);
+router.post('/workouts/templates', requireTenantPermission('trainers.manage'), adminController.createWorkoutTemplate);
+router.post('/workouts/assign', requireTenantPermission('trainers.manage'), adminController.assignWorkoutToClient);
 
 // 8. Payments & Finance
 router.get('/payments/overview', requireTenantPermission('payments.read'), adminController.getFinancialOverview);
@@ -205,13 +211,13 @@ router.get('/reports', requireFeature('ADVANCED_REPORTS'), requireTenantPermissi
 
 // 10. Notifications & Announcements
 router.get('/notifications/announcements', adminController.getAnnouncements);
-router.post('/notifications/announcements', adminController.createAnnouncement);
+router.post('/notifications/announcements', requireTenantPermission('settings.manage'), adminController.createAnnouncement);
 
 // 11. Enquiries & Lead Management
-router.get('/enquiries', adminController.getEnquiries);
-router.post('/enquiries', adminController.createEnquiry);
-router.put('/enquiries/:id', adminController.updateEnquiry);
-router.post('/enquiries/:id/convert', adminController.convertEnquiryToClient);
+router.get('/enquiries', requireTenantPermission('members.read'), adminController.getEnquiries);
+router.post('/enquiries', requireTenantPermission('members.create'), adminController.createEnquiry);
+router.put('/enquiries/:id', requireTenantPermission('members.update'), adminController.updateEnquiry);
+router.post('/enquiries/:id/convert', requireTenantPermission('members.create'), adminController.convertEnquiryToClient);
 
 // 12. Settings & Centralized Configuration Hub
 router.get('/settings', adminController.getSettings);
@@ -225,7 +231,7 @@ router.post('/security/sessions/revoke-others', settingsCenterController.revokeO
 router.get('/staff-access', requireTenantPermission('employees.read'), settingsCenterController.getStaffAccessOverview);
 router.patch('/staff-access/:userId/status', requireTenantPermission('roles.manage'), settingsCenterController.updateStaffAccessStatus);
 router.patch('/staff-access/:userId/role', requireTenantPermission('roles.manage'), settingsCenterController.updateStaffAccessRole);
-router.get('/data-export/:type', requireTenantPermission('settings.manage'), adminExportLimiter, settingsCenterController.exportTenantData);
+router.get('/data-export/:type', requireFeature('DATA_EXPORTS'), requireTenantPermission('settings.manage'), adminExportLimiter, settingsCenterController.exportTenantData);
 router.get('/sidebar-preferences', adminController.getSidebarPreferences);
 router.put('/sidebar-preferences/personal', adminController.updatePersonalSidebarPreferences);
 router.put('/sidebar-preferences/gym-default', requireTenantPermission('settings.manage'), adminController.updateGymDefaultSidebarPreferences);

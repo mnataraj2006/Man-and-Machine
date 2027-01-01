@@ -990,7 +990,8 @@ const duplicateWorkoutPlan = async (req, res, next) => {
     const trainerId = req.user._id;
     const { workoutId } = req.params;
 
-    const original = await WorkoutPlan.findById(workoutId);
+    const tenantFilter = getTenantFilter(req);
+    const original = await WorkoutPlan.findOne({ _id: workoutId, ...tenantFilter });
     if (!original) {
       return res.status(404).json({
         success: false,
@@ -999,6 +1000,7 @@ const duplicateWorkoutPlan = async (req, res, next) => {
     }
 
     const cloned = await WorkoutPlan.create({
+      tenantId: getTenantId(req) || original.tenantId,
       title: `${original.title} (Copy)`,
       description: original.description,
       goal: original.goal,

@@ -101,7 +101,7 @@ export default function ThermalReceiptPreview({
             title="Thermal Receipt Preview"
             srcDoc={html}
             style={{ width: '100%', height: '420px', border: '0', display: 'block', background: '#ffffff' }}
-            sandbox="allow-same-origin"
+            sandbox=""
           />
         </div>
       </div>

@@ -4,6 +4,9 @@ const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
 const app = require('./src/server');
+const Tenant = require('./src/models/Tenant');
+const SaasPlan = require('./src/models/SaasPlan');
+const SaasSubscription = require('./src/models/SaasSubscription');
 const Branch = require('./src/models/Branch');
 const ClientProfile = require('./src/models/ClientProfile');
 const BiometricDevice = require('./src/models/BiometricDevice');
@@ -54,7 +57,32 @@ const postText = (server, path, body) =>
       });
 
   try {
+    const tenant = await Tenant.create({
+      name: 'ADMS Table Test Gym',
+      slug: `adms-table-test-${Date.now()}`,
+      status: 'ACTIVE',
+    });
+    const plan = await SaasPlan.create({
+      code: `ADMS_TBL_${Date.now()}`,
+      name: 'ADMS Test Pro',
+      slug: `adms-test-pro-${Date.now()}`,
+      pricing: { monthly: 1000, quarterly: 2700, annual: 10000 },
+      enabledFeatures: ['GYM_ADMINISTRATION', 'CLIENT_MANAGEMENT', 'ATTENDANCE_TRACKING', 'BIOMETRIC_INTEGRATION'],
+      limits: { maxBranches: -1, maxActiveMembers: -1, maxBiometricDevices: -1 },
+      status: 'PUBLISHED',
+    });
+    await SaasSubscription.create({
+      tenantId: tenant._id,
+      planId: plan._id,
+      subscriptionNumber: `SUB-ADMS-${Date.now()}`,
+      status: 'ACTIVE',
+      billingCycle: 'MONTHLY',
+      currentPeriodStart: new Date(),
+      currentPeriodEnd: new Date(Date.now() + 86400000 * 30),
+    });
+
     const branch = await Branch.create({
+      tenantId: tenant._id,
       name: 'Man & Machine Kovilpatti',
       city: 'Kovilpatti',
       code: 'KVP',
@@ -64,6 +92,7 @@ const postText = (server, path, body) =>
     });
 
     const device = await BiometricDevice.create({
+      tenantId: tenant._id,
       deviceId: 1,
       deviceName: 'KVP Terminal',
       model: 'eSSL X2008',
@@ -74,6 +103,7 @@ const postText = (server, path, body) =>
     });
 
     const client = await ClientProfile.create({
+      tenantId: tenant._id,
       clientId: 'MM001001',
       name: 'Client 1001',
       phone: '9876541001',
@@ -82,6 +112,7 @@ const postText = (server, path, body) =>
     });
 
     const enrollment = await BiometricEnrollment.create({
+      tenantId: tenant._id,
       clientProfileId: client._id,
       branchId: branch._id,
       assignedDeviceId: device._id,
@@ -91,6 +122,7 @@ const postText = (server, path, body) =>
     });
 
     await BiometricUserMapping.create({
+      tenantId: tenant._id,
       biometricUserId: '1001',
       subjectType: 'CLIENT',
       clientProfileId: client._id,
@@ -182,9 +214,9 @@ const postText = (server, path, body) =>
     await check('6. GET /iclock/getrequest.aspx updates lastSeenAt -> ONLINE; stale timeout -> OFFLINE; invalid SN -> 404', async () => {
       const biometricDeviceService = require('./src/services/biometricDeviceService');
       const staleTime = new Date(Date.now() - 10 * 60 * 1000);
-      await BiometricDevice.updateOne({ _id: device._id }, { $set: { lastSeenAt: staleTime, status: 'OFFLINE' } });
+      await BiometricDevice.updateOne({ _id: device._id }, { $set: { lastSeenAt: staleTime, lastDeviceHeartbeatAt: staleTime, lastHeartbeatAt: staleTime, status: 'OFFLINE' } });
 
-      const offlineOverview = await biometricDeviceService.getDevicesOverview({});
+      const offlineOverview = await biometricDeviceService.getDevicesOverview({ tenantId: tenant._id });
       assert.strictEqual(offlineOverview.devices[0].effectiveStatus, 'OFFLINE');
 
       const addr = server.address();
@@ -200,7 +232,7 @@ const postText = (server, path, body) =>
       assert.strictEqual(pollRes.status, 200);
       assert.strictEqual(pollRes.body, 'OK');
 
-      const onlineOverview = await biometricDeviceService.getDevicesOverview({});
+      const onlineOverview = await biometricDeviceService.getDevicesOverview({ tenantId: tenant._id });
       assert.strictEqual(onlineOverview.devices[0].effectiveStatus, 'ONLINE');
       const recordedSeenAt = new Date(onlineOverview.devices[0].lastSeenAt).getTime();
       assert(recordedSeenAt > staleTime.getTime());

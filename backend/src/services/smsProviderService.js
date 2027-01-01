@@ -140,12 +140,18 @@ const sendSms = async ({
 };
 
 const processDeliveryReceipt = async ({
+  tenantId,
   providerMessageId,
   status,
   providerResponse = '',
   failureReason = '',
 }) => {
   if (typeof providerMessageId !== 'string' || !providerMessageId.trim()) return null;
+  if (!tenantId) {
+    const err = new Error('Forbidden: tenant context is required for delivery receipt processing.');
+    err.statusCode = 403;
+    throw err;
+  }
   const upper = String(status || '').trim().toUpperCase();
   if (!['DELIVERED', 'FAILED'].includes(upper)) return null;
 
@@ -159,7 +165,7 @@ const processDeliveryReceipt = async ({
     update.failureReason = String(failureReason || 'Delivery failed at carrier').slice(0, 300);
   }
   return SmsLog.findOneAndUpdate(
-    { providerMessageId: providerMessageId.trim() },
+    { tenantId, providerMessageId: providerMessageId.trim() },
     { $set: update },
     { returnDocument: 'after' }
   ).lean();

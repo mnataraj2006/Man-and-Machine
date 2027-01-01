@@ -7,12 +7,12 @@ const memberDeletionService = require('./memberDeletionService');
 const dashboardCache = require('../utils/dashboardCache');
 const { QUEUE_NAMES, submitJob } = require('../jobs/queueRegistry');
 const { getQueueConfig, getProducerConnection } = require('../jobs/queueRedis');
-const { getActiveTenantContext, runWithSystemTenantContext } = require('../utils/tenantContext');
+const { getActiveTenantContext, runWithSystemTenantContext, runWithPlatformContext } = require('../utils/tenantContext');
 
 const WORKER_INSTANCE_ID = `bulk-del:${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString('hex')}`;
 const BATCH_SIZE = 25;
 const LEASE_DURATION_MS = 120000;
-const FALLBACK_POLL_MS = 3000;
+const FALLBACK_POLL_MS = Math.max(5000, Number(process.env.BULK_DELETE_FALLBACK_POLL_MS) || 30000);
 
 let fallbackTimer = null;
 let activeInProcessRuns = 0;
@@ -211,18 +211,20 @@ async function claimAndProcessJob(jobId, ownerId = WORKER_INSTANCE_ID) {
   };
   if (jobId) query._id = jobId;
 
-  const job = await BulkMemberDeletionJob.findOneAndUpdate(
-    query,
-    {
-      $inc: { fencingToken: 1 },
-      $set: {
-        status: 'RUNNING',
-        leaseOwnerId: ownerId,
-        leaseExpiresAt,
-        startedAt: now,
+  const job = await runWithPlatformContext({ role: 'PLATFORM_OWNER', _id: null }, () =>
+    BulkMemberDeletionJob.findOneAndUpdate(
+      query,
+      {
+        $inc: { fencingToken: 1 },
+        $set: {
+          status: 'RUNNING',
+          leaseOwnerId: ownerId,
+          leaseExpiresAt,
+          startedAt: now,
+        },
       },
-    },
-    { sort: { createdAt: 1 }, returnDocument: 'after' }
+      { sort: { createdAt: 1 }, returnDocument: 'after' }
+    )
   );
 
   if (!job) return { claimed: false };
@@ -418,12 +420,14 @@ function startBulkDeletionFallbackScheduler() {
   fallbackTimer = setInterval(async () => {
     if (mongoose.connection.readyState !== 1) return;
     try {
-      const pending = await BulkMemberDeletionJob.exists({
-        $or: [
-          { status: 'QUEUED', nextRunAt: { $lte: new Date() } },
-          { status: 'RUNNING', leaseExpiresAt: { $lt: new Date() } },
-        ],
-      });
+      const pending = await runWithPlatformContext({ role: 'PLATFORM_OWNER', _id: null }, () =>
+        BulkMemberDeletionJob.exists({
+          $or: [
+            { status: 'QUEUED', nextRunAt: { $lte: new Date() } },
+            { status: 'RUNNING', leaseExpiresAt: { $lt: new Date() } },
+          ],
+        })
+      );
       if (pending) triggerFallbackWorkerPass();
     } catch {
       // ignore transient DB errors

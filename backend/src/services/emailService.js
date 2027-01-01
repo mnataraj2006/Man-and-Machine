@@ -352,7 +352,7 @@ const sendEmailNotification = async ({
     : [];
 
   if (eventKey) {
-    const existing = await EmailLog.findOne({ eventKey }).select('_id').lean();
+    const existing = await EmailLog.findOne({ ...(resolvedTenantId ? { tenantId: resolvedTenantId } : {}), eventKey }).select('_id').lean();
     if (existing) {
       return { ok: false, duplicate: true, reason: 'DUPLICATE_EVENT' };
     }
@@ -384,7 +384,28 @@ const sendEmailNotification = async ({
     throw err;
   }
 
-  const dbSmtp = await smsService.getInternalSmtpConfig();
+  let reservedEmailSlot = false;
+  const entitlementService = require('./saasUsageEntitlementService');
+  if (resolvedTenantId) {
+    try {
+      await entitlementService.assertFeatureEntitled(resolvedTenantId, 'EMAIL_NOTIFICATIONS');
+      const emailRes = await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'email', { increment: true });
+      reservedEmailSlot = emailRes?.reservationId || true;
+    } catch (limitErr) {
+      logDoc.status = 'FAILED';
+      logDoc.failureReason = limitErr.message || 'Email quota or entitlement exceeded.';
+      await logDoc.save();
+      return {
+        ok: false,
+        skipped: true,
+        reason: limitErr.code || 'EMAIL_NOT_ENTITLED',
+        message: limitErr.message,
+        log: logDoc.toObject(),
+      };
+    }
+  }
+
+  const dbSmtp = await smsService.getInternalSmtpConfig(tenantActor);
   const providerRes = await emailProviderService.sendEmail({
     to: normalizedEmail,
     recipientName,
@@ -400,10 +421,21 @@ const sendEmailNotification = async ({
   logDoc.providerResponse = providerRes.providerResponse || '';
 
   if (providerRes.ok) {
+    if (typeof reservedEmailSlot === 'string' && resolvedTenantId) {
+      await entitlementService.commitReservation(reservedEmailSlot, resolvedTenantId, 'sendEmail');
+    }
     logDoc.status = providerRes.status === 'DELIVERED' ? 'DELIVERED' : 'SENT';
     logDoc.sentAt = new Date();
     if (logDoc.status === 'DELIVERED') logDoc.deliveredAt = new Date();
   } else {
+    if (reservedEmailSlot && resolvedTenantId) {
+      await entitlementService.releaseReservedSlot(
+        resolvedTenantId,
+        'email',
+        1,
+        typeof reservedEmailSlot === 'string' ? { reservationId: reservedEmailSlot } : {}
+      ).catch(() => {});
+    }
     logDoc.status = 'FAILED';
     logDoc.failureReason = providerRes.failureReason || 'Email send failed';
   }

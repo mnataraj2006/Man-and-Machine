@@ -144,7 +144,7 @@ const buildInvoiceFilterQuery = async ({
 
 const getInvoices = async (req, res, next) => {
   try {
-    await financeService.ensureLegacyInvoicesSynced();
+    await financeService.ensureLegacyInvoicesSynced(getTenantId(req));
 
     const {
       branchId = 'ALL',
@@ -218,7 +218,7 @@ const getInvoices = async (req, res, next) => {
 
 const getTodayInvoices = async (req, res, next) => {
   try {
-    await financeService.ensureLegacyInvoicesSynced();
+    await financeService.ensureLegacyInvoicesSynced(getTenantId(req));
 
     const { branchId = 'ALL', status = 'ALL', paymentMethod = 'ALL', search = '' } = req.query;
     const { dateStr, start, end } = financeService.getKolkataDayRange();
@@ -634,31 +634,36 @@ const refundInvoice = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'No settled payments found to refund' });
     }
 
-    for (const p of paidPayments) {
-      p.status = 'REFUNDED';
-      p.refundedAmount = p.amount;
-      p.refundReason = reason.trim();
-      p.refundedAt = new Date();
-      p.refundedBy = req.user._id;
-      p.updatedBy = req.user._id;
-      p.auditLogs.push({
-        action: 'PAYMENT_REFUNDED',
-        oldStatus: 'PAID',
-        newStatus: 'REFUNDED',
-        oldAmount: p.amount,
-        newAmount: p.amount,
-        reason: reason.trim(),
-        userId: req.user._id,
-        timestamp: new Date(),
-      });
-      await p.save();
-    }
+    const { runWithOptionalTransaction } = require('../utils/membershipSync');
+    const updated = await runWithOptionalTransaction(async (session) => {
+      const opts = session ? { session } : {};
+      for (const p of paidPayments) {
+        p.status = 'REFUNDED';
+        p.refundedAmount = p.amount;
+        p.refundReason = reason.trim();
+        p.refundedAt = new Date();
+        p.refundedBy = req.user._id;
+        p.updatedBy = req.user._id;
+        p.auditLogs.push({
+          action: 'PAYMENT_REFUNDED',
+          oldStatus: 'PAID',
+          newStatus: 'REFUNDED',
+          oldAmount: p.amount,
+          newAmount: p.amount,
+          reason: reason.trim(),
+          userId: req.user._id,
+          timestamp: new Date(),
+        });
+        await p.save(opts);
+      }
 
-    const updated = await financeService.recalculateInvoiceFromPayments(
-      invoice._id,
-      req.user._id,
-      `Refund issued: ${reason.trim()}`
-    );
+      return financeService.recalculateInvoiceFromPayments(
+        invoice._id,
+        req.user._id,
+        `Refund issued: ${reason.trim()}`,
+        session || null
+      );
+    });
 
     const dashboardCache = require('../utils/dashboardCache');
     dashboardCache.invalidateAdminDashboards(invoice.tenantId || getTenantId(req));
@@ -789,7 +794,7 @@ const getPaymentReceipt = async (req, res, next) => {
 
 const getDailyCollections = async (req, res, next) => {
   try {
-    await financeService.ensureLegacyInvoicesSynced();
+    await financeService.ensureLegacyInvoicesSynced(getTenantId(req));
 
     const {
       range = 'last7days',
@@ -915,7 +920,7 @@ const MONTH_NAMES = [
 
 const getMonthlyCollections = async (req, res, next) => {
   try {
-    await financeService.ensureLegacyInvoicesSynced();
+    await financeService.ensureLegacyInvoicesSynced(getTenantId(req));
 
     const currentYear = financeService.getKolkataParts().year;
     const year = parseInt(req.query.year, 10) || currentYear;
@@ -992,10 +997,11 @@ const getMonthlyCollections = async (req, res, next) => {
     // Branch comparison for selected year
     const branchComparison = await Promise.all(
       branches.map(async (b) => {
+        const bTenantFilter = getTenantFilter(req);
         const [bPaid, bRefunds, bInvoices] = await Promise.all([
-          Payment.find({ branchId: b._id, ...methodQ, status: 'PAID', date: { $gte: start, $lte: end } }).lean(),
-          Payment.find({ branchId: b._id, ...methodQ, status: 'REFUNDED', date: { $gte: start, $lte: end } }).lean(),
-          Invoice.find({ branchId: b._id, ...methodQ, status: { $ne: 'CANCELLED' }, invoiceDate: { $gte: start, $lte: end } }).lean(),
+          Payment.find({ ...bTenantFilter, branchId: b._id, ...originQ, ...methodQ, status: 'PAID', date: { $gte: start, $lte: end } }).lean(),
+          Payment.find({ ...bTenantFilter, branchId: b._id, ...originQ, ...methodQ, status: 'REFUNDED', date: { $gte: start, $lte: end } }).lean(),
+          Invoice.find({ ...bTenantFilter, branchId: b._id, ...originQ, ...methodQ, status: { $ne: 'CANCELLED' }, invoiceDate: { $gte: start, $lte: end } }).lean(),
         ]);
         const collected = financeService.roundMoney(bPaid.reduce((s, p) => s + (p.amount || 0), 0));
         const refunds = financeService.roundMoney(bRefunds.reduce((s, p) => s + (p.amount || 0), 0));

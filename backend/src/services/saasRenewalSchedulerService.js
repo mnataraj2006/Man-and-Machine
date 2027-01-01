@@ -1,10 +1,12 @@
 const os = require('os');
 const crypto = require('crypto');
 const SaasSubscription = require('../models/SaasSubscription');
+const SaasPlan = require('../models/SaasPlan');
 const SaasBillingConfig = require('../models/SaasBillingConfig');
 const SchedulerLock = require('../models/SchedulerLock');
 const Tenant = require('../models/Tenant');
 const saasSubscriptionService = require('./saasSubscriptionService');
+const entitlementService = require('./saasUsageEntitlementService');
 
 const INSTANCE_ID = `${os.hostname()}-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
 const RENEWAL_LOCK_KEY = 'SAAS_RENEWAL_SWEEP';
@@ -19,6 +21,7 @@ async function runSaasLifecycleSweep({ now = new Date() } = {}) {
   const summary = {
     trialsExpired: 0,
     cancelledAtPeriodEnd: 0,
+    scheduledDowngradesApplied: 0,
     movedToGracePeriod: 0,
     suspended: 0,
     remindersSent: 0,
@@ -66,6 +69,7 @@ async function runSaasLifecycleSweep({ now = new Date() } = {}) {
             { _id: sub.tenantId },
             { $set: { 'subscriptionRef.status': 'EXPIRED' } }
           );
+          entitlementService.invalidateEntitlementCache(sub.tenantId);
           await saasSubscriptionService.notifyTenantOwners(sub.tenantId, {
             eventKey: `trial-expired-${sub._id}`,
             subject: 'Your Free Trial Has Expired',
@@ -107,9 +111,77 @@ async function runSaasLifecycleSweep({ now = new Date() } = {}) {
             { _id: sub.tenantId },
             { $set: { 'subscriptionRef.status': 'CANCELLED' } }
           );
+          entitlementService.invalidateEntitlementCache(sub.tenantId);
         }
       } catch (err) {
         summary.errors.push(`Period-end cancel ${sub._id}: ${err.message}`);
+      }
+    }
+
+    // 2b. Apply due scheduled plan downgrades / billing cycle changes at period end
+    const dueScheduledChanges = await SaasSubscription.find({
+      status: 'ACTIVE',
+      cancelAtPeriodEnd: { $ne: true },
+      scheduledPlanId: { $ne: null },
+      currentPeriodEnd: { $lt: now },
+    });
+    for (const sub of dueScheduledChanges) {
+      try {
+        const targetPlan = await SaasPlan.findById(sub.scheduledPlanId).lean();
+        if (!targetPlan) {
+          await SaasSubscription.updateOne(
+            { _id: sub._id },
+            { $set: { scheduledPlanId: null, scheduledBillingInterval: null } }
+          );
+          continue;
+        }
+        const nextInterval = sub.scheduledBillingInterval || sub.billingInterval || 'MONTHLY';
+        const prevPlanId = sub.planId;
+        const planChanged = String(prevPlanId) !== String(targetPlan._id);
+        const snapshot = saasSubscriptionService.buildPlanSnapshot(targetPlan, {
+          billingInterval: nextInterval,
+          agreedPrice: null,
+          capturedAt: now,
+        });
+        const upd = await SaasSubscription.findOneAndUpdate(
+          { _id: sub._id, status: 'ACTIVE', scheduledPlanId: sub.scheduledPlanId },
+          {
+            $set: {
+              planId: targetPlan._id,
+              planVersion: targetPlan.version || 1,
+              planSnapshot: snapshot,
+              billingInterval: nextInterval,
+              ...(planChanged ? { customPriceOverride: null } : {}),
+              scheduledPlanId: null,
+              scheduledBillingInterval: null,
+            },
+            $push: {
+              planChangeHistory: {
+                fromPlanId: prevPlanId,
+                toPlanId: targetPlan._id,
+                action: 'DOWNGRADE',
+                reason: 'Scheduled plan change applied at end of billing period',
+                effectiveAt: now,
+              },
+              auditLogs: {
+                action: 'SCHEDULED_PLAN_CHANGE_APPLIED',
+                previousStatus: 'ACTIVE',
+                newStatus: 'ACTIVE',
+                reason: `Applied scheduled switch to ${targetPlan.name} (${nextInterval})`,
+                timestamp: now,
+              },
+            },
+          },
+          { returnDocument: 'after' }
+        );
+        if (upd) {
+          summary.scheduledDowngradesApplied += 1;
+          await saasSubscriptionService.syncTenantSubscriptionSnapshot(sub.tenantId, upd, targetPlan.name);
+          await entitlementService.reconcileTenantUsage(sub.tenantId);
+          entitlementService.invalidateEntitlementCache(sub.tenantId);
+        }
+      } catch (err) {
+        summary.errors.push(`Scheduled downgrade ${sub._id}: ${err.message}`);
       }
     }
 
@@ -122,7 +194,8 @@ async function runSaasLifecycleSweep({ now = new Date() } = {}) {
     });
     for (const sub of dueActives) {
       try {
-        const graceEnd = new Date(now.getTime() + graceDays * 24 * 60 * 60 * 1000);
+        const periodEndMs = sub.currentPeriodEnd ? new Date(sub.currentPeriodEnd).getTime() : now.getTime();
+        const graceEnd = new Date(periodEndMs + graceDays * 24 * 60 * 60 * 1000);
         const upd = await SaasSubscription.findOneAndUpdate(
           { _id: sub._id, status: 'ACTIVE' },
           {
@@ -155,6 +228,7 @@ async function runSaasLifecycleSweep({ now = new Date() } = {}) {
               },
             }
           );
+          entitlementService.invalidateEntitlementCache(sub.tenantId);
           await saasSubscriptionService.notifyTenantOwners(sub.tenantId, {
             eventKey: `grace-${sub._id}-${sub.renewalRetryCount + 1}`,
             subject: 'Subscription Renewal Overdue — Grace Period Active',
@@ -166,10 +240,13 @@ async function runSaasLifecycleSweep({ now = new Date() } = {}) {
       }
     }
 
-    // 4. Suspend subscriptions whose GRACE_PERIOD has ended (never deleting tenant data or biometrics)
+    // 4. Suspend subscriptions whose GRACE_PERIOD has ended (or PAST_DUE without gracePeriodEnd past currentPeriodEnd + graceDays)
+    const stalePastDueCutoff = new Date(now.getTime() - graceDays * 24 * 60 * 60 * 1000);
     const expiredGrace = await SaasSubscription.find({
-      status: { $in: ['GRACE_PERIOD', 'PAST_DUE'] },
-      gracePeriodEnd: { $lt: now },
+      $or: [
+        { status: { $in: ['GRACE_PERIOD', 'PAST_DUE'] }, gracePeriodEnd: { $lt: now } },
+        { status: 'PAST_DUE', gracePeriodEnd: null, currentPeriodEnd: { $lt: stalePastDueCutoff } },
+      ],
     });
     for (const sub of expiredGrace) {
       try {
@@ -178,6 +255,7 @@ async function runSaasLifecycleSweep({ now = new Date() } = {}) {
           'Grace period expired without renewal payment',
           null
         );
+        entitlementService.invalidateEntitlementCache(sub.tenantId);
         summary.suspended += 1;
       } catch (err) {
         summary.errors.push(`Grace suspend ${sub._id}: ${err.message}`);
@@ -197,6 +275,14 @@ async function runSaasLifecycleSweep({ now = new Date() } = {}) {
         message: `Your free trial ends on ${new Date(sub.trialEndDate).toDateString()}. Choose a plan in Settings → Subscription & Billing.`,
       });
       summary.remindersSent += 1;
+    }
+
+    // 6. Recover abandoned/expired durable quota reservations across all tenants
+    try {
+      const { recovered } = await entitlementService.recoverAbandonedReservations({ now });
+      summary.recoveredReservations = recovered;
+    } catch (err) {
+      summary.errors.push(`Quota reservation recovery: ${err.message}`);
     }
 
     return summary;

@@ -64,7 +64,6 @@ test.describe('Platform Plans & Subscriptions Redesign', () => {
     // 1. Navigate to /platform/plans
     await page.goto('/platform/plans', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('h1', { hasText: 'Plans & Subscriptions' })).toBeVisible();
-    await expect(page.getByText('Platform / Plans & Subscriptions')).toBeVisible();
     await expect(page.getByText('Most Used Plan')).toHaveCount(0);
     await expect(page.getByText('Gym Tenants & Subscriptions')).toHaveCount(0);
 

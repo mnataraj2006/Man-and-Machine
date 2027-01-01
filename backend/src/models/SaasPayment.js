@@ -40,7 +40,7 @@ const saasPaymentSchema = new mongoose.Schema(
     },
     billingInterval: {
       type: String,
-      enum: ['MONTHLY', 'QUARTERLY', 'ANNUAL'],
+      enum: ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL'],
       default: 'MONTHLY',
     },
     provider: {
@@ -72,13 +72,18 @@ const saasPaymentSchema = new mongoose.Schema(
       default: 'CREATED',
       index: true,
     },
+    activationStatus: {
+      type: String,
+      enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'],
+      default: 'PENDING',
+    },
     failureReason: { type: String, trim: true, default: '' },
     paidAt: { type: Date, default: null },
     refund: {
       refundId: { type: String, trim: true, default: '' },
       amount: { type: Number, default: 0 },
       reason: { type: String, trim: true, default: '' },
-      status: { type: String, enum: ['', 'REQUESTED', 'PROCESSED', 'FAILED'], default: '' },
+      status: { type: String, enum: ['', 'REQUESTED', 'PENDING', 'PROCESSED', 'FAILED'], default: '' },
       refundedAt: { type: Date, default: null },
       actorUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     },

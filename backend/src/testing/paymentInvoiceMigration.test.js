@@ -220,10 +220,12 @@ async function run() {
     assert.equal(notifCount, 0);
 
     // Subsequent payment collection against migrated invoice OLD-INV-002
-    await recordPaymentOnInvoice(inv2._id, { amount: 3000, paymentMethod: 'CASH', notes: 'Settled remaining balance' }, adminUser);
+    // Total 5000 - migrated payment 2000 + migrated partial refund 500 = 3500 true balance
+    // After paying 3000, exact remaining balance must be 500 (PARTIALLY_PAID).
+    await recordPaymentOnInvoice(inv2._id, { amount: 3000, paymentMethod: 'CASH', notes: 'Settled partial balance' }, adminUser);
     const inv2After = await Invoice.findById(inv2._id).lean();
-    assert.equal(inv2After.balanceAmount, 0);
-    assert.equal(inv2After.status, 'PAID');
+    assert.equal(inv2After.balanceAmount, 500);
+    assert.equal(inv2After.status, 'PARTIALLY_PAID');
 
     // Rollback must be BLOCKED because OLD-INV-002 now has a downstream GymOS payment!
     const rbPreview = await previewFinancialRollback({ session });

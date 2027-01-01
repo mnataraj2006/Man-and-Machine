@@ -139,6 +139,8 @@ const protect = async (req, res, next) => {
               lastActivityAt: 1,
               'mfa.enabled': 1,
               assignedBranches: 1,
+              authorizedBranchIds: 1,
+              branchAccessScope: 1,
               isDeleted: 1,
             },
           },
@@ -154,7 +156,7 @@ const protect = async (req, res, next) => {
           {
             $lookup: {
               from: 'customroles',
-              let: { crId: '$customRoleId' },
+              let: { crId: '$customRoleId', uTenantId: '$tenantId' },
               pipeline: [
                 {
                   $match: {
@@ -163,6 +165,7 @@ const protect = async (req, res, next) => {
                         { $ne: ['$$crId', null] },
                         { $eq: ['$_id', '$$crId'] },
                         { $eq: ['$isActive', true] },
+                        { $eq: ['$tenantId', '$$uTenantId'] },
                       ],
                     },
                   },
@@ -288,10 +291,13 @@ const protect = async (req, res, next) => {
     }
 
     if (tenantDoc && ['SUSPENDED', 'INACTIVE'].includes(tenantDoc.status)) {
-      const reqUrl = String(req.originalUrl || '');
+      const reqUrl = String(req.originalUrl || '').split('?')[0];
       const isBillingOrMe =
-        user.role === 'ADMIN' &&
-        (reqUrl.startsWith('/api/billing') || reqUrl.startsWith('/api/auth/me') || reqUrl.startsWith('/api/auth/logout'));
+        ['ADMIN', 'GYM_OWNER'].includes(user.role) &&
+        (reqUrl === '/api/billing' ||
+          reqUrl.startsWith('/api/billing/') ||
+          reqUrl === '/api/auth/me' ||
+          reqUrl === '/api/auth/logout');
       if (!isBillingOrMe) {
         return res.status(403).json({
           success: false,

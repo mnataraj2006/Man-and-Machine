@@ -10,7 +10,7 @@ const AUTOMATIONS = [
 ];
 const publicConnection = async (req, res) => {
   const test = await whatsappService.testConnection();
-  res.json({ success: true, connection: { status: test.status, businessName: test.businessName || '', businessAccountId: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || '', phoneNumberId: test.phoneNumberId || (process.env.WHATSAPP_PHONE_NUMBER_ID ? 'Configured' : ''), displayNumber: test.displayNumber || '', provider: 'WhatsApp Cloud API', lastVerified: test.status === 'CONNECTED' ? new Date() : null, message: test.message || '' } });
+  res.json({ success: true, connection: { status: test.status, businessName: test.businessName || '', businessAccountId: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID ? 'Configured' : '', phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID ? 'Configured' : '', displayNumber: test.displayNumber || '', provider: 'WhatsApp Cloud API', lastVerified: test.status === 'CONNECTED' ? new Date() : null, message: test.message || '' } });
 };
 const testConnection = publicConnection;
 const getTemplates = async (req, res, next) => { try { res.json({ success: true, templates: await WhatsAppTemplate.find(getTenantFilter(req)).sort({ updatedAt: -1 }) }); } catch (e) { next(e); } };
@@ -20,7 +20,20 @@ const saveTemplate = async (req, res, next) => { try {
   if (!name || !content || safeVariables.length !== variables.length) return res.status(400).json({ success: false, message: 'Use a name, content, and only supported variables.' });
   const template = await WhatsAppTemplate.create({ tenantId: getTenantId(req) || null, name, category, language, content, variables: safeVariables, status, providerTemplateName, createdBy: req.user._id, updatedBy: req.user._id }); res.status(201).json({ success: true, template });
 } catch (e) { next(e); } };
-const updateTemplate = async (req, res, next) => { try { const updates = { ...req.body, updatedBy: req.user._id }; delete updates.tenantId; if (updates.variables) { updates.variables = [...new Set(updates.variables)].filter((v) => whatsappService.allowedVariables.has(v)); } const template = await WhatsAppTemplate.findOneAndUpdate({ _id: req.params.id, ...getTenantFilter(req) }, { $set: updates }, { returnDocument: 'after', runValidators: true }); if (!template) return res.status(404).json({ success: false, message: 'Template not found.' }); res.json({ success: true, template }); } catch (e) { next(e); } };
+const updateTemplate = async (req, res, next) => { try {
+  const allowedFields = ['name', 'category', 'language', 'content', 'variables', 'status', 'providerTemplateName', 'isActive'];
+  const updates = { updatedBy: req.user._id };
+  for (const field of allowedFields) {
+    if (req.body?.[field] !== undefined) updates[field] = req.body[field];
+  }
+  if (updates.variables) {
+    if (!Array.isArray(updates.variables)) return res.status(400).json({ success: false, message: 'Variables must be an array.' });
+    updates.variables = [...new Set(updates.variables)].filter((v) => whatsappService.allowedVariables.has(v));
+  }
+  const template = await WhatsAppTemplate.findOneAndUpdate({ _id: req.params.id, ...getTenantFilter(req) }, { $set: updates }, { returnDocument: 'after', runValidators: true });
+  if (!template) return res.status(404).json({ success: false, message: 'Template not found.' });
+  res.json({ success: true, template });
+} catch (e) { next(e); } };
 const ALLOWED_WA_LOG_STATUSES = new Set(['QUEUED', 'SENT', 'DELIVERED', 'READ', 'FAILED']);
 const getLogs = async (req, res, next) => {
   try {

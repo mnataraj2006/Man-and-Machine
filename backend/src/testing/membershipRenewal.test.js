@@ -319,7 +319,10 @@ async function run() {
     assert.strictEqual(renew1.data.summary.newOutstanding, 2248);
     assert.strictEqual(renew1.data.summary.totalAccountOutstanding, 2848); // 2248 + 600 previous
     assert.strictEqual(renew1.data.invoice.status, 'PARTIALLY_PAID');
-    assert.strictEqual(renew1.data.biometricSync.status, 'ACCESS_UNCHANGED_ELIGIBLE');
+    // Device A is seeded OFFLINE with accessControlSyncEnabled=true, so renewal must queue sync cleanly.
+    assert.strictEqual(renew1.data.biometricSync.status, 'SYNC_QUEUED_DEVICE_OFFLINE');
+    assert.strictEqual(renew1.data.biometricSync.eligibleNow, true);
+    assert.ok(renew1.data.biometricSync.queuedCommandsCount >= 1, 'Expected at least 1 queued offline biometric command');
 
     // Old membership must be preserved untouched
     const mem1Check = await runWithSystemTenantContext(tenantA._id, 'test', () => Membership.findById(mem1Old._id).lean());

@@ -223,10 +223,33 @@ const uploadProfilePhoto = async (req, res, next) => {
     const userDir = path.join(AVATAR_ROOT, String(req.user._id));
     fs.mkdirSync(userDir, { recursive: true });
     const filename = `avatar-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.webp`;
-    fs.writeFileSync(path.join(userDir, filename), processed);
+    const targetPath = path.join(userDir, filename);
+
+    const tenantId = req.user.tenantId || null;
+    const tenantStorageService = require('../services/tenantStorageService');
+    const reservedBytes = processed.length;
+    if (tenantId) {
+      await tenantStorageService.reserveTenantStorageBytes(tenantId, reservedBytes);
+    }
+    try {
+      fs.writeFileSync(targetPath, processed);
+    } catch (writeErr) {
+      if (tenantId) {
+        await tenantStorageService.releaseTenantStorageBytes(tenantId, reservedBytes).catch(() => {});
+      }
+      throw writeErr;
+    }
 
     const publicUrl = `/api/auth/user-avatar/${req.user._id}/${filename}`;
-    await User.updateOne({ _id: req.user._id }, { $set: { profilePhoto: publicUrl } });
+    try {
+      await User.updateOne({ _id: req.user._id }, { $set: { profilePhoto: publicUrl } });
+    } catch (dbErr) {
+      try { fs.unlinkSync(targetPath); } catch { /* ignore */ }
+      if (tenantId) {
+        await tenantStorageService.releaseTenantStorageBytes(tenantId, reservedBytes).catch(() => {});
+      }
+      throw dbErr;
+    }
 
     res.status(200).json({
       success: true,
@@ -498,12 +521,41 @@ const updateStaffAccessStatus = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Only the Gym Owner can modify the owner account.' });
     }
 
+    const ADMIN_SEAT_ROLES = ['ADMIN', 'GYM_OWNER', 'GYM_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'RECEPTIONIST'];
     const prevStatus = target.status;
+    const isReactivatingAdminSeat =
+      status === 'ACTIVE' &&
+      !['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'].includes(prevStatus) &&
+      ADMIN_SEAT_ROLES.includes(target.role);
+
+    let adminReservationId = null;
+    if (isReactivatingAdminSeat && tenantId) {
+      const entitlementService = require('../services/saasUsageEntitlementService');
+      const admRes = await entitlementService.assertWithinPlanLimit(tenantId, 'admins', { increment: true });
+      adminReservationId = admRes?.reservationId || null;
+    }
+
     target.status = status;
     if (status !== 'ACTIVE') {
       target.tokenVersion = (target.tokenVersion || 0) + 1;
     }
-    await target.save();
+    try {
+      await target.save();
+      if (adminReservationId && tenantId) {
+        const entitlementService = require('../services/saasUsageEntitlementService');
+        await entitlementService.commitReservation(adminReservationId, tenantId, 'reactivateAdmin');
+      }
+    } catch (saveErr) {
+      if (adminReservationId && tenantId) {
+        const entitlementService = require('../services/saasUsageEntitlementService');
+        await entitlementService.releaseReservedSlot(tenantId, 'admins', 1, { reservationId: adminReservationId }).catch(() => {});
+      }
+      throw saveErr;
+    }
+    if (status !== 'ACTIVE' && ADMIN_SEAT_ROLES.includes(target.role) && tenantId) {
+      const entitlementService = require('../services/saasUsageEntitlementService');
+      await entitlementService.reconcileTenantUsage(tenantId).catch(() => {});
+    }
     try {
       const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
       if (typeof invalidateAuthUserCache === 'function') invalidateAuthUserCache(target._id);
@@ -609,9 +661,37 @@ const updateStaffAccessRole = async (req, res, next) => {
       }
     }
 
+    const ADMIN_SEAT_ROLES = ['ADMIN', 'GYM_OWNER', 'GYM_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'RECEPTIONIST'];
+    const prevIsAdminSeat = ADMIN_SEAT_ROLES.includes(prevRoleState.role);
+    const nextIsAdminSeat = ADMIN_SEAT_ROLES.includes(target.role);
+    const targetIsCountedStatus = ['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'].includes(target.status);
+
+    let promoteReservationId = null;
+    if (!prevIsAdminSeat && nextIsAdminSeat && targetIsCountedStatus && tenantId) {
+      const entitlementService = require('../services/saasUsageEntitlementService');
+      const promoRes = await entitlementService.assertWithinPlanLimit(tenantId, 'admins', { increment: true });
+      promoteReservationId = promoRes?.reservationId || null;
+    }
+
     // Immediately invalidate existing JWTs across all instances (L1 + Redis minTokenVersion + Pub/Sub)
     target.tokenVersion = (target.tokenVersion || 0) + 1;
-    await target.save();
+    try {
+      await target.save();
+      if (promoteReservationId && tenantId) {
+        const entitlementService = require('../services/saasUsageEntitlementService');
+        await entitlementService.commitReservation(promoteReservationId, tenantId, 'promoteAdmin');
+      }
+    } catch (saveErr) {
+      if (promoteReservationId && tenantId) {
+        const entitlementService = require('../services/saasUsageEntitlementService');
+        await entitlementService.releaseReservedSlot(tenantId, 'admins', 1, { reservationId: promoteReservationId }).catch(() => {});
+      }
+      throw saveErr;
+    }
+    if (prevIsAdminSeat && !nextIsAdminSeat && tenantId) {
+      const entitlementService = require('../services/saasUsageEntitlementService');
+      await entitlementService.reconcileTenantUsage(tenantId).catch(() => {});
+    }
     try {
       const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
       if (typeof invalidateAuthUserCache === 'function') invalidateAuthUserCache(target._id);

@@ -53,10 +53,27 @@ function tenantPlugin(schema, options = {}) {
       this.where({ tenantId: ctxTenantId });
     }
 
-    // Prevent mass-assignment mutation of tenantId on update queries
+    // Prevent mass-assignment mutation of tenantId on update queries (including $rename & pipeline updates)
     if (typeof this.getUpdate === 'function') {
       const upd = this.getUpdate();
-      if (upd && typeof upd === 'object') {
+      if (Array.isArray(upd)) {
+        for (const stage of upd) {
+          if (stage && typeof stage === 'object') {
+            if (stage.$set && typeof stage.$set === 'object' && Object.prototype.hasOwnProperty.call(stage.$set, 'tenantId')) {
+              const v = stage.$set.tenantId;
+              if (v === null || String(v) !== String(ctxTenantId)) delete stage.$set.tenantId;
+            }
+            if (stage.$unset && (stage.$unset === 'tenantId' || (Array.isArray(stage.$unset) && stage.$unset.includes('tenantId')))) {
+              const err = new Error('Forbidden: Cannot unset tenantId in update pipeline.');
+              err.statusCode = 403;
+              throw err;
+            }
+            if (stage.$addFields && typeof stage.$addFields === 'object' && Object.prototype.hasOwnProperty.call(stage.$addFields, 'tenantId')) {
+              delete stage.$addFields.tenantId;
+            }
+          }
+        }
+      } else if (upd && typeof upd === 'object') {
         if (upd.tenantId !== undefined && String(upd.tenantId) !== String(ctxTenantId)) {
           delete upd.tenantId;
         }
@@ -65,6 +82,14 @@ function tenantPlugin(schema, options = {}) {
         }
         if (upd.$unset && upd.$unset.tenantId !== undefined) {
           delete upd.$unset.tenantId;
+        }
+        if (upd.$rename && typeof upd.$rename === 'object') {
+          if (Object.prototype.hasOwnProperty.call(upd.$rename, 'tenantId')) {
+            delete upd.$rename.tenantId;
+          }
+          for (const [k, target] of Object.entries(upd.$rename)) {
+            if (target === 'tenantId') delete upd.$rename[k];
+          }
         }
       }
     }
@@ -169,6 +194,46 @@ function tenantPlugin(schema, options = {}) {
           const err = new Error('Forbidden: Cross-tenant document in insertMany.');
           err.statusCode = 403;
           throw err;
+        }
+      }
+    }
+  });
+
+  // Fail-closed guard for bulkWrite inside tenant context
+  schema.pre('bulkWrite', function (ops) {
+    const ctx = getActiveTenantContext();
+    if (!ctx || ctx.isPlatform === true) return;
+    if (!ctx.tenantId || !mongoose.Types.ObjectId.isValid(ctx.tenantId)) {
+      const err = new Error('Forbidden: Active tenant context is required for bulkWrite.');
+      err.statusCode = 403;
+      throw err;
+    }
+    const ctxTenantId = new mongoose.Types.ObjectId(String(ctx.tenantId));
+    if (!Array.isArray(ops)) return;
+    for (const op of ops) {
+      if (!op || typeof op !== 'object') continue;
+      if (op.insertOne && op.insertOne.document) {
+        const doc = op.insertOne.document;
+        if (!doc.tenantId) doc.tenantId = ctxTenantId;
+        else if (String(doc.tenantId) !== String(ctxTenantId)) {
+          const err = new Error('Forbidden: Cross-tenant insertOne in bulkWrite.');
+          err.statusCode = 403;
+          throw err;
+        }
+      }
+      for (const key of ['updateOne', 'updateMany', 'replaceOne', 'deleteOne', 'deleteMany']) {
+        const sub = op[key];
+        if (!sub || typeof sub !== 'object') continue;
+        sub.filter = sub.filter && typeof sub.filter === 'object' ? sub.filter : {};
+        if (Object.prototype.hasOwnProperty.call(sub.filter, 'tenantId')) {
+          const fVal = sub.filter.tenantId;
+          if (fVal === null || (typeof fVal === 'object' && !(fVal instanceof mongoose.Types.ObjectId)) || String(fVal) !== String(ctxTenantId)) {
+            const err = new Error(`Forbidden: Cross-tenant ${key} filter in bulkWrite.`);
+            err.statusCode = 403;
+            throw err;
+          }
+        } else {
+          sub.filter.tenantId = ctxTenantId;
         }
       }
     }

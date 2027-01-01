@@ -130,21 +130,35 @@ const registerController = async (payload, adminUser) => {
     throw err;
   }
 
-  const doc = await AccessController.create({
-    tenantId,
-    branchId,
-    name,
-    doorName,
-    adapterType,
-    manufacturer,
-    model,
-    connectionConfig,
-    encryptedCredentials,
-    hasCredentials: Boolean(encryptedCredentials),
-    capabilities,
-    isEnabled: Boolean(isEnabled),
-    status: isEnabled ? 'UNCONFIGURED' : 'DISABLED',
-  });
+  const entitlementService = require('./saasUsageEntitlementService');
+  let integrationReservationId = null;
+  if (isEnabled) {
+    const intRes = await entitlementService.assertWithinPlanLimit(tenantId, 'integrations', { increment: true });
+    integrationReservationId = intRes?.reservationId || null;
+  }
+
+  let doc;
+  try {
+    doc = await AccessController.create({
+      tenantId,
+      branchId,
+      name,
+      doorName,
+      adapterType,
+      manufacturer,
+      model,
+      connectionConfig,
+      encryptedCredentials,
+      hasCredentials: Boolean(encryptedCredentials),
+      capabilities,
+      isEnabled: Boolean(isEnabled),
+      status: isEnabled ? 'UNCONFIGURED' : 'DISABLED',
+    });
+    if (integrationReservationId) await entitlementService.commitReservation(integrationReservationId, tenantId, 'createAccessController');
+  } catch (createErr) {
+    if (integrationReservationId) await entitlementService.releaseReservedSlot(tenantId, 'integrations', 1, { reservationId: integrationReservationId }).catch(() => {});
+    throw createErr;
+  }
 
   return sanitizeControllerForResponse(doc);
 };
@@ -277,8 +291,11 @@ const authorizeControllerAccess = async ({
       ? String(commandId).trim()
       : `cmd-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
 
-  // Replay / duplicate command guard
-  const existingCmd = await AccessControlEvent.findOne({ commandId: effectiveCommandId }).lean();
+  // Replay / duplicate command guard (tenant-scoped)
+  const existingCmd = await AccessControlEvent.findOne({
+    ...(controller.tenantId ? { tenantId: controller.tenantId } : {}),
+    commandId: effectiveCommandId,
+  }).lean();
   if (existingCmd) {
     return {
       decision: 'DENIED',
@@ -316,6 +333,7 @@ const authorizeControllerAccess = async ({
 
   if (!eligibility.eligible) {
     await AccessControlEvent.create({
+      tenantId: controller.tenantId || null,
       controllerId: controller._id,
       branchId: controller.branchId,
       clientProfileId: profile?._id || null,
@@ -338,6 +356,7 @@ const authorizeControllerAccess = async ({
 
   if (!controller.isEnabled) {
     await AccessControlEvent.create({
+      tenantId: controller.tenantId || null,
       controllerId: controller._id,
       branchId: controller.branchId,
       clientProfileId: profile?._id || null,
@@ -363,6 +382,7 @@ const authorizeControllerAccess = async ({
 
   if (!caps.implemented || !caps.supportsRemoteUnlock) {
     await AccessControlEvent.create({
+      tenantId: controller.tenantId || null,
       controllerId: controller._id,
       branchId: controller.branchId,
       clientProfileId: profile?._id || null,
@@ -383,6 +403,7 @@ const authorizeControllerAccess = async ({
   }
 
   await AccessControlEvent.create({
+    tenantId: controller.tenantId || null,
     controllerId: controller._id,
     branchId: controller.branchId,
     clientProfileId: profile?._id || null,
@@ -404,6 +425,7 @@ const authorizeControllerAccess = async ({
     });
 
     await AccessControlEvent.create({
+      tenantId: controller.tenantId || null,
       controllerId: controller._id,
       branchId: controller.branchId,
       clientProfileId: profile?._id || null,

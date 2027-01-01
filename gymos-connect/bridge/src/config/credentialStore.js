@@ -32,9 +32,9 @@ function getPaths() {
 
 function ensureDirectories() {
   const p = getPaths();
-  fs.mkdirSync(p.dataDir, { recursive: true });
-  fs.mkdirSync(p.logsDir, { recursive: true });
-  fs.mkdirSync(p.configDir, { recursive: true });
+  fs.mkdirSync(p.dataDir, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(p.logsDir, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(p.configDir, { recursive: true, mode: 0o700 });
   return p;
 }
 
@@ -48,13 +48,10 @@ function protectSecret(plainText) {
   if (process.platform === 'win32' && process.env.GYMOS_CONNECT_DISABLE_DPAPI !== 'true') {
     try {
       const b64Plain = Buffer.from(String(plainText), 'utf8').toString('base64');
-      const ps = `
-        Add-Type -AssemblyName System.Security;
-        $bytes = [Convert]::FromBase64String('${b64Plain}');
-        $enc = [System.Security.Cryptography.ProtectedData]::Protect($bytes, $null, [System.Security.Cryptography.DataProtectionScope]::LocalMachine);
-        [Convert]::ToBase64String($enc)
-      `.replace(/\s+/g, ' ').trim();
+      // Pipe secret via stdin so it never appears in process command-line logs (EDR/Sysmon)
+      const ps = 'Add-Type -AssemblyName System.Security; $in = [Console]::In.ReadToEnd().Trim(); $bytes = [Convert]::FromBase64String($in); $enc = [System.Security.Cryptography.ProtectedData]::Protect($bytes, $null, [System.Security.Cryptography.DataProtectionScope]::LocalMachine); [Convert]::ToBase64String($enc)';
       const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+        input: b64Plain,
         encoding: 'utf8',
         windowsHide: true,
         timeout: 8000,
@@ -93,13 +90,9 @@ function unprotectSecret(raw) {
     if (!payloadStr || !/^[A-Za-z0-9+/=]+$/.test(payloadStr)) {
       return '';
     }
-    const ps = `
-      Add-Type -AssemblyName System.Security;
-      $enc = [Convert]::FromBase64String('${payloadStr}');
-      $dec = [System.Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [System.Security.Cryptography.DataProtectionScope]::LocalMachine);
-      [System.Text.Encoding]::UTF8.GetString($dec)
-    `.replace(/\s+/g, ' ').trim();
+    const ps = 'Add-Type -AssemblyName System.Security; $in = [Console]::In.ReadToEnd().Trim(); $enc = [Convert]::FromBase64String($in); $dec = [System.Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [System.Security.Cryptography.DataProtectionScope]::LocalMachine); [System.Text.Encoding]::UTF8.GetString($dec)';
     return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+      input: payloadStr,
       encoding: 'utf8',
       windowsHide: true,
       timeout: 8000,
@@ -181,7 +174,7 @@ function saveConfig(nextConfig) {
 function saveCredential(secret) {
   const p = ensureDirectories();
   const protectedPayload = protectSecret(secret);
-  fs.writeFileSync(p.credentialPath, protectedPayload, 'utf8');
+  fs.writeFileSync(p.credentialPath, protectedPayload, { encoding: 'utf8', mode: 0o600 });
 }
 
 function loadCredential() {

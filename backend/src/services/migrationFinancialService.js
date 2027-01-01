@@ -1048,16 +1048,31 @@ const executeFinancialSession = async ({ session, actorUserId }) => {
           }
 
           if (matchedPay) {
-            const newRefunded = fromMinorUnits((toMinorUnits(matchedPay.refundedAmount || 0) || 0) + (toMinorUnits(refAmt) || 0));
-            matchedPay.refundedAmount = Math.min(matchedPay.amount, newRefunded);
-            if (matchedPay.refundedAmount >= matchedPay.amount) {
-              matchedPay.status = 'REFUNDED';
-            }
-            matchedPay.refundReason = d.refundReason || matchedPay.refundReason || 'Migrated refund';
-            matchedPay.refundedAt = refDate;
-            await matchedPay.save();
-            if (matchedPay.invoiceId) {
-              await recalculateMigratedInvoice(matchedPay.invoiceId);
+            const refundIdemKey = `mig-ref:${session._id}:${d.sourceRefundRef || rec.rowIndex}`;
+            const alreadyApplied = Array.isArray(matchedPay.auditLogs) && matchedPay.auditLogs.some((a) => a.reason === refundIdemKey);
+            if (!alreadyApplied) {
+              const newRefunded = fromMinorUnits((toMinorUnits(matchedPay.refundedAmount || 0) || 0) + (toMinorUnits(refAmt) || 0));
+              matchedPay.refundedAmount = Math.min(matchedPay.amount, newRefunded);
+              if (matchedPay.refundedAmount >= matchedPay.amount) {
+                matchedPay.status = 'REFUNDED';
+              }
+              matchedPay.refundReason = d.refundReason || matchedPay.refundReason || 'Migrated refund';
+              matchedPay.refundedAt = refDate;
+              if (!Array.isArray(matchedPay.auditLogs)) matchedPay.auditLogs = [];
+              matchedPay.auditLogs.push({
+                action: 'PAYMENT_REFUNDED',
+                oldStatus: 'PAID',
+                newStatus: matchedPay.status,
+                oldAmount: matchedPay.amount,
+                newAmount: matchedPay.refundedAmount,
+                reason: refundIdemKey,
+                userId: actorUserId || null,
+                timestamp: refDate,
+              });
+              await matchedPay.save();
+              if (matchedPay.invoiceId) {
+                await recalculateMigratedInvoice(matchedPay.invoiceId, tenantId);
+              }
             }
             rec.createdTargetModel = 'Payment';
             rec.createdTargetId = matchedPay._id;
@@ -1092,7 +1107,7 @@ const executeFinancialSession = async ({ session, actorUserId }) => {
               migrationMetadata: d.extraMetadata || null,
             });
             if (linkedInvoiceId) {
-              await recalculateMigratedInvoice(linkedInvoiceId);
+              await recalculateMigratedInvoice(linkedInvoiceId, tenantId);
             }
             rec.createdTargetModel = 'Payment';
             rec.createdTargetId = createdRefPay._id;

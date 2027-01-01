@@ -10,7 +10,7 @@ const { getActiveTenantContext, runWithSystemTenantContext } = require('../utils
 
 const WORKER_INSTANCE_ID = `mig-worker:${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString('hex')}`;
 const JOB_LEASE_MS = 120000;
-const FALLBACK_POLL_MS = 5000;
+const FALLBACK_POLL_MS = Math.max(5000, Number(process.env.MIGRATION_FALLBACK_POLL_MS) || 30000);
 
 let fallbackTimer = null;
 let activeInProcessRuns = 0;
@@ -174,6 +174,22 @@ async function claimAndExecuteMigrationJob({ migrationJobId = null, sessionId = 
   if (typeof leaseTimer.unref === 'function') leaseTimer.unref();
 
   try {
+    // Revalidate SaaS subscription and MIGRATION_CENTER entitlement at execution time (never trust stale enqueue state)
+    if (claimed.tenantId) {
+      const entitlementService = require('./saasUsageEntitlementService');
+      const ent = await entitlementService.getTenantEntitlements(claimed.tenantId, { bypassCache: true });
+      if (!ent.isEntitled) {
+        const subErr = new Error(`Subscription is ${ent.status}; migration execution blocked.`);
+        subErr.statusCode = 403;
+        throw subErr;
+      }
+      if (!ent.isLegacyUnassigned && !ent.features.includes('MIGRATION_CENTER')) {
+        const featErr = new Error('MIGRATION_CENTER feature is no longer enabled on your plan.');
+        featErr.statusCode = 403;
+        throw featErr;
+      }
+    }
+
     const runExecution = () =>
       executeMigrationSession({
         sessionId: claimed.sessionId,

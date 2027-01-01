@@ -521,7 +521,14 @@ function consumeStepUpToken({ rawToken, userId, tokenVersion = 0, sessionId = ''
 function requireStepUp(action, { getTargetId = null } = {}) {
   return (req, res, next) => {
     const meta = ACTION_RISK_REGISTRY[action];
-    if (!meta || !meta.requireStepUp) return next();
+    if (!meta) {
+      return res.status(403).json({
+        success: false,
+        code: 'STEP_UP_ACTION_INVALID',
+        message: 'Security verification policy for this action is not recognized. Access denied.',
+      });
+    }
+    if (!meta.requireStepUp) return next();
 
     const rawToken = req.headers['x-step-up-token'] || '';
     const targetId = getTargetId ? String(getTargetId(req) || '') : String(req.params?.tenantId || req.params?.id || req.params?.key || req.params?.backupId || '');

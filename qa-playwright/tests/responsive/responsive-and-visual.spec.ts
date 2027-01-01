@@ -1,4 +1,10 @@
 import { test, expect, attachTelemetry, API_URL } from '../../fixtures/auth.fixture';
+import { RESPONSIVE_VIEWPORTS } from '../../helpers/navigation';
+import {
+  openRegisterMemberModal,
+  getRegisterSubmitButton,
+  setAssignMembershipNow,
+} from '../../helpers/registration';
 
 const VIEWPORTS = [
   { name: 'Mobile', width: 390, height: 844 },
@@ -61,11 +67,23 @@ test.describe('Responsive Layout, Modals & Performance Baselines', () => {
       }
     }
 
-    // Verify Admin Add Client modal fits inside desktop & mobile viewports
-    await adminPage.setViewportSize({ width: 390, height: 844 });
+    // Verify Admin Register New Member modal fits inside desktop & mobile viewports
     await adminPage.goto('/admin/clients', { waitUntil: 'domcontentloaded' });
-    await adminPage.getByRole('button', { name: /add.*(client|member)/i }).first().click();
-    await expect(adminPage.getByRole('button', { name: /register client/i })).toBeVisible();
+    for (const vp of RESPONSIVE_VIEWPORTS) {
+      await adminPage.setViewportSize({ width: vp.width, height: vp.height });
+      const dialog = await openRegisterMemberModal(adminPage);
+      await setAssignMembershipNow(dialog, false);
+      await expect(getRegisterSubmitButton(dialog).first()).toBeVisible();
+      const overflow = await adminPage.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 2
+      );
+      expect(overflow, `Horizontal overflow on Register Member modal at ${vp.width}x${vp.height}`).toBe(false);
+      await adminPage.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden', timeout: 3_000 }).catch(async () => {
+        const closeBtn = dialog.getByRole('button', { name: /close|cancel/i }).first();
+        if (await closeBtn.isVisible().catch(() => false)) await closeBtn.click();
+      });
+    }
   });
 
   test('API response time baseline for critical endpoints', async ({ request, adminToken }) => {

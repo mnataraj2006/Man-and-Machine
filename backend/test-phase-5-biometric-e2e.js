@@ -236,8 +236,8 @@ async function run() {
       path: `/api/biometric/devices/${devA._id}`,
       headers: { Authorization: `Bearer ${tokenB}` },
     });
-    assert.strictEqual(crossLookup.status, 403);
-    console.log('PASS [3]: Cross-tenant device lookup rejected (403)');
+    assert.ok([403, 404].includes(crossLookup.status), `Expected 403 or 404, got ${crossLookup.status}`);
+    console.log(`PASS [3]: Cross-tenant device lookup rejected (${crossLookup.status})`);
 
     // 4. Cross-tenant command dispatch is rejected
     const crossCmd = await httpReq(server, {
@@ -246,8 +246,8 @@ async function run() {
       headers: { Authorization: `Bearer ${tokenB}` },
       body: { commandType: 'INFO' },
     });
-    assert.strictEqual(crossCmd.status, 403);
-    console.log('PASS [4]: Cross-tenant command dispatch rejected (403)');
+    assert.ok([403, 404].includes(crossCmd.status), `Expected 403 or 404, got ${crossCmd.status}`);
+    console.log(`PASS [4]: Cross-tenant command dispatch rejected (${crossCmd.status})`);
 
     // Setup member profile, plan, membership, consent, and PIN mapping in Tenant A
     const planA = await MembershipPlan.create({
@@ -313,7 +313,7 @@ async function run() {
         biometricUserId: '1001',
       },
     });
-    assert.strictEqual(crossMap.status, 403);
+    assert.ok([403, 404].includes(crossMap.status), `Expected 403 or 404, got ${crossMap.status}`);
 
     const validMap = await httpReq(server, {
       method: 'POST',

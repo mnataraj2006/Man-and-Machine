@@ -170,6 +170,7 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
           $match: {
             $or: [{ clientProfileId: { $ne: null } }, { userId: { $ne: null } }],
             status: 'ACTIVE',
+            'reversal.isReversed': { $ne: true },
             startDate: { $lte: w.endOfToday },
             expiryDate: { $gte: w.now },
           },
@@ -181,6 +182,8 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
       facets.expiredUsers = [
         {
           $match: {
+            'reversal.isReversed': { $ne: true },
+            status: { $nin: ['CANCELLED', 'FROZEN', 'PAUSED'] },
             $and: [
               { $or: [{ clientProfileId: { $ne: null } }, { userId: { $ne: null } }] },
               { $or: [{ status: 'EXPIRED' }, { expiryDate: { $lt: w.now } }] },

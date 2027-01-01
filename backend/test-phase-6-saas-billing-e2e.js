@@ -170,7 +170,7 @@ async function run() {
         pricing: { monthly: 1000, quarterly: 2700, annual: 10000, currency: 'INR' },
         trialDays: 14,
         limits: { maxBranches: 2, maxActiveMembers: 100, maxEmployees: 5, maxBiometricDevices: 1, maxStorageMb: 1024 },
-        enabledFeatures: ['BIOMETRIC_INTEGRATION', 'EMAIL_NOTIFICATIONS'],
+        enabledFeatures: ['GYM_ADMINISTRATION', 'CLIENT_MANAGEMENT', 'ATTENDANCE_TRACKING', 'BIOMETRIC_INTEGRATION', 'EMAIL_NOTIFICATIONS'],
         isPublic: true,
         status: 'PUBLISHED',
       },
@@ -210,11 +210,21 @@ async function run() {
     });
     assert.strictEqual(dupTrial.status, 409);
 
-    // Trial extension by platform admin
+    // Trial extension by platform admin (with legitimate step-up verification)
+    const { issueStepUpToken } = require('./src/services/stepUpAuthService');
+    const stepUpExt = await issueStepUpToken({
+      userId: platformAdmin._id,
+      action: 'SUBSCRIPTION_MODIFY',
+      targetId: String(subA._id),
+      password: 'Password@123',
+    });
     const extRes = await httpReq(server, {
       method: 'POST',
       path: `/api/billing/platform/subscriptions/${subA._id}/extend-trial`,
-      headers: { Authorization: `Bearer ${platformToken}` },
+      headers: {
+        Authorization: `Bearer ${platformToken}`,
+        'x-step-up-token': stepUpExt.stepUpToken,
+      },
       body: { extraDays: 7, reason: 'Sales courtesy' },
     });
     assert.strictEqual(extRes.status, 200);
@@ -422,11 +432,20 @@ async function run() {
     assert.ok(mappingCheck && enrollCheck && enrollCheck.faceEnrollmentStatus === 'ENROLLED');
     console.log('PASS [26-28]: Gym finance counters, members, and biometric templates preserved during suspension');
 
-    // 17. Tenant reactivation via platform admin override
+    // 17. Tenant reactivation via platform admin override (with step-up verification)
+    const stepUpReactSub = await issueStepUpToken({
+      userId: platformAdmin._id,
+      action: 'SUBSCRIPTION_MODIFY',
+      targetId: String(subA._id),
+      password: 'Password@123',
+    });
     const reactRes = await httpReq(server, {
       method: 'POST',
       path: `/api/billing/platform/subscriptions/${subA._id}/reactivate`,
-      headers: { Authorization: `Bearer ${platformToken}` },
+      headers: {
+        Authorization: `Bearer ${platformToken}`,
+        'x-step-up-token': stepUpReactSub.stepUpToken,
+      },
       body: { reason: 'Manual bank transfer verified' },
     });
     assert.strictEqual(reactRes.status, 200);
